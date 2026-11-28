@@ -22,7 +22,8 @@
  * Which names normalizeSwitchEnv accepts: every HOLLER_<WORDS>_ENABLED, and the five older on/off switches in OTHER_SWITCHES below, by name
  * (never "any name"). They are read by different rules, so each is inlined by ITS rule (see SwitchReading).
  */
-export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED'] as const;
+// Round 35: HOLLER_PW_RULES_ENABLED (lib/signals/pw-switch.ts): the pw card reason line (brief.ts) and the sign-up hint (profile-form.tsx) run in the browser.
+export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED'] as const;
 
 export type InlinedSwitch = (typeof INLINED_SWITCHES)[number];
 

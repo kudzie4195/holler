@@ -61,6 +61,7 @@ export const ENV_KEYS = [
   'HOLLER_OWNER_USER_ID',
   'HOLLER_ROAD_WORDS_ENABLED',
   'HOLLER_FOLLOWUP_FILTER_ENABLED',
+  'HOLLER_PW_RULES_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -153,6 +154,8 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_ROAD_WORDS_ENABLED: process.env.HOLLER_ROAD_WORDS_ENABLED,
   // Round 35: follow-up emails (lifecycle welcome, trial-ending, trial-ended; the outcome follow-up) apply the feed's bid switches, the owner's bid retirement and the alert hold (lib/signals/followup-filter.ts). Read at call time there. Off unless 1, true, on or yes.
   HOLLER_FOLLOWUP_FILTER_ENABLED: process.env.HOLLER_FOLLOWUP_FILTER_ENABLED,
+  // Round 35: the pressure-washing rule set for a member with House cleaning AND Siding and gutters (lib/signals/lead-rules.ts pwRuleOf). Inlined at build (lib/build-switches.ts).
+  HOLLER_PW_RULES_ENABLED: process.env.HOLLER_PW_RULES_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

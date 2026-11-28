@@ -144,8 +144,8 @@ const CASES: { name: InlinedSwitch; sig: typeof SAM_SIG | typeof BIZ_SIG | typeo
 ];
 
 describe('the switches the browser reads are inlined at build', () => {
-  it('lists exactly the three switches the browser reads (SAM labels, business tag fix, road words), each an ENV_KEYS on/off switch and never a secret', () => {
-    expect([...INLINED_SWITCHES].sort()).toEqual(['HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_SAM_LABELS_ENABLED']);
+  it('lists exactly the switches the browser reads (round 34 audit, plus round 35 pw rules), each an ENV_KEYS on/off switch and never a secret', () => {
+    expect([...INLINED_SWITCHES].sort()).toEqual(['HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_SAM_LABELS_ENABLED']);
     for (const name of INLINED_SWITCHES) {
       expect(ENV_KEYS as readonly string[]).toContain(name);
       expect(name).toMatch(/^HOLLER_[A-Z_]+_ENABLED$/);
@@ -154,11 +154,12 @@ describe('the switches the browser reads are inlined at build', () => {
   });
 
   it('inlines only "1" or "", never the raw text of the variable', () => {
-    expect(inlinedSwitchEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '' });
-    expect(inlinedSwitchEnv({ HOLLER_SAM_LABELS_ENABLED: ' Yes ', HOLLER_BUSINESS_TAG_FIX_ENABLED: 'sk_live_not_a_switch', HOLLER_ROAD_WORDS_ENABLED: 'true' })).toEqual({
+    expect(inlinedSwitchEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '', HOLLER_PW_RULES_ENABLED: '' });
+    expect(inlinedSwitchEnv({ HOLLER_SAM_LABELS_ENABLED: ' Yes ', HOLLER_BUSINESS_TAG_FIX_ENABLED: 'sk_live_not_a_switch', HOLLER_ROAD_WORDS_ENABLED: 'true', HOLLER_PW_RULES_ENABLED: 'on' })).toEqual({
       HOLLER_SAM_LABELS_ENABLED: '1',
       HOLLER_BUSINESS_TAG_FIX_ENABLED: '',
       HOLLER_ROAD_WORDS_ENABLED: '1',
+      HOLLER_PW_RULES_ENABLED: '1',
     });
     for (const v of ['1', 'true', 'ON', ' yes ']) expect(switchOn(v)).toBe(true);
     for (const v of [undefined, null, '', '0', 'false', 'off', 'no', '2']) expect(switchOn(v)).toBe(false);
@@ -601,8 +602,8 @@ describe('scripts/check-client-switches.mjs (the build-chunk check, run by npm r
         const { next, proj, staticDir } = vercelLikeBuild(base, manifest);
         const log: string[] = [];
         expect(checkMain([staticDir], (l: string) => log.push(l), proj)).toBe(0);
-        expect(log.some((l) => l.includes('1 server files checked for an unreplaced read of 3 inlined name(s) (3 from lib/build-switches.ts, none from the build manifest)'))).toBe(true);
-        expect(log.some((l) => l.includes('source files checked for process.env?.NAME on 3 inlined name(s)'))).toBe(true);
+        expect(log.some((l) => l.includes('1 server files checked for an unreplaced read of 4 inlined name(s) (4 from lib/build-switches.ts, none from the build manifest)'))).toBe(true);
+        expect(log.some((l) => l.includes('source files checked for process.env?.NAME on 4 inlined name(s)'))).toBe(true);
         expect(log.join('\n')).not.toContain('not checked');
         // The server rule.
         writeFileSync(join(next, 'server', 'chunks', 'bad.js'), 'x=e.default.env?.HOLLER_ROAD_WORDS_ENABLED');
@@ -632,7 +633,7 @@ describe('scripts/check-client-switches.mjs (the build-chunk check, run by npm r
       expect(checkMain([staticDir], (l: string) => log.push(l), proj)).toBe(1);
       expect(log.some((l) => l.startsWith('FAIL inlined-read-left HOLLER_OTHER_ENABLED'))).toBe(true);
       expect(log.some((l) => l.startsWith('FAIL inlined-read-left HOLLER_SAM_LABELS_ENABLED'))).toBe(true);
-      expect(log.some((l) => l.includes('of 4 inlined name(s) (3 from lib/build-switches.ts, 1 from the build manifest)'))).toBe(true);
+      expect(log.some((l) => l.includes('of 5 inlined name(s) (4 from lib/build-switches.ts, 1 from the build manifest)'))).toBe(true);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
