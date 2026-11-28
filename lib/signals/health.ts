@@ -5,7 +5,7 @@ import type { Db } from './store';
  * Internal only: nothing here is shown on a public page.
  */
 
-export type SourceHealthStatus = 'healthy' | 'delayed' | 'degraded' | 'unavailable';
+export type SourceHealthStatus = 'healthy' | 'stale' | 'delayed' | 'degraded' | 'unavailable';
 
 const DAY_MS = 86_400_000;
 
@@ -71,6 +71,56 @@ export interface HealthInput {
   lastSuccessAt: string | null;
   lastRecordAt: string | null;
   consecutiveFailures: number;
+  /** Round 36 stale rule only (all optional, migration 0018 columns): last run that stored a new row, last run that parsed a row, first tracked. */
+  lastNewAt?: string | null;
+  lastRowsSeenAt?: string | null;
+  trackedSince?: string | null;
+  /** Round 36: is the stale rule on? Default: the HOLLER_STALE_SOURCE_RULE_ENABLED switch (staleRuleEnabled). */
+  staleRule?: boolean;
+}
+
+// ---- stale rule (round 36, HOLLER_STALE_SOURCE_RULE_ENABLED) ------------------------------------------------------------------------
+
+export const STALE_RULE_FLAG = 'HOLLER_STALE_SOURCE_RULE_ENABLED';
+/** Stale: a daily city feed has stored no new row for more than this many days while its runs keep working. */
+export const STALE_NO_NEW_DAYS = 5;
+/**
+ * City feeds that publish most working days. Cobb County's three permit layers publish in bursts (9 to 48 rows in 30 days, checked
+ * 2026-11-19), so five quiet days there is normal and they are judged by the record-age rules only.
+ */
+const STALE_RULE_SOURCES = /-(permits|311)$/;
+export const STALE_RULE_EXEMPT: ReadonlySet<string> = new Set([
+  'arcgis-cobb-residential-permits',
+  'arcgis-cobb-commercial-permits',
+  'arcgis-cobb-multiunit-permits',
+]);
+
+/**
+ * ON only when the switch is 1, true, on or yes (any case). Server only: the scan, the health cron and the owner sources route.
+ * Off, every status is exactly what it was. On, the status column can hold 'stale', which needs migration 0041 (until it is run the
+ * write falls back to 'delayed' for those rows, see recordSourceHealth).
+ */
+export function staleRuleEnabled(value: string | undefined = typeof process !== 'undefined' ? process.env.HOLLER_STALE_SOURCE_RULE_ENABLED : undefined): boolean {
+  return typeof value === 'string' && /^(?:1|true|on|yes)$/i.test(value.trim());
+}
+
+export function staleRuleApplies(source: string): boolean {
+  return STALE_RULE_SOURCES.test(source) && !STALE_RULE_EXEMPT.has(source);
+}
+
+/**
+ * The stale rule on its own: the source has parsed rows at some point, has been tracked for more than STALE_NO_NEW_DAYS, and its last
+ * run that stored a new row (last_new_at, or the newest record date before 0018 fills it) is more than STALE_NO_NEW_DAYS ago. This is
+ * the stall a fixed lookback window hides: the same old rows keep coming back (rows seen, none new) until the window drains.
+ */
+export function isStaleNoNew(i: HealthInput): boolean {
+  if (!staleRuleApplies(i.source) || !i.lastRowsSeenAt) return false;
+  const nowMs = i.now.getTime();
+  const since = ms(i.trackedSince ?? null);
+  const lastNew = ms(i.lastNewAt ?? null) ?? ms(i.lastRecordAt);
+  if (since === null || lastNew === null) return false;
+  const limit = STALE_NO_NEW_DAYS * DAY_MS;
+  return nowMs - since > limit && nowMs - lastNew > limit;
 }
 
 function ms(iso: string | null): number | null {
@@ -84,6 +134,7 @@ function ms(iso: string | null): number | null {
  *   unavailable: 3 or more failures in a row, or no successful run in 72 hours (a source that has never succeeded and has failed fewer than 3 times is degraded, or delayed when it has not failed yet).
  *   degraded:    the last run worked, but no new record for more than 3 normal gaps.
  *   delayed:     no new record for more than 1.5 normal gaps.
+ *   stale:       (only with HOLLER_STALE_SOURCE_RULE_ENABLED on) a daily city feed that has seen rows but stored nothing new for more than 5 days (isStaleNoNew).
  *   healthy:     otherwise.
  * A source that has succeeded but never returned a record is judged as delayed: it is not yet delivering anything we can show.
  * Exactly on a limit is not past it (72 hours, 1.5 gaps and 3 gaps are all "more than").
@@ -100,6 +151,7 @@ export function computeStatus(i: HealthInput): SourceHealthStatus {
   const age = nowMs - record;
   if (age > DEGRADED_FACTOR * gap) return 'degraded';
   if (age > DELAYED_FACTOR * gap) return 'delayed';
+  if ((i.staleRule ?? staleRuleEnabled()) && isStaleNoNew(i)) return 'stale';
   return 'healthy';
 }
 
@@ -167,7 +219,20 @@ export function nextHealthRow(prev: SourceHealthRow | undefined, o: RunOutcome, 
   const lastRecordAt = latest && (!prevRecord || latest > prevRecord) ? latest : prevRecord;
   const lastSuccessAt = o.ok ? nowIso : prev?.last_success_at ?? null;
   const failures = o.ok ? 0 : (prev?.consecutive_failures ?? 0) + 1;
-  const status = computeStatus({ source: o.source, now, lastSuccessAt, lastRecordAt, consecutiveFailures: failures });
+  // Both carry forward unchanged unless this run did the thing. A failed run must not look like "rows seen" or "new rows".
+  const lastNewAt = o.ok && o.rowsNew > 0 ? nowIso : prev?.last_new_at ?? null;
+  const lastRowsSeenAt = o.ok && o.rowsSeen > 0 ? nowIso : prev?.last_rows_seen_at ?? null;
+  const status = computeStatus({
+    source: o.source,
+    now,
+    lastSuccessAt,
+    lastRecordAt,
+    consecutiveFailures: failures,
+    lastNewAt,
+    lastRowsSeenAt,
+    // A brand-new row has no tracked_since yet (the database default fills it): the stale rule does not judge it.
+    trackedSince: prev?.tracked_since ?? null,
+  });
   return {
     source: o.source,
     last_run_at: nowIso,
@@ -179,9 +244,8 @@ export function nextHealthRow(prev: SourceHealthRow | undefined, o: RunOutcome, 
     consecutive_failures: failures,
     status,
     updated_at: nowIso,
-    // Both carry forward unchanged unless this run did the thing. A failed run must not look like "rows seen" or "new rows".
-    last_new_at: o.ok && o.rowsNew > 0 ? nowIso : prev?.last_new_at ?? null,
-    last_rows_seen_at: o.ok && o.rowsSeen > 0 ? nowIso : prev?.last_rows_seen_at ?? null,
+    last_new_at: lastNewAt,
+    last_rows_seen_at: lastRowsSeenAt,
   };
 }
 
@@ -190,6 +254,13 @@ const COLUMNS =
 /** Columns migration 0018 adds. Reads and writes fall back to COLUMNS-only when they are not there yet. */
 export const EXTRA_HEALTH_COLUMNS = ['last_new_at', 'last_rows_seen_at', 'tracked_since'] as const;
 const EXTRA_COLUMN_ERROR = /last_new_at|last_rows_seen_at|tracked_since|schema cache|column/i;
+/** Round 36: the status check constraint before migration 0041 refuses 'stale'. */
+const STALE_STATUS_ERROR = /status_check/i;
+
+/** 'stale' written as 'delayed' (the nearest status the pre-0041 constraint accepts). Other rows unchanged. */
+export function withoutStale<T extends { status: SourceHealthStatus }>(rows: T[]): T[] {
+  return rows.map((r) => (r.status === 'stale' ? { ...r, status: 'delayed' as const } : r));
+}
 
 export async function readSourceHealth(db: Db): Promise<SourceHealthRow[]> {
   const q = (cols: string) => db.from('holler_source_health').select(cols).order('source', { ascending: true }).limit(1000);
@@ -214,8 +285,13 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 async function write(db: Db, outcomes: RunOutcome[], now: Date): Promise<string | null> {
   const prev = new Map((await readSourceHealth(db)).map((r) => [r.source, r]));
-  const rows = outcomes.map((o) => nextHealthRow(prev.get(o.source), o, now));
+  let rows = outcomes.map((o) => nextHealthRow(prev.get(o.source), o, now));
   let { error } = await db.from('holler_source_health').upsert(rows, { onConflict: 'source' });
+  if (error && STALE_STATUS_ERROR.test(error.message) && rows.some((r) => r.status === 'stale')) {
+    // Stale rule on before migration 0041 is run: write those rows as delayed so health recording keeps working.
+    rows = withoutStale(rows);
+    ({ error } = await db.from('holler_source_health').upsert(rows, { onConflict: 'source' }));
+  }
   if (error && EXTRA_COLUMN_ERROR.test(error.message)) {
     // 0018 is not applied yet: write the original columns so health recording keeps working.
     const base = rows.map((r) => {
@@ -247,8 +323,9 @@ export interface SourceHealthSummary {
 }
 
 /** Table rows with the status recomputed at read time, so a source that stopped being scanned still goes stale. */
-export function summarizeSourceHealth(rows: SourceHealthRow[], now: Date): SourceHealthSummary {
-  const counts: Record<SourceHealthStatus, number> = { healthy: 0, delayed: 0, degraded: 0, unavailable: 0 };
+export function summarizeSourceHealth(rows: SourceHealthRow[], now: Date, staleRule: boolean = staleRuleEnabled()): SourceHealthSummary {
+  // The stale count is listed only while the rule is on, so the owner JSON is unchanged with the switch off.
+  const counts = { healthy: 0, ...(staleRule ? { stale: 0 } : {}), delayed: 0, degraded: 0, unavailable: 0 } as Record<SourceHealthStatus, number>;
   const sources = rows.map((r) => {
     const status = computeStatus({
       source: r.source,
@@ -256,8 +333,12 @@ export function summarizeSourceHealth(rows: SourceHealthRow[], now: Date): Sourc
       lastSuccessAt: r.last_success_at,
       lastRecordAt: r.last_record_at,
       consecutiveFailures: r.consecutive_failures,
+      lastNewAt: r.last_new_at ?? null,
+      lastRowsSeenAt: r.last_rows_seen_at ?? null,
+      trackedSince: r.tracked_since ?? null,
+      staleRule,
     });
-    counts[status]++;
+    counts[status] = (counts[status] ?? 0) + 1;
     return { ...r, status, normal_gap_days: normalGapDays(r.source) };
   });
   return { counts, sources };
