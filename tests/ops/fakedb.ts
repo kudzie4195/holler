@@ -9,6 +9,8 @@ export class FakeDb {
   tables: Record<string, Row[]> = {};
   calls: string[] = [];
   private seq: Record<string, number> = {};
+  /** Optional per-table primary key columns: an insert that repeats one answers { code: '23505' } like Postgres. */
+  uniqueKeys: Record<string, string[]> = {};
   failOn: Record<string, string> = {}; // "table.op" -> error message
   failCode: Record<string, string> = {}; // "table.op" -> PostgREST / Postgres error code sent with the failOn message (PGRST205, 42P01, ...)
 
@@ -87,6 +89,10 @@ class Builder implements PromiseLike<{ data: any; error: { message: string } | n
       return { data: rows.map((r) => ({ ...r })), error: null, count: this.wantCount ? total : null };
     }
     if (this.op === 'insert') {
+      const uk = this.db.uniqueKeys[this.table];
+      if (uk && this.payload.some((r: Row) => t.some((x) => uk.every((k) => x[k] === r[k])))) {
+        return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } };
+      }
       const out = this.payload.map((r: Row) => ({ id: this.db.nextId(this.table), ...r }));
       t.push(...out);
       return { data: this.returning ? out : null, error: null };

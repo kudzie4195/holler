@@ -224,10 +224,12 @@ export async function refreshVolumes(opts: VolumeOptions = {}): Promise<VolumeRu
   const started = clock();
   const budget = opts.budgetMs ?? 45_000;
   let lastCall: number | null = null;
+  // Round 35 review: a call is not started with less budget left than the slowest answer seen in this run plus 2 s.
+  let slowest = 0;
   for (const batch of batches) {
     const sinceLast = lastCall !== null ? clock() - lastCall : CALL_SPACING_MS;
     const wait = Math.max(0, CALL_SPACING_MS - sinceLast);
-    if (budget - (clock() - started) - wait < MIN_CALL_BUDGET_MS) return { ...run, status: 'time_budget' };
+    if (budget - (clock() - started) - wait < Math.max(MIN_CALL_BUDGET_MS, slowest + 2000)) return { ...run, status: 'time_budget' };
     if (wait) await sleep(wait);
     lastCall = clock();
 
@@ -237,6 +239,7 @@ export async function refreshVolumes(opts: VolumeOptions = {}): Promise<VolumeRu
       { kind: 'searchVolumeLive', items: batch.length },
       { ...deps, db, timeoutMs: Math.min(deps.timeoutMs ?? 30_000, Math.max(5000, budget - (clock() - started) - 2000)) },
     );
+    slowest = Math.max(slowest, clock() - lastCall);
     if (!res.ok) {
       if (res.reason === 'cap_reached') return { ...run, status: 'cap_reached', detail: `cap ${res.capUsd} reached at ${res.spentUsd}` };
       if (res.reason === 'not_configured') return { ...run, status: 'not_configured' };

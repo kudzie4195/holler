@@ -44,12 +44,14 @@ export const ENV_KEYS = [
   'DATAFORSEO_LOGIN',
   'DATAFORSEO_PASSWORD',
   'DATAFORSEO_MONTHLY_CAP_USD',
+  'HOLLER_KEYWORD_VOLUME_ENABLED',
   'HOLLER_LOOKUP_MAX_PER_RUN',
   'HOLLER_LOOKUP_MAX_PER_DAY',
   'HOLLER_LOOKUP_DRY_RUN',
   'HOLLER_PREVIEW_FIXTURES',
   'HOLLER_QUIET_WEEK_ENABLED',
   'HOLLER_SEASON_ENABLED',
+  'HOLLER_SEASON_R35_ENABLED',
   'HOLLER_SAM_BACKFILL_ENABLED',
   'HOLLER_SAM_LABELS_ENABLED',
   'HOLLER_BUSINESS_TAG_FIX_ENABLED',
@@ -59,6 +61,8 @@ export const ENV_KEYS = [
   'HOLLER_MANUAL_BIDS_ENABLED',
   'HOLLER_OWNER_USER_ID',
   'HOLLER_ROAD_WORDS_ENABLED',
+  'HOLLER_FOLLOWUP_FILTER_ENABLED',
+  'HOLLER_PW_RULES_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -118,6 +122,8 @@ export const env: Record<EnvKey, string | undefined> = {
   DATAFORSEO_LOGIN: process.env.DATAFORSEO_LOGIN,
   DATAFORSEO_PASSWORD: process.env.DATAFORSEO_PASSWORD,
   DATAFORSEO_MONTHLY_CAP_USD: process.env.DATAFORSEO_MONTHLY_CAP_USD,
+  // Round 35: the monthly DataForSEO job (keyword volume, location mode, AI mention check) spends nothing unless this is 1, true, on or yes. Server only; read at call time in lib/dataforseo/switch.ts.
+  HOLLER_KEYWORD_VOLUME_ENABLED: process.env.HOLLER_KEYWORD_VOLUME_ENABLED,
   // Round 18 business listing lookup (lib/enrich/business-lookup.ts lookupSettings reads them again from process.env).
   HOLLER_LOOKUP_MAX_PER_RUN: process.env.HOLLER_LOOKUP_MAX_PER_RUN,
   HOLLER_LOOKUP_MAX_PER_DAY: process.env.HOLLER_LOOKUP_MAX_PER_DAY,
@@ -128,6 +134,8 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_QUIET_WEEK_ENABLED: process.env.HOLLER_QUIET_WEEK_ENABLED,
   // Round 30: the season line in the alert and quiet-week emails (lib/season/active.ts seasonEmailEnabled). Read again at call time there.
   HOLLER_SEASON_ENABLED: process.env.HOLLER_SEASON_ENABLED,
+  // Round 35: the second batch of season rows (lib/season/table-r35.ts, read through lib/season/active.ts seasonTable). Read again at call time there; server code only. Off unless 1, true, on or yes.
+  HOLLER_SEASON_R35_ENABLED: process.env.HOLLER_SEASON_R35_ENABLED,
   // Round 33: the one-off SAM.gov backfill (scripts/sam-backfill.ts, lib/signals/sam-backfill.ts). Read at call time there; no cron or page reads it.
   HOLLER_SAM_BACKFILL_ENABLED: process.env.HOLLER_SAM_BACKFILL_ENABLED,
   // Round 33 review: the SAM.gov notice labels (lib/signals/sam-labels-switch.ts). Off unless 1, true, on or yes. Round 34: inlined at build (lib/build-switches.ts).
@@ -145,8 +153,12 @@ export const env: Record<EnvKey, string | undefined> = {
   // Round 33 review P1-1: the Supabase user id (UUID) of the owner's own account; the only account that can open /app/owner/bids. Read
   // at call time in lib/signals/manual-bids/owner-id.ts. Empty or not a UUID: nobody.
   HOLLER_OWNER_USER_ID: process.env.HOLLER_OWNER_USER_ID,
-  // Round 34: more road words (freeway, lanes, ramp, Blvd, St, Rd, Ave, I-5 ...) in the wind damage rule and the LSR adapter (lib/signals/carry.ts roadWordsEnabled). Read again at call time there.
+  // Round 34: more road words (freeway, lanes, ramp, Blvd, St, Rd, Ave, I-5 ...) in the wind damage rule and the LSR adapter (lib/signals/carry.ts roadWordsEnabled). Read again at call time there. Round 34: inlined at build (lib/build-switches.ts).
   HOLLER_ROAD_WORDS_ENABLED: process.env.HOLLER_ROAD_WORDS_ENABLED,
+  // Round 35: follow-up emails (lifecycle welcome, trial-ending, trial-ended; the outcome follow-up) apply the feed's bid switches, the owner's bid retirement and the alert hold (lib/signals/followup-filter.ts). Read at call time there. Off unless 1, true, on or yes.
+  HOLLER_FOLLOWUP_FILTER_ENABLED: process.env.HOLLER_FOLLOWUP_FILTER_ENABLED,
+  // Round 35: the pressure-washing rule set for a member with House cleaning AND Siding and gutters (lib/signals/lead-rules.ts pwRuleOf). Inlined at build (lib/build-switches.ts).
+  HOLLER_PW_RULES_ENABLED: process.env.HOLLER_PW_RULES_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {
