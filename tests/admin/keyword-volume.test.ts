@@ -60,6 +60,28 @@ describe('keyword volume report', () => {
     expect(rep.trades.every((t) => t.cities.length === 0)).toBe(true);
   });
 
+  it('the loader leaves national rows out of the query: 20,001 newer national rows must not push the location rows out of the 20 page read', async () => {
+    const national = Array.from({ length: 20_001 }, (_, i) => ({ keyword: `lawn care city${i}`, location_code: 2840, month: '2026-11-01', volume: 1 }));
+    const db = new FakeDb({ holler_keyword_volume: [...national, row('lawn-care', 'Marietta', 77, '2026-10-01')] });
+    const rep = await loadKeywordVolumeReport(db as never, NOW);
+    expect(rep.trades.find((t) => t.trade === 'lawn-care')!.cities[0]).toMatchObject({ city: 'Marietta', monthlySearches: 77 });
+  });
+
+  it('claim rows and failed-city bookkeeping never show up in the report', () => {
+    const rows = [{ keyword: 'claim @ marietta,georgia,united states', location_code: 0, month: '2026-11-01', volume: 1 }, row('lawn-care', 'Smyrna', 5)];
+    const rep = buildKeywordVolumeReport(rows, NOW);
+    expect(rep.rowsRead).toBe(1);
+  });
+
+  it('before 0040 the trend says it is the stored monthly figures and why it looks flat; with Google data there is no such note', () => {
+    const before = buildKeywordVolumeReport([row('lawn-care', 'Marietta', 300, '2026-10-01'), row('lawn-care', 'Marietta', 310)], NOW);
+    expect(before.trades.find((t) => t.trade === 'lawn-care')!.cities[0].trendNote).toMatch(/looks flat/);
+    expect(before.notes.some((n) => /migration 0040/.test(n))).toBe(true);
+    const after = buildKeywordVolumeReport([row('lawn-care', 'Marietta', 300, '2026-11-01', { monthly_searches: MONTHLY(200) })], NOW);
+    expect(after.trades.find((t) => t.trade === 'lawn-care')!.cities[0].trendNote).toBeNull();
+    expect(after.notes.some((n) => /migration 0040/.test(n))).toBe(false);
+  });
+
   it('loadKeywordVolumeReport reads the table and retries without monthly_searches when that column is missing', async () => {
     const db = new FakeDb({ holler_keyword_volume: [{ ...row('lawn-care', 'Marietta', 12) }, { keyword: 'lawn care marietta', location_code: 2840, month: '2026-11-01', volume: 9 }] });
     const real = db.from.bind(db);

@@ -37,6 +37,8 @@ export interface CityVolume {
   fetchedMonth: string;
   trend: TrendPoint[];
   trendSource: 'google_12_months' | 'stored_months';
+  /** Set when the trend is the stored monthly figures (migration 0040 not applied): says why it looks flat. */
+  trendNote: string | null;
   /** Mean of the trend points that have a number, rounded; null with none. */
   trendAverage: number | null;
 }
@@ -67,9 +69,12 @@ const NOTES = [
   'Volume is a planning signal for where to market or expand, not a count of customers.',
 ];
 
+export const STORED_TREND_NOTE =
+  'Before migration 0040 this trend is one point per month the job has run. Each point is already Google\'s average over its last 12 months, so the line looks flat. Run 0040 before the monthly run to get Google\'s own 12 months.';
+
 const ym = (m: string) => m.slice(0, 7);
 
-function trendFor(history: StoredVolumeRow[], newest: StoredVolumeRow): Pick<CityVolume, 'trend' | 'trendSource' | 'trendAverage'> {
+function trendFor(history: StoredVolumeRow[], newest: StoredVolumeRow): Pick<CityVolume, 'trend' | 'trendSource' | 'trendNote' | 'trendAverage'> {
   const google: MonthlySearch[] | null = cleanMonthly(newest.monthly_searches);
   let trend: TrendPoint[];
   let trendSource: CityVolume['trendSource'];
@@ -81,7 +86,7 @@ function trendFor(history: StoredVolumeRow[], newest: StoredVolumeRow): Pick<Cit
     trendSource = 'stored_months';
   }
   const nums = trend.map((t) => t.searches).filter((n): n is number => typeof n === 'number');
-  return { trend, trendSource, trendAverage: nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : null };
+  return { trend, trendSource, trendNote: trendSource === 'stored_months' ? STORED_TREND_NOTE : null, trendAverage: nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : null };
 }
 
 /** Group stored rows into the per-trade report. Rows that are not location mode rows, or name a place or trade not in the plan, are ignored. */
@@ -128,7 +133,8 @@ export function buildKeywordVolumeReport(rows: readonly StoredVolumeRow[], now: 
     cities.sort((a, b) => (b.monthlySearches ?? 0) - (a.monthlySearches ?? 0) || a.city.localeCompare(b.city));
     trades.push({ trade: t.id, label: t.label, term: t.term, cities: cities.slice(0, limit), citiesWithData: cities.length, citiesAsked: byLoc.size });
   }
-  return { generatedAt: now.toISOString(), latestMonth: latest, rowsRead: used, limit, trades, notes: NOTES };
+  const anyStored = trades.some((t) => t.cities.some((c) => c.trendSource === 'stored_months'));
+  return { generatedAt: now.toISOString(), latestMonth: latest, rowsRead: used, limit, trades, notes: anyStored ? [...NOTES, STORED_TREND_NOTE] : NOTES };
 }
 
 /** Read every location mode row (paged) and build the report. Retries without monthly_searches when migration 0040 is not applied. Throws on a read error. */

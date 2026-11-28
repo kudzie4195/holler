@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   LOCATION_METROS,
   LOCATION_TRADES,
+  boundedLocationCode,
   buildLocationPlan,
   cleanMonthly,
   expectedLocationCostUsd,
@@ -211,20 +212,131 @@ describe('refreshLocationVolumes', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
-  it('any other API failure stops the run without storing', async () => {
-    const f = vi.fn(async () => jsonRes({ status_code: 20000, status_message: 'Ok.', cost: 0, tasks: [{ id: 't', status_code: 40202, status_message: 'Rate limit', cost: 0 }] }));
+  it('a city that keeps failing is tried twice in the month, then skipped and reported; the cities after it are not blocked', async () => {
+    const plan = buildLocationPlan().slice(0, 4);
+    const bad = plan[1].locationName;
+    const f = vi.fn(async (_u: string, init: RequestInit) => {
+      const t = JSON.parse(String(init.body))[0] as { keywords: string[]; location_name: string };
+      if (t.location_name === bad) return jsonRes({ status_code: 20000, status_message: 'Ok.', cost: 0, tasks: [{ id: 't', status_code: 50000, status_message: 'Internal error', cost: 0 }] });
+      return jsonRes(okBody(t.keywords.map((keyword) => ({ keyword, search_volume: 5 })), 0.075));
+    });
     const { d, db } = deps({ fetch: f });
-    const r = await refreshLocationVolumes({ deps: d, plan: buildLocationPlan().slice(0, 3) });
-    expect(r.status).toBe('error');
-    expect(f).toHaveBeenCalledTimes(1);
-    expect(db.tables.holler_keyword_volume).toHaveLength(0);
+    const callsFor = () => sentTasks(f).filter((t) => t.location_name === bad).length;
+    const r1 = await refreshLocationVolumes({ deps: d, plan });
+    expect(r1).toMatchObject({ requests: 3, citiesDone: 3, citiesRemaining: 1, failedCities: [], status: 'complete' });
+    expect(callsFor()).toBe(1);
+    // Same minute: the failed city is in its backoff, so nothing is bought again.
+    const r1b = await refreshLocationVolumes({ deps: d, plan });
+    expect(r1b.requests).toBe(0);
+    expect(r1b.busyCities).toEqual([bad]);
+    expect(callsFor()).toBe(1);
+    // Next scheduled run (6 h later): the second and last attempt.
+    d.now = () => new Date(Date.parse('2026-11-18T18:00:00Z'));
+    const r2 = await refreshLocationVolumes({ deps: d, plan });
+    expect(r2.failedCities).toEqual([bad]);
+    expect(callsFor()).toBe(2);
+    // From now on the city is skipped for the month with no call, and the report names it.
+    d.now = () => new Date(Date.parse('2026-11-19T00:00:00Z'));
+    const r3 = await refreshLocationVolumes({ deps: d, plan });
+    expect(r3).toMatchObject({ requests: 0, failedCities: [bad], citiesDone: 3, citiesRemaining: 1 });
+    expect(callsFor()).toBe(2);
+    expect(db.tables.holler_keyword_volume.filter((x) => x.keyword.startsWith('claim @ '))).toHaveLength(1);
   });
 
-  it('a task without a result array stores nothing', async () => {
-    const { d, db } = deps({ fetch: vi.fn(async () => jsonRes(okBody(null, 0.075))) });
-    const r = await refreshLocationVolumes({ deps: d, plan: buildLocationPlan().slice(0, 1) });
+  it('a run stops after three failed cities', async () => {
+    const f = vi.fn(async () => jsonRes({ status_code: 20000, status_message: 'Ok.', cost: 0, tasks: [{ id: 't', status_code: 40202, status_message: 'Rate limit', cost: 0 }] }));
+    const { d, db } = deps({ fetch: f });
+    const r = await refreshLocationVolumes({ deps: d, plan: buildLocationPlan().slice(0, 6) });
     expect(r.status).toBe('error');
-    expect(db.tables.holler_keyword_volume).toHaveLength(0);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(db.tables.holler_keyword_volume.filter((x) => !x.keyword.startsWith('claim @ '))).toHaveLength(0);
+  });
+
+  it('a 5xx is not retried inside the call (one request, the next run asks again)', async () => {
+    const f = vi.fn(async () => new Response('', { status: 503 }));
+    const { d } = deps({ fetch: f });
+    const r = await refreshLocationVolumes({ deps: d, plan: buildLocationPlan().slice(0, 1) });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(r.status).toBe('complete');
+    expect(r.citiesDone).toBe(0);
+  });
+
+  it('a paid answer without a result array is done with no data for the month, never asked again', async () => {
+    const f = vi.fn(async () => jsonRes(okBody(null, 0.075)));
+    const { d, db } = deps({ fetch: f });
+    const plan = buildLocationPlan().slice(0, 2);
+    const r = await refreshLocationVolumes({ deps: d, plan });
+    expect(r).toMatchObject({ status: 'complete', requests: 2, citiesDone: 2, emptyCities: plan.map((p) => p.locationName), spentUsd: 0.15 });
+    expect(db.tables.holler_keyword_volume.filter((x) => !x.keyword.startsWith('claim @ ')).every((x) => x.volume === null)).toBe(true);
+    const again = await refreshLocationVolumes({ deps: d, plan });
+    expect(again.requests).toBe(0);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('two runs at the same moment buy each city once', async () => {
+    const plan = buildLocationPlan().slice(0, 8);
+    const f = vi.fn(async (_u: string, init: RequestInit) => {
+      await Promise.resolve();
+      await Promise.resolve();
+      const t = JSON.parse(String(init.body))[0] as { keywords: string[] };
+      return jsonRes(okBody(t.keywords.map((keyword) => ({ keyword, search_volume: 3 })), 0.075));
+    });
+    const { d, db } = deps({ fetch: f });
+    const [a, b] = await Promise.all([refreshLocationVolumes({ deps: d, plan }), refreshLocationVolumes({ deps: d, plan })]);
+    const asked = sentTasks(f).map((t) => t.location_name as string);
+    expect(asked).toHaveLength(8);
+    expect(new Set(asked).size).toBe(8);
+    expect(a.requests + b.requests).toBe(8);
+    expect(a.busyCities.length + b.busyCities.length).toBeGreaterThan(0);
+    expect(db.tables.holler_dataforseo_spend.reduce((n, x) => n + Number(x.cost_usd), 0)).toBeCloseTo(0.6, 5);
+    expect(db.tables.holler_keyword_volume.filter((x) => !x.keyword.startsWith('claim @ '))).toHaveLength(32);
+    expect(db.tables.holler_keyword_volume.filter((x) => x.keyword.startsWith('claim @ '))).toHaveLength(0); // every claim released
+  });
+
+  it('a claim held by a live run is skipped; a stale one (a run that died) is taken over', async () => {
+    const plan = buildLocationPlan().slice(0, 2);
+    const f = echoCity();
+    const { d, db } = deps({ fetch: f });
+    const ck = (i: number) => `claim @ ${plan[i].locationName.toLowerCase()}`;
+    db.tables.holler_keyword_volume.push({ keyword: ck(0), location_code: 0, month: MONTH, volume: 0, fetched_at: '2026-11-18T11:58:00.000Z' }); // 2 minutes old
+    db.tables.holler_keyword_volume.push({ keyword: ck(1), location_code: 0, month: MONTH, volume: 0, fetched_at: '2026-11-18T10:00:00.000Z' }); // 2 hours old
+    const r = await refreshLocationVolumes({ deps: d, plan });
+    expect(r.busyCities).toEqual([plan[0].locationName]);
+    expect(sentTasks(f).map((t) => t.location_name)).toEqual([plan[1].locationName]);
+    expect(r.citiesDone).toBe(1);
+  });
+
+  it('a call is not started with less budget than the slowest answer seen plus 2 s; a slow month still finishes in the scheduled runs', async () => {
+    const plan = buildLocationPlan();
+    let t = 0;
+    const f = echoCity();
+    const slow = vi.fn(async (u: string, i: RequestInit) => { t += 9000; return f(u, i); });
+    const { d } = deps({ fetch: slow, sleep: async (ms) => { t += ms; } });
+    let runs = 0;
+    let first = 0;
+    for (; runs < 28; runs++) {
+      const start = t;
+      const r = await refreshLocationVolumes({ deps: d, plan, budgetMs: 50_000, clock: () => t });
+      if (runs === 0) first = r.requests;
+      expect(t - start).toBeLessThanOrEqual(50_000);
+      if (r.citiesRemaining === 0) { runs++; break; }
+    }
+    expect(first).toBe(5); // calls start at 0, 9, 18, 27 and 36 s; at 45 s only 5 s are left, less than 9 s + 2 s
+    expect(runs).toBe(8);
+  });
+
+  it('an echoed location code above the integer column is stored as 0', async () => {
+    const f = vi.fn(async (_u: string, init: RequestInit) => {
+      const tk = JSON.parse(String(init.body))[0] as { keywords: string[] };
+      return jsonRes(okBody(tk.keywords.map((keyword) => ({ keyword, search_volume: 1, location_code: 3_000_000_000 })), 0.075));
+    });
+    const { d, db } = deps({ fetch: f });
+    await refreshLocationVolumes({ deps: d, plan: buildLocationPlan().slice(0, 1) });
+    expect(db.tables.holler_keyword_volume.filter((x) => !x.keyword.startsWith('claim @ ')).every((x) => x.location_code === 0)).toBe(true);
+    expect(boundedLocationCode(2_147_483_647)).toBe(2_147_483_647);
+    expect(boundedLocationCode(2_147_483_648)).toBe(0);
+    expect(boundedLocationCode(2840)).toBe(0);
+    expect(boundedLocationCode('1015254')).toBe(0);
   });
 
   it('cleanMonthly keeps 12 valid points, oldest first, null for a missing number', () => {
