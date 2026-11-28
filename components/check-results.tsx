@@ -153,6 +153,7 @@ export function CheckResults({
   coverageState = 'live',
   measured = true,
   storm = false,
+  handRead = false,
   lang = 'en',
   verdict = null,
   cityLink = null,
@@ -189,6 +190,8 @@ export function CheckResults({
    */
   measured?: boolean;
   storm?: boolean;
+  /** Round 35 (lib/check/cells.ts Coverage.handRead): a limited cell kept limited by a hand reading. Its records can be many, so the line does not say "few". */
+  handRead?: boolean;
   /** 'es' writes headings, sentences and source labels in Spanish from the dictionary. English (the default) is unchanged. */
   lang?: Lang;
   /** Round 25: the verdict and counted sentence above the results (lib/check/verdict.ts). Null: no block (waitlist, or no count known). */
@@ -227,9 +230,11 @@ export function CheckResults({
       ? null
       : !measured
         ? t(lang, 'chk.unmeasured', { trade: tradeWord, place: placeLabel })
-        : lang === 'en'
-          ? `Few ${tradeWord} records near here so far, and some weeks bring none. The trial is free and needs no card, so you can judge it before you pay.`
-          : t(lang, 'chk.limited', { trade: tradeWord });
+        : handRead
+          ? t(lang, 'chk.limited.hand', { trade: tradeWord })
+          : lang === 'en'
+            ? `Few ${tradeWord} records near here so far, and some weeks bring none. The trial is free and needs no card, so you can judge it before you pay.`
+            : t(lang, 'chk.limited', { trade: tradeWord });
   const stormLine = coverageState === 'limited' && storm ? t(lang, 'chk.storm', { trade: tradeWord }) : null;
   const LimitedNote = limitedLine ? (
     <div className="mt-4 max-w-2xl rounded-card border border-line bg-surface p-4 text-muted">

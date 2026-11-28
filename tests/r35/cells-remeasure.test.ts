@@ -1,6 +1,7 @@
-// Round 35: the cell table after the 2026-11-28 re-measure (scripts/fixtures/cells-r35/verdict-r35.json, built from 28,632 live rows of the last
-// 14 days with the production switches on, plus a 10-record hand read per cell whose verdict would change). The table is generated, never edited:
-// this test rebuilds it from the measurement and compares, then pins every move and every move held back.
+// Round 35: the cell table after the 2026-11-28 re-measure (scripts/fixtures/cells-r35/verdict-r35.json, built from 28,646 live rows of the last
+// 14 days with the production switches on and NO row limit, plus a hand read of every record in each cell whose verdict changed or was held). The
+// table is generated, never edited: this test rebuilds it from the measurement and compares, then pins every move, the one promotion and every move
+// held back, and checks that every number printed in a note is the number in the measurement beside it.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,6 +31,7 @@ const MOVED: Array<[string, string]> = [
   ['new-orleans', 'landscaping'],
 ];
 /** Hand read supports limited, but the move is held: cleaning must stay live somewhere or sign-up closes for cleaning and the Pressure washing chip. */
+const PROMOTED: Array<[string, string]> = [['washington-dc', 'fencing']];
 const HELD: Array<[string, string]> = [
   ['los-angeles', 'cleaning'],
   ['seattle', 'cleaning'],
@@ -37,6 +39,7 @@ const HELD: Array<[string, string]> = [
   ['seattle', 'pressure-washing'],
   ['raleigh', 'pressure-washing'],
 ];
+type Fixture = { r35: { rowLimit: string; atLeast?: unknown; emailed7?: unknown; emailed14: number; places14: number; handRead: { allRead: boolean; read: number; actionable: number; actionableWeekly: number; actionablePlaces: number; passesRule: boolean } }; [k: string]: unknown };
 const cell = (c: string, t: string) => (t === 'pressure-washing' ? COMPOSITE_CELL_TABLE[c][t] : CELL_TABLE[c][t]);
 
 describe('round 35 cell table', () => {
@@ -46,16 +49,52 @@ describe('round 35 cell table', () => {
     expect(readFileSync(out, 'utf8')).toBe(readFileSync('lib/check/cells-data.ts', 'utf8'));
   });
 
-  it('moved 15 cells from live to limited, each with its numbers in the override record', () => {
+  it('moved 15 cells from live to limited and promoted 1 from limited to live, each with its numbers in the override record', () => {
     expect(MOVED).toHaveLength(15);
     for (const [c, t] of MOVED) {
       expect(cell(c, t), `${c} ${t}`).toBe('limited');
       const o = CELL_OVERRIDES.find((x) => x.cell === `${c}|${t}`);
       expect(o, `${c}|${t} override`).toBeDefined();
       expect(o).toMatchObject({ engine: 'live', state: 'limited' });
-      expect(o!.note).toMatch(/^r35 re-measure 2026-11-28: \d+ emailed in 14 days \(\d+ in the last 7 days\), \d+ places; hand read \d+\/\d+ actionable/);
+      expect(o!.note).toMatch(/^r35 re-measure 2026-11-28, no row limit: \d+ records counted in 14 days at \d+ places\. Read all \d+: \d+ actionable/);
     }
-    expect(CELL_OVERRIDES.filter((o) => o.note.startsWith('r35 '))).toHaveLength(15);
+    for (const [c, t] of PROMOTED) {
+      expect(cell(c, t), `${c} ${t}`).toBe('live');
+      expect(CELL_OVERRIDES.find((x) => x.cell === `${c}|${t}`)).toMatchObject({ engine: 'limited', state: 'live' });
+    }
+    expect(CELL_OVERRIDES.filter((o) => o.note.startsWith('r35 '))).toHaveLength(16);
+  });
+
+  it('every number in an r35 note is the number in the measurement beside it (counts, places, actionable, weekly), and no read was limited', () => {
+    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Fixture>;
+    expect((JSON.parse(readFileSync(FIXTURE, 'utf8')) as { _meta: { round: string } })._meta.round).toBe('35');
+    for (const [key, v] of Object.entries(fixture)) {
+      if (key.startsWith('_')) continue;
+      expect(v.r35.rowLimit, key).toBe('none');
+      expect(v.r35.atLeast, key).toBeUndefined();
+      expect(v.r35.emailed7, key).toBeUndefined();
+    }
+    for (const o of CELL_OVERRIDES.filter((x) => x.note.startsWith('r35 '))) {
+      const [centre, trade] = o.cell.split('|');
+      const v = fixture[`${centre}|${trade === 'pressure-washing' ? 'pw' : trade}`];
+      const h = v.r35.handRead;
+      expect(h.allRead, o.cell).toBe(true);
+      expect(o.note, o.cell).toContain(`${v.r35.emailed14} records counted in 14 days at ${v.r35.places14} places. Read all ${h.read}: ${h.actionable} actionable`);
+      expect(h.read, o.cell).toBe(v.r35.emailed14);
+      expect(o.note, o.cell).toContain(`about ${h.actionableWeekly.toFixed(1)} a week`);
+      expect(o.note, o.cell).not.toMatch(/last 7 days/);
+    }
+  });
+
+  it('the rule holds both ways on the measurement: a moved cell fails it, the promoted cell passes it, a held cell fails it', () => {
+    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Fixture>;
+    const hand = (c: string, t: string) => fixture[`${c}|${t === 'pressure-washing' ? 'pw' : t}`].r35.handRead;
+    for (const [c, t] of [...MOVED, ...HELD]) expect(hand(c, t).passesRule, `${c} ${t}`).toBe(false);
+    for (const [c, t] of PROMOTED) {
+      expect(hand(c, t).passesRule, `${c} ${t}`).toBe(true);
+      expect(hand(c, t).actionableWeekly).toBeGreaterThanOrEqual(5);
+      expect(hand(c, t).actionablePlaces).toBeGreaterThanOrEqual(10);
+    }
   });
 
   it('holds back the 5 moves that would close sign-up for cleaning and the Pressure washing chip, or break the composite rule', () => {
@@ -74,7 +113,7 @@ describe('round 35 cell table', () => {
     }
   });
 
-  it('does not use "lead" as a noun, an em-dash or a promised street address in any note', () => {
+  it('does not use "lead" as a noun or an em-dash in any note', () => {
     for (const o of CELL_OVERRIDES) {
       expect(o.note).not.toMatch(/\blead(s)?\b/i);
       expect(o.note).not.toContain('—');

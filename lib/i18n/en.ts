@@ -873,6 +873,8 @@ export const en = {
   'chk.watch_none': 'No public source tags this trade in your area yet.',
   /** Round 23: the 'limited' coverage line on /check (lib/check/cells.ts). English builds its own sentence in components/check-results.tsx. */
   'chk.limited': 'Few {trade} records near here so far, and some weeks bring none. The trial is free and needs no card, so you can judge it before you pay.',
+  /** Round 35: the limited line for a cell kept limited by a hand reading (lib/check/cells.ts handLimited): records exist, but few are work to act on now. */
+  'chk.limited.hand': 'Records near here are often new-build permits or very large jobs, so fewer are work a {trade} business could act on now. Some weeks bring none. The trial is free and needs no card, so you can judge it before you pay.',
   'chk.quiet': 'Some weeks are quiet, and some cities publish more than others. Holler checks each public source on its own schedule, every 15 minutes to 12 hours, and emails you at most once an hour. An alert can arrive a little after the event.',
   'chk.source': 'Public source: {label}',
   'chk.cta.btn': 'Get alerts by email. {trial}, no card',

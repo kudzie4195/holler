@@ -177,7 +177,7 @@ async function Check({ searchParams }: { searchParams: PageProps<'/check'>['sear
   // Round 25: the free city records page next to the trial on a limited cell. R25 check fix (review R25CHECK P2-5): the nearest city within
   // 25 miles whose city page has records (lib/check/city-link.ts), or no link, never a link to an empty page.
   const cityLink = coverageState === 'limited' ? await checkCityLinkWithRecords(place, 'en') : null;
-  const gate = { coverageState, measured: answer.measured, storm: answer.storm, cityLink };
+  const gate = { coverageState, measured: answer.measured, storm: answer.storm, handRead: answer.handRead, cityLink };
   // Round 25: the waitlist takes real trades only (lib/waitlist/trades.ts). For the composite "Pressure washing" answer the card preselects
   // the first of its two trades that the waitlist takes here, or none.
   const cardTrade =

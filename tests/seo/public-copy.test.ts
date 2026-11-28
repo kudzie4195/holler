@@ -244,7 +244,7 @@ describe('final verify P2-9 and P2-10: no promise a trade or a city cannot keep'
     const roofing = tradeEntries().find((x) => x.id === 'roofing')!;
     expect(tradeFaq(roofing, NONE)[1].a).not.toMatch(/see real alerts|free trial/i);
     expect(tradeFaq(roofing, NONE)[1].a).toContain('Check your ZIP before you start.');
-    // Landscaping is live in 10 centres: the full answer.
+    // Landscaping is live in one centre after the round 35 re-measure (Austin): the full answer.
     const landscaping = tradeEntries().find((x) => x.id === 'landscaping')!;
     expect(tradeFaq(landscaping, NONE)[1].a).toMatch(/see real alerts/i);
   });

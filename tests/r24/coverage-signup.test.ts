@@ -59,7 +59,9 @@ describe('D2: one coverage answer per picked trade, the same as /check', () => {
 
   it('the lines are the /check sentences: limited, not measured, storm and waitlist use the same dictionary keys', () => {
     // /check words the trade as tradeLabel(trade).toLowerCase() (app/check/page.tsx and components/check-results.tsx).
-    expect(profileCoverage('30318', ['cleaning'])!.lines[0].text).toBe(t('en', 'chk.limited', { trade: tradeLabel('cleaning').toLowerCase() }));
+    // A low-count limited cell says "few"; a limited cell kept limited by a hand reading (Atlanta cleaning) says why (round 35, chk.limited.hand).
+    expect(profileCoverage('30318', ['lawn-care'])!.lines[0].text).toBe(t('en', 'chk.limited', { trade: tradeLabel('lawn-care').toLowerCase() }));
+    expect(profileCoverage('30318', ['cleaning'])!.lines[0].text).toBe(t('en', 'chk.limited.hand', { trade: tradeLabel('cleaning').toLowerCase() }));
     expect(profileCoverage('02108', ['landscaping'])!.lines[0].text).toBe(t('en', 'chk.unmeasured', { trade: 'landscaping', place: 'Boston, MA' }));
     expect(profileCoverage('75201', ['roofing'])!.lines[0].text).toBe(t('en', 'chk.storm', { trade: 'roofing' }));
     expect(profileCoverage('75201', ['lawn-care'])!.lines[0].text).toBe(`${t('en', 'chk.h.trade_wait', { trade: 'lawn care', place: 'Dallas, TX' })}.`);

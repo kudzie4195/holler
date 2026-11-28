@@ -57,7 +57,7 @@ export function profileCoverage(zip: string, trades: readonly string[], lang: La
       answer === 'live'
         ? t(lang, 'pf.cov.live', { trade: word, place: placeLabel })
         : answer === 'limited'
-          ? t(lang, 'chk.limited', { trade: word })
+          ? t(lang, c.handRead ? 'chk.limited.hand' : 'chk.limited', { trade: word })
           : answer === 'unmeasured'
             ? t(lang, 'chk.unmeasured', { trade: word, place: placeLabel })
             : answer === 'storm'
