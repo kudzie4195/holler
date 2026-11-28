@@ -131,6 +131,18 @@ describe('refreshVolumes', () => {
     expect(new Set(db.tables.holler_keyword_volume.map((x) => x.keyword)).size).toBe(2460);
   });
 
+  it('national: a call is not started with less budget left than the slowest answer seen plus 2 s', async () => {
+    const plan = buildKeywordPlan(CITIES.slice(0, 60), CATEGORIES.map((c) => c.id)); // 3 batches
+    let t = 0;
+    const f = echo();
+    const slow = vi.fn(async (u: string, i: RequestInit) => { t += 9000; return f(u, i); });
+    const { d } = deps({ fetch: slow, sleep: async (ms) => { t += ms; } });
+    // 19 s budget: the first call starts at 0 and takes 9 s; 10 s remain, less than the 9 s slowest answer plus 2 s, so no second call.
+    const r = await refreshVolumes({ deps: d, plan, budgetMs: 19_000, clock: () => t });
+    expect(r.status).toBe('time_budget');
+    expect(r.batchesRun).toBe(1); // 10 s left after the first answer, less than 9 s + 2 s
+  });
+
   it('stops with cap_reached and keeps what was stored', async () => {
     const plan = buildKeywordPlan(CITIES.slice(0, 60), CATEGORIES.map((c) => c.id));
     const f = echo();
