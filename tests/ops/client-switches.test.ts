@@ -166,9 +166,9 @@ describe('the switches the browser reads are inlined at build', () => {
   });
 
   it('next.config.ts puts them in `env` (so Next replaces them in both bundles); every entry is a switch holding "1" or ""', async () => {
-    expect(await nextConfigEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '' });
+    expect(await nextConfigEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '', HOLLER_PW_RULES_ENABLED: '' });
     const on = await nextConfigEnv({ HOLLER_SAM_LABELS_ENABLED: 'on', HOLLER_BUSINESS_TAG_FIX_ENABLED: '1', HOLLER_ROAD_WORDS_ENABLED: 'yes' });
-    expect(on).toEqual({ HOLLER_SAM_LABELS_ENABLED: '1', HOLLER_BUSINESS_TAG_FIX_ENABLED: '1', HOLLER_ROAD_WORDS_ENABLED: '1' });
+    expect(on).toEqual({ HOLLER_SAM_LABELS_ENABLED: '1', HOLLER_BUSINESS_TAG_FIX_ENABLED: '1', HOLLER_ROAD_WORDS_ENABLED: '1', HOLLER_PW_RULES_ENABLED: '' });
     // Every key (also one another change adds to the object literal) is an on/off switch, and every value is "1" or "".
     for (const [k, v] of Object.entries(on)) {
       expect(k).toMatch(/^HOLLER_[A-Z0-9_]+_ENABLED$/);

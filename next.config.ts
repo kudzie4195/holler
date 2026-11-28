@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Round 34 switch audit: the switches the browser reads (lib/build-switches.ts INLINED_SWITCHES: SAM labels, business tag fix, road words) are
+// Round 34 switch audit: the switches the browser reads (lib/build-switches.ts INLINED_SWITCHES: SAM labels, business tag fix, road words, pressure-washing rules) are
 // inlined at build, so the server and the browser bundle hold the same value (the feed card builds its text in both). Merged into any `env`
 // the object above declares (another switch added there is kept), and every entry is normalized to its parsed answer ("1" or ""): a name that
 // is not an on/off switch stops the build, so no key or secret is ever inlined.
