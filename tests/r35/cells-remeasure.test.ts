@@ -40,6 +40,7 @@ const HELD: Array<[string, string]> = [
   ['raleigh', 'pressure-washing'],
 ];
 type Fixture = { r35: { rowLimit: string; atLeast?: unknown; emailed7?: unknown; emailed14: number; places14: number; handRead: { allRead: boolean; read: number; actionable: number; actionableWeekly: number; actionablePlaces: number; passesRule: boolean } }; [k: string]: unknown };
+const plural = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
 const cell = (c: string, t: string) => (t === 'pressure-washing' ? COMPOSITE_CELL_TABLE[c][t] : CELL_TABLE[c][t]);
 
 describe('round 35 cell table', () => {
@@ -56,7 +57,7 @@ describe('round 35 cell table', () => {
       const o = CELL_OVERRIDES.find((x) => x.cell === `${c}|${t}`);
       expect(o, `${c}|${t} override`).toBeDefined();
       expect(o).toMatchObject({ engine: 'live', state: 'limited' });
-      expect(o!.note).toMatch(/^r35 re-measure 2026-11-28, no row limit: \d+ records counted in 14 days at \d+ places\. Read all \d+: \d+ actionable/);
+      expect(o!.note).toMatch(/^r35 re-measure 2026-11-28, no row limit: \d+ records counted in 14 days at \d+ places?\. Read all \d+: \d+ actionable/);
     }
     for (const [c, t] of PROMOTED) {
       expect(cell(c, t), `${c} ${t}`).toBe('live');
@@ -79,7 +80,7 @@ describe('round 35 cell table', () => {
       const v = fixture[`${centre}|${trade === 'pressure-washing' ? 'pw' : trade}`];
       const h = v.r35.handRead;
       expect(h.allRead, o.cell).toBe(true);
-      expect(o.note, o.cell).toContain(`${v.r35.emailed14} records counted in 14 days at ${v.r35.places14} places. Read all ${h.read}: ${h.actionable} actionable`);
+      expect(o.note, o.cell).toContain(`${v.r35.emailed14} records counted in 14 days at ${plural(v.r35.places14)}. Read all ${h.read}: ${h.actionable} actionable`);
       expect(h.read, o.cell).toBe(v.r35.emailed14);
       expect(o.note, o.cell).toContain(`about ${h.actionableWeekly.toFixed(1)} a week`);
       expect(o.note, o.cell).not.toMatch(/last 7 days/);

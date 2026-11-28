@@ -33982,7 +33982,7 @@
  "atlanta|pw": {
   "state": "limited",
   "engineState": "live",
-  "stateNote": "r35 re-measure 2026-11-28, no row limit: 17 records counted in 14 days at 9 places. Read all 17: 1 actionable at 1 places, about 1.0 a week, against 5 a week and 10 places needed. 16 new-home or new-construction permits; one residential roof and remodel counted yes",
+  "stateNote": "r35 re-measure 2026-11-28, no row limit: 17 records counted in 14 days at 9 places. Read all 17: 1 actionable at 1 place, about 1.0 a week, against 5 a week and 10 places needed. 16 new-home or new-construction permits; one residential roof and remodel counted yes",
   "earlier": {
    "urgent14": 0,
    "heads14": 21,
@@ -34384,7 +34384,7 @@
  "cincinnati|pw": {
   "state": "limited",
   "engineState": "live",
-  "stateNote": "r35 re-measure 2026-11-28, no row limit: 15 records counted in 14 days at 1 places. Read all 15: 3 actionable at 1 places, about 1.8 a week, against 5 a week and 10 places needed. 12 new-home permits (ten at one townhome site); three commercial roofs counted yes",
+  "stateNote": "r35 re-measure 2026-11-28, no row limit: 15 records counted in 14 days at 1 place. Read all 15: 3 actionable at 1 place, about 1.8 a week, against 5 a week and 10 places needed. 12 new-home permits (ten at one townhome site); three commercial roofs counted yes",
   "earlier": {
    "urgent14": 0,
    "heads14": 18,
