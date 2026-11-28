@@ -201,13 +201,15 @@ export type SamOpener = 'early' | 'sole';
 
 /**
  * The honest opener of a federal notice's alert email (round 35): 'early' for a Sources Sought, Presolicitation or Intent to Bundle notice,
- * 'sole' for a sole-source set-aside code, null for every other record. An early notice wins over a sole-source code. Always null while
+ * 'sole' for a sole-source set-aside code (even on an early notice), null for every other record. Always null while
  * HOLLER_SAM_LABELS_ENABLED is off and for any source but sam-gov, so the email is what it was before round 35.
  */
 export function samOpenerOf(s: { source: string | null | undefined; summary?: string | null; type?: unknown; setAside?: unknown }, on: boolean = samLabelsEnabled()): SamOpener | null {
   if (!on || s.source !== 'sam-gov') return null;
-  if (isEarlyNoticeType(samTypeOf(s.summary, s.type))) return 'early';
+  // A sole-source code wins even on an early notice (a Presolicitation for a planned sole source): the card then says only what a planned sole
+  // source says, never "work may follow" or "your eligibility is not known".
   if (isSoleSourceSetAside(s.setAside)) return 'sole';
+  if (isEarlyNoticeType(samTypeOf(s.summary, s.type))) return 'early';
   return null;
 }
 

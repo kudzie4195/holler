@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Round 35: follow-up emails (lifecycle welcome, trial-ending, recap; the outcome follow-up) apply the feed's bid switches, the owner's bid
+ * Round 35: follow-up emails (lifecycle welcome, trial-ending, trial-ended; the outcome follow-up) apply the feed's bid switches, the owner's bid
  * retirement and the alert hold, behind HOLLER_FOLLOWUP_FILTER_ENABLED (off by default). Off, the queries and the emails are what they were.
  * Everything runs through the real store, the real run and the real templates, in English and Spanish.
  */
@@ -111,7 +111,7 @@ describe('switch OFF (the default): the queries and the lists are what they were
   });
 });
 
-describe('switch ON: lifecycle lists (welcome, trial-ending, recap)', () => {
+describe('switch ON: lifecycle lists (welcome, trial-ending, trial-ended)', () => {
   it('bids switch off: every bid source is dropped, so are retired and held matches; the plain alert stays; counts add up', async () => {
     setSwitches({ filter: '1', bids: '' });
     const r = await createStore(world() as never).matchesOf(U, TRADES);
@@ -348,9 +348,42 @@ describe('P2-1: the hold the feed still shows decides, and a saved or finished m
     expect(ids(held)).toEqual([]);
     expect(held.feedOnly).toBe(1);
   });
-  it('the hold is read with the same function the feed uses (shownHold)', () => {
-    const src = readFileSync(join(__dirname, '../../lib/lifecycle/store.ts'), 'utf8');
-    expect(src).toMatch(/shownHold\(holdOf\(r\)/);
+  describe('a permit held for a missing contractor is listed once a contractor has been found (the real contact loader, no stubs)', () => {
+    const heldWith = (contacts: Record<string, unknown>[], status = 'trialing', trialEnds: string | null = FUTURE) => new FakeDb({
+      holler_profiles: [{ user_id: U, subscription_status: status, trial_ends_at: trialEnds }],
+      holler_matches: [{ ...match(1, permit(1), { alert_hold: 'background' }), signal_id: 1 }],
+      holler_signal_contacts: contacts,
+    });
+    const acme = { id: 1, signal_id: 1, role: 'contractor', name: 'Acme Roofing LLC' };
+    it('a contractor on file: the match is listed as an alert and nothing is feed only', async () => {
+      setSwitches({ filter: '1' });
+      const r = await createStore(heldWith([acme]) as never).matchesOf(U, ['general-contractor']);
+      expect(ids(r)).toEqual([1]);
+      expect(r.feedOnly).toBe(0);
+      expect(r.total).toBe(1);
+    });
+    it('no contractor on file: the same match stays feed only (counted, not listed)', async () => {
+      setSwitches({ filter: '1' });
+      const r = await createStore(heldWith([]) as never).matchesOf(U, ['general-contractor']);
+      expect(ids(r)).toEqual([]);
+      expect(r.feedOnly).toBe(1);
+      expect(r.total).toBe(1);
+    });
+    it('a contractor on file for a member without access is not enough (the loader checks the member, not the caller)', async () => {
+      setSwitches({ filter: '1' });
+      const r = await createStore(heldWith([acme], 'canceled', PAST) as never).matchesOf(U, ['general-contractor']);
+      expect(ids(r)).toEqual([]);
+      expect(r.feedOnly).toBe(1);
+    });
+    for (const lang of ['en', 'es'] as const) {
+      it(`${lang}: the welcome email names the permit once a contractor is on file, and says nothing is listed when there is none`, async () => {
+        setSwitches({ filter: '1' });
+        const withIt = await mailFor(heldWith([acme]), 'welcome', lang);
+        expect((withIt?.html ?? '') + (withIt?.text ?? '')).toContain('DeKalb County 1');
+        const without = await mailFor(heldWith([]), 'welcome', lang);
+        expect((without?.html ?? '') + (without?.text ?? '')).not.toContain('DeKalb County 1');
+      });
+    }
   });
   it('the alert_hold retry is announced in the log, never silent', async () => {
     setSwitches({ filter: '1', bids: '1', erate: '1' });
@@ -545,5 +578,35 @@ describe('the outcome follow-up (moat)', () => {
     const c = await runMoat({ db, now: NOW, dry: true, siteUrl: 'https://x.test', secret: 'sec', send: vi.fn() as never });
     expect(c.candidates).toBe(3);
     expect(c.followup_dropped).toEqual({ bid_hidden: 650, retired: 0 });
+  });
+});
+
+describe('review 2: one listed alert plus feed-only matches never reads "the newest 1"', () => {
+  const mixed = () => new FakeDb({ holler_matches: [match(1, permit(1)), match(2, permit(2), { alert_hold: 'background' }), match(3, permit(3), { alert_hold: 'background' })] });
+  it('en: the welcome email says "Here is one of them." and never "Here are the newest 1."', async () => {
+    setSwitches({ filter: '1' });
+    const m = (await mailFor(mixed(), 'welcome', 'en'))!;
+    const all = m.html + m.text;
+    expect(all).toContain('Here is one of them.');
+    expect(all).not.toMatch(/newest 1\b/);
+    expect(all).toContain('New home permit in DeKalb County 1');
+    expect(all).not.toContain('DeKalb County 2');
+  });
+  it('es: the welcome email says "Aquí está uno de ellos." and never "los 1 más recientes"', async () => {
+    setSwitches({ filter: '1' });
+    const m = (await mailFor(mixed(), 'welcome', 'es'))!;
+    const all = m.html + m.text;
+    expect(all).toContain('Aquí está uno de ellos.');
+    expect(all).not.toMatch(/los 1 más recientes/);
+  });
+  it('a single match in total still reads "Here it is."', async () => {
+    setSwitches({ filter: '1' });
+    const m = (await mailFor(new FakeDb({ holler_matches: [match(1, permit(1))] }), 'welcome', 'en'))!;
+    expect(m.html + m.text).toContain('Here it is.');
+  });
+  it('the Spanish key has an English twin and neither has an em dash', async () => {
+    const { EN_ACCOUNT } = await import('@/lib/i18n/en-account');
+    const { ES_ACCOUNT } = await import('@/lib/i18n/es-account');
+    expect((EN_ACCOUNT as Record<string, string>)['life.w.here_of_many'] + (ES_ACCOUNT as Record<string, string>)['life.w.here_of_many']).not.toMatch(/[—–]/);
   });
 });

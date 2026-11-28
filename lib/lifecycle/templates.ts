@@ -203,7 +203,7 @@ function welcomeMatchesLang(o: WelcomeMatches, lang: Lang): Rendered {
   const items = o.items.slice(0, 5);
   const floor = o.capped ? t(lang, 'life.at_least') : '';
   const lead = o.total === 1 && !o.capped ? t(lang, 'life.w.open_one') : t(lang, 'life.w.open_many', { floor, n: countLang(lang, o.total) });
-  const shown = items.length === 0 ? '' : items.length === 1 && o.total === 1 ? t(lang, 'life.w.here_one') : t(lang, 'life.w.here_many', { n: items.length });
+  const shown = items.length === 0 ? '' : items.length === 1 && o.total === 1 ? t(lang, 'life.w.here_one') : items.length === 1 ? t(lang, 'life.w.here_of_many') : t(lang, 'life.w.here_many', { n: items.length });
   const caveat = t(lang, 'life.w.caveat');
   const source = t(lang, 'life.w.source');
   const tail = o.total > items.length ? t(lang, items.length === 0 ? 'life.w.tail_all' : 'life.w.tail') : '';
@@ -281,7 +281,7 @@ export function renderWelcomeMatches(o: WelcomeMatches): Rendered {
   const num = count(o.total, 'record', 'records');
   const verb = o.total === 1 && !o.capped ? 'matches' : 'match';
   const lead = `Your account is a day old, and ${o.capped ? 'at least ' : ''}${num} already ${verb} the trades and area you saved in your profile.`;
-  const shown = items.length === 0 ? '' : items.length === 1 && o.total === 1 ? 'Here it is.' : `Here are the newest ${items.length}.`;
+  const shown = items.length === 0 ? '' : items.length === 1 && o.total === 1 ? 'Here it is.' : items.length === 1 ? 'Here is one of them.' : `Here are the newest ${items.length}.`;
   const caveat =
     'A record shows that something happened, but it does not show that anyone needs work or that a job is still open. Treat each one as a starting point.';
   const source =

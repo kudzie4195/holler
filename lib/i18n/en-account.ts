@@ -204,6 +204,7 @@ export const EN_ACCOUNT = {
   'life.w.open_one': 'Your account is a day old, and 1 record already matches the trades and area you saved in your profile.',
   'life.w.open_many': 'Your account is a day old, and {floor}{n} records already match the trades and area you saved in your profile.',
   'life.w.here_one': 'Here it is.',
+  'life.w.here_of_many': 'Here is one of them.',
   'life.w.here_many': 'Here are the newest {n}.',
   'life.w.caveat': 'A record shows that something happened, but it does not show that anyone needs work or that a job is still open. Treat each one as a starting point.',
   'life.w.source': 'These come from public sources such as city permit offices, the National Weather Service and city 311 systems, so every line is something an agency already published.',

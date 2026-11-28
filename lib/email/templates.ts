@@ -606,7 +606,8 @@ const HONESTY_KINDS: readonly { key: DictKey; families: readonly BriefFamily[] }
 function bidHonestyKey(items: readonly DigestItem[]): DictKey {
   const bidFamilies = HONESTY_KINDS.find((k) => k.key === 'email.honesty.bid')!.families;
   const bids = items.filter((it) => bidFamilies.includes(familyOf(it)));
-  if (bids.length > 0 && bids.every((it) => !!it.samOpener)) return 'sam.email.honesty_notice';
+  // A card that shows a set-aside keeps the set-aside wording ("A set-aside limits who may respond"): a notice line that says it does not show who may respond would contradict it.
+  if (bids.length > 0 && bids.every((it) => !!it.samOpener)) return items.some((it) => it.hasSetAside) ? 'sam.email.honesty_notice_setaside' : 'sam.email.honesty_notice';
   return items.some((it) => it.hasSetAside) ? 'sam.email.honesty_bid_setaside' : 'email.honesty.bid';
 }
 

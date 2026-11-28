@@ -38,6 +38,7 @@ export const ES_SAM: Record<keyof typeof EN_SAM, string> = {
   'sam.email.chip_sole': 'No está abierto a ofertas',
   'sam.email.unknown_sole': 'aquí no se muestra a qué empresa se refiere la agencia',
   'sam.email.honesty_notice': 'Un aviso federal no muestra quién puede responder ni a quién van a elegir, y un aviso anticipado o una contratación directa planeada no está abierto a ofertas.',
+  'sam.email.honesty_notice_setaside': 'Un aviso federal no muestra a quién van a elegir. Una reserva limita quién puede responder: lea el aviso para ver las reglas. Un aviso anticipado o una contratación directa planeada no está abierto a ofertas.',
   'sam.email.known_notice': 'el aviso está publicado',
   'sam.bid.intent_line': 'Este trabajo está abierto a ofertas. Todavía no se ha adjudicado ningún contrato.',
   'sam.email.honesty_bid_setaside': 'Una licitación publicada no muestra a quién van a elegir. Una reserva limita quién puede responder: lea el aviso para ver las reglas.',

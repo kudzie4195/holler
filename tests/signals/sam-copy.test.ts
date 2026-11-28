@@ -170,6 +170,43 @@ describe('P2-3: a planned sole source card says one honest thing from top to bot
   });
 });
 
+describe('review 2: the closing line agrees with a set-aside shown on a card (real notify route)', () => {
+  const SET = {
+    en: { aside: 'A set-aside limits who may respond', notShown: 'A federal notice does not show who may respond', notOpen: 'is not open for offers' },
+    es: { aside: 'Una reserva limita quién puede responder', notShown: 'Un aviso federal no muestra quién puede responder', notOpen: 'no está abierto a ofertas' },
+  } as const;
+  const earlySdvosb = samSig(5, 'Sources Sought | VA | NAICS 561730', 'SDVOSBC');
+  for (const lang of ['en', 'es'] as const) {
+    const w = SET[lang];
+    it(`${lang}: an early notice with a service-disabled veteran set-aside closes with the set-aside line, not "who may respond is not shown"`, async () => {
+      vi.stubEnv('HOLLER_SAM_LABELS_ENABLED', '1');
+      const r = await runNotify([match(1, earlySdvosb)], lang);
+      expect(r.all).toContain(L[lang].early);
+      expect(r.all).toContain(w.aside);
+      expect(r.all).not.toContain(w.notShown);
+      expect(r.all).toContain(w.notOpen);
+    });
+    it(`${lang}: an early notice with no set-aside still closes with the notice line`, async () => {
+      vi.stubEnv('HOLLER_SAM_LABELS_ENABLED', '1');
+      const r = await runNotify([match(1, KINDS.early)], lang);
+      expect(r.all).toContain(w.notShown);
+      expect(r.all).not.toContain(w.aside);
+    });
+    it(`${lang}: a Presolicitation that is also a planned sole source gets the sole-source copy and none of the early-notice lines`, async () => {
+      vi.stubEnv('HOLLER_SAM_LABELS_ENABLED', '1');
+      const r = await runNotify([match(1, samSig(6, 'Presolicitation | GSA', '8AN'))], lang);
+      expect(r.all).toContain(L[lang].sole);
+      expect(r.all).not.toContain(L[lang].early);
+      for (const bad of lang === 'en' ? ['Work may follow', 'your eligibility is not known'] : ['Puede haber trabajo', 'no se sabe si usted califica']) expect(r.all).not.toContain(bad);
+    });
+  }
+  it('the new key has a twin and no em dash', () => {
+    expect(EN_SAM['sam.email.honesty_notice_setaside']).toContain('A set-aside limits who may respond');
+    expect(ES_SAM['sam.email.honesty_notice_setaside']).toContain('Una reserva limita quién puede responder');
+    expect(EN_SAM['sam.email.honesty_notice_setaside'] + ES_SAM['sam.email.honesty_notice_setaside']).not.toMatch(/[\u2014\u2013]/);
+  });
+});
+
 describe('switch OFF: the email is what it was (real notify route)', () => {
   for (const lang of ['en', 'es'] as const) {
     it(`${lang}: every kind of notice still opens "${L[lang].fed}" and says "the bid is listed"; no new words`, async () => {
@@ -184,10 +221,11 @@ describe('switch OFF: the email is what it was (real notify route)', () => {
 });
 
 describe('the helpers', () => {
-  it('samOpenerOf: early beats sole; ordinary bids, other sources and a switch that is off give null', () => {
+  it('samOpenerOf: a sole-source code wins even on an early notice; ordinary bids, other sources and a switch that is off give null', () => {
     const on = true;
     expect(samOpenerOf({ source: 'sam-gov', summary: 'Sources Sought | VA' }, on)).toBe('early');
-    expect(samOpenerOf({ source: 'sam-gov', summary: 'Presolicitation | GSA', setAside: '8AN' }, on)).toBe('early');
+    expect(samOpenerOf({ source: 'sam-gov', summary: 'Presolicitation | GSA', setAside: '8AN' }, on)).toBe('sole');
+    expect(samOpenerOf({ source: 'sam-gov', summary: 'Sources Sought | VA', setAside: 'SBA' }, on)).toBe('early');
     expect(samOpenerOf({ source: 'sam-gov', summary: 'Pre solicitation | GSA' }, on)).toBe('early');
     expect(samOpenerOf({ source: 'sam-gov', summary: 'Solicitation | GSA', setAside: '8an' }, on)).toBe('sole');
     for (const code of ['HZS', 'SDVOSBS', 'WOSBSS', 'EDWOSBSS', 'VSS']) expect(samOpenerOf({ source: 'sam-gov', summary: 'Solicitation | GSA', setAside: code }, on)).toBe('sole');

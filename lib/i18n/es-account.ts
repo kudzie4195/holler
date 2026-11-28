@@ -204,6 +204,7 @@ export const ES_ACCOUNT: Record<keyof typeof EN_ACCOUNT, string> = {
   'life.w.open_one': 'Su cuenta tiene un día y ya hay 1 registro que coincide con los oficios y la zona que guardó en su perfil.',
   'life.w.open_many': 'Su cuenta tiene un día y ya hay {floor}{n} registros que coinciden con los oficios y la zona que guardó en su perfil.',
   'life.w.here_one': 'Aquí está.',
+  'life.w.here_of_many': 'Aquí está uno de ellos.',
   'life.w.here_many': 'Estos son los {n} más recientes.',
   'life.w.caveat': 'Un registro muestra que algo pasó, pero no muestra que alguien busque un servicio ni que un trabajo siga abierto. Tome cada uno como un punto de partida.',
   'life.w.source': 'Vienen de fuentes públicas como las oficinas de permisos de las ciudades, el Servicio Meteorológico Nacional y los sistemas 311 de las ciudades. Cada línea es algo que una agencia ya publicó.',
