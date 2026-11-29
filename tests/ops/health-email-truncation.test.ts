@@ -191,6 +191,44 @@ describe('error causes', () => {
   });
 });
 
+describe('error causes: parentheses and numbers', () => {
+  const g = (...lines: string[]) => condenseProblems(lines, 25);
+  it('keeps the cause in a parenthesis that does not name the source', () => {
+    const out = g('bids-a: errored on its latest run: error: bids-a: extract_failed (timeout)', 'bids-b: errored on its latest run: error: bids-b: extract_failed (insufficient_credits)', 'bids-c: errored on its latest run: error: bids-c: extract_failed (timeout)');
+    expect(out).toEqual(['2 sources errored on their latest run (extract_failed (timeout)): bids-a, bids-c', 'bids-b: errored on its latest run: error: bids-b: extract_failed (insufficient_credits)']);
+  });
+  it('cuts a parenthesis that names the source', () => {
+    const out = g('a-x: errored on its latest run: error: schema mismatch: expected ID (a-x: from the layer)', 'b-x: errored on its latest run: error: schema mismatch: expected ID (b-x: from the layer)');
+    expect(out).toEqual(['2 sources errored on their latest run (schema mismatch: expected ID): a-x, b-x']);
+  });
+  it('live cook and phl case: each source keeps its own numbers', () => {
+    const out = g(
+      'socrata-cook-sales: errored on its latest run: error: socrata-cook-sales: no rows in the last 60 days: newest is 2026-09-15',
+      'carto-phl-sales: errored on its latest run: error: carto-phl-sales: no rows in the last 21 days: newest is 2026-08-11',
+    );
+    expect(out).toEqual(['2 sources errored on their latest run (no rows in the last N days: newest is N): socrata-cook-sales (60, 2026-09-15), carto-phl-sales (21, 2026-08-11)']);
+    expect(out[0]).not.toMatch(/60 days/);
+  });
+  it('identical numbers are printed once in the label', () => {
+    const out = g('a: errored on its latest run: error: a: parsed 0 of 188 rows', 'b: errored on its latest run: error: b: parsed 0 of 188 rows');
+    expect(out).toEqual(['2 sources errored on their latest run (parsed 0 of 188 rows): a, b']);
+  });
+  it('long messages that differ late stay on separate lines', () => {
+    const base = 'violates foreign key constraint on the signals table while writing one batch of rows, key ';
+    const out = g(`a: errored on its latest run: error: a: ${base}fk_user`, `b: errored on its latest run: error: b: ${base}fk_signal`);
+    expect(out).toHaveLength(2);
+  });
+  it('a URL-only message keeps its host', () => {
+    const out = g('a: errored on its latest run: https://api.example.test/v1/x', 'b: errored on its latest run: https://api.example.test/v1/y');
+    expect(out).toEqual(['2 sources errored on their latest run (api.example.test): a, b']);
+  });
+  it('a stale group with identical detail prints it once', () => {
+    const out = g('a: no run in 30 h (expected every 60 min)', 'b: no run in 30 h (expected every 60 min)', 'c: no run in 31 h (expected every 60 min)');
+    expect(out).toEqual(['3 sources: no recent run: a (30 h, every 60 min), b (30 h, every 60 min), c (31 h, every 60 min)']);
+    expect(g('a: no run in 30 h (expected every 60 min)', 'b: no run in 30 h (expected every 60 min)')).toEqual(['2 sources: no recent run (30 h, every 60 min): a, b']);
+  });
+});
+
 describe('drift guard: planHealth wording against the renderer patterns', () => {
   const a = (id: string, kind = 'permit', cadenceMinutes = 360): HealthAdapter => ({ id, label: id, kind, cadenceMinutes });
   const mk = (id: string, over: Partial<HealthRun> = {}, days = 4): HealthRun[] => {

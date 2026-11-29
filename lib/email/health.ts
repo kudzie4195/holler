@@ -315,27 +315,34 @@ export function classifyProblem(line: string): { kind: ProblemKind; id: string; 
 /** Error class names and URLs carry no cause by themselves ("TypeError: ...", "https://host/path: ..."). */
 const GENERIC_PREFIX = /^(?:[A-Za-z]*Error|Exception|Failure|HTTPError)\s*:\s*/;
 
+/** Numbers that differ per source in the same failure ("last 60 days", "newest is 2026-09-15"). Three-digit numbers (HTTP statuses) are causes, not data. */
+const NUMBER = /\b\d{4}-\d{2}-\d{2}\b|\b(?:\d{1,2}|\d{4,})\b/g;
+
 /**
- * The full cause of an error, with the source name, the "error:" prefix, generic error-class names and URLs taken out, and cut before a
- * parenthesis (details vary per source there). Returns { key, label }: key groups sources, label is what the email prints.
+ * The full cause of an error, with the source name, the "error:" prefix, generic error-class names and URLs taken out. A parenthesis is cut
+ * only when it names the source itself ("(arcgis-x: from the layer's field list ...)"); any other parenthesis is part of the cause
+ * ("extract_failed (timeout)"). Returns { key, label, nums }: key groups sources (numbers masked), label is what the email prints with
+ * the numbers masked, nums are this source's own numbers in order.
  */
-function causeOf(detail: string, id: string): { key: string; label: string } {
+function causeOf(detail: string, id: string): { key: string; label: string; nums: string[] } {
   const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let t = detail.replace(/^error:\s*/i, '').replace(new RegExp(`(^|[\\s:])${esc}(?=[:\\s]|$)`, 'g'), '$1').replace(/^[\s:]+/, '');
+  const idRe = new RegExp(`(^|[\\s:(])${esc}(?=[:\\s)]|$)`, 'g');
+  let t = detail.replace(/^error:\s*/i, '').replace(/^[\s:]+/, '');
   for (let i = 0; i < 3 && GENERIC_PREFIX.test(t); i++) t = t.replace(GENERIC_PREFIX, '');
-  t = t.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').replace(/^[\s:,]+/, '').trim();
-  let cut = t.indexOf(' (');
-  if (cut < 0) cut = t.length;
-  let label = t.slice(0, cut).trim();
+  const host = /https?:\/\/([^\s/:?#]+)/i.exec(t)?.[1] ?? '';
+  const open = t.search(new RegExp(`\\s\\([^)]*${esc}`));
+  if (open > 0) t = t.slice(0, open);
+  t = t.replace(idRe, '$1').replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').replace(/^[\s:,]+/, '').trim();
   // oneLine() cut the message at a fixed length: drop a trailing partial word and the dots so the label never ends mid-phrase.
-  if (/\.\.\.$/.test(label)) {
-    label = label.replace(/\.\.\.$/, '').replace(/\s+\S*$/, '');
-    while (/\s(?:due|to|of|the|a|an|in|on|for|with|by|and|or|at|from|not|is|was)$/i.test(label)) label = label.replace(/\s+\S+$/, '');
+  if (/\.\.\.$/.test(t)) {
+    t = t.replace(/\.\.\.$/, '').replace(/\s+\S*$/, '');
+    while (/\s(?:due|to|of|the|a|an|in|on|for|with|by|and|or|at|from|not|is|was)$/i.test(t)) t = t.replace(/\s+\S+$/, '');
   }
-  label = label.replace(/[\s,:;]+$/, '');
-  if (!label) label = 'no message';
-  const key = label.toLowerCase().replace(/\b\d{1,2}\b|\b\d{4,}\b/g, '#').split(' ').slice(0, 10).join(' ');
-  return { key, label: label.length > 90 ? label.slice(0, 90).replace(/\s+\S*$/, '') : label };
+  t = t.replace(/[\s,:;]+$/, '');
+  if (!t) t = host || 'no message';
+  const nums = t.match(NUMBER) ?? [];
+  const label = t.replace(NUMBER, '\uE000');
+  return { key: label.toLowerCase(), label, nums };
 }
 
 /**
@@ -353,7 +360,7 @@ export function condenseProblems(problems: string[], maxLines: number): string[]
   const never: { id: string; detail: string }[] = [];
   const stale: { id: string; detail: string }[] = [];
   const zero: { id: string; line: string }[] = [];
-  const errors = new Map<string, { label: string; list: { id: string; detail: string }[] }>();
+  const errors = new Map<string, { label: string; list: { id: string; detail: string; nums: string[] }[] }>();
   const other: ProblemItem[] = [];
   for (const line of new Set(problems)) {
     const c = classifyProblem(line);
@@ -364,8 +371,9 @@ export function condenseProblems(problems: string[], maxLines: number): string[]
     else if (c.kind === 'errored') {
       const cause = causeOf(c.detail, c.id);
       const g = errors.get(cause.key);
-      if (g) g.list.push(c);
-      else errors.set(cause.key, { label: cause.label, list: [c] });
+      const member = { id: c.id, detail: c.detail, nums: cause.nums };
+      if (g) g.list.push(member);
+      else errors.set(cause.key, { label: cause.label, list: [member] });
     } else other.push({ line, names: [c.id], keep: false });
   }
 
@@ -373,12 +381,16 @@ export function condenseProblems(problems: string[], maxLines: number): string[]
   if (never.length === 1) items.push({ line: `${never[0].id}: no run in the last ${never[0].detail}`, names: [never[0].id], keep: true });
   else if (never.length > 1) {
     const names = never.map((x) => x.id);
-    items.push({ line: `${names.length} sources: no run in the last ${HEALTH_LOOKBACK_HOURS} h: ${never.map((x) => `${x.id} (${x.detail.replace(/^\d+ h \(/, '').replace(/\)$/, '')})`).join(', ')}`, names, keep: true });
+    const d = never.map((x) => x.detail.replace(/^\d+ h \(/, '').replace(/\)$/, ''));
+    const same = d.every((x) => x === d[0]);
+    items.push({ line: `${names.length} sources: no run in the last ${HEALTH_LOOKBACK_HOURS} h${same ? ` (${d[0]})` : ''}: ${never.map((x, i) => (same ? x.id : `${x.id} (${d[i]})`)).join(', ')}`, names, keep: true });
   }
   if (stale.length === 1) items.push({ line: `${stale[0].id}: no run in ${stale[0].detail}`, names: [stale[0].id], keep: true });
   else if (stale.length > 1) {
     const names = stale.map((x) => x.id);
-    items.push({ line: `${names.length} sources: no recent run: ${stale.map((x) => `${x.id} (${x.detail.replace(' (expected ', ', ').replace(/\)$/, '')})`).join(', ')}`, names, keep: true });
+    const d = stale.map((x) => x.detail.replace(' (expected ', ', ').replace(/\)$/, ''));
+    const same = d.every((x) => x === d[0]);
+    items.push({ line: `${names.length} sources: no recent run${same ? ` (${d[0]})` : ''}: ${stale.map((x, i) => (same ? x.id : `${x.id} (${d[i]})`)).join(', ')}`, names, keep: true });
   }
   if (zero.length === 1) items.push({ line: zero[0].line, names: [zero[0].id], keep: true });
   else if (zero.length > 1) {
@@ -390,7 +402,12 @@ export function condenseProblems(problems: string[], maxLines: number): string[]
       items.push({ line: `${list[0].id}${ERRORED_MARK}${list[0].detail}`, names: [list[0].id], keep: false });
     } else {
       const names = list.map((e) => e.id);
-      items.push({ line: `${names.length} sources errored on their latest run (${label}): ${names.join(', ')}`, names, keep: false });
+      // Numbers that differ between sources are printed per source, never one source's numbers for the group.
+      const same = list.every((e) => e.nums.join('|') === list[0].nums.join('|'));
+      const own = [...list[0].nums];
+      const cause = same ? label.replace(/\uE000/g, () => own.shift() ?? 'N') : label.replace(/\uE000/g, 'N');
+      const who = same ? names.join(', ') : list.map((e) => (e.nums.length ? `${e.id} (${e.nums.join(', ')})` : e.id)).join(', ');
+      items.push({ line: `${names.length} sources errored on their latest run (${cause}): ${who}`, names, keep: false });
     }
   }
   items.push(...other);
