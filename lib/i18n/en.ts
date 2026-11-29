@@ -40,6 +40,9 @@ export const en = {
   'hold.background.license.note': 'This license record names no business contact, so Holler shows it in your feed only.',
   'hold.below_min.note': 'The job value on this permit is below the minimum in your settings, so it was not sent as an alert.',
   'hold.held.note': 'We are still checking this kind of record for your trade, so it was not emailed to you.',
+  'hold.daily_cap.chip': 'Alert limit',
+  'hold.daily_cap.note': 'To stay within the limit of {n} emailed alerts a day and one per block a week for this kind of record, this one was not emailed. It stays in your feed.',
+  'hold.same_place.note': 'An alert for this address or one close by already went out this week, so this one was not emailed. It stays in your feed.',
 
   // ---- opportunity chip, deadlines, bids ----
   'chip.act_now': 'Act now',
@@ -203,6 +206,8 @@ export const en = {
   'brief.pw.storm-debris': 'A storm report was filed nearby; any debris may need washing off.',
   'brief.pw.other': 'This record is in your area; pressure washing work does not usually follow it.',
   'brief.pw.feed.new-home': 'A new-home permit was filed nearby; a first wash may come once it is built.',
+  'brief.pw.locked.alert': 'A record nearby may bring washing work; details show when your plan is active.',
+  'brief.pw.locked.feed': 'A record nearby is kept in your feed; details show when your plan is active.',
   'brief.pw.feed.permit': 'A permit nearby names outside work; it is here to keep you informed.',
   'brief.pw.severe-weather': 'A severe weather warning covers this area; clean-up work may follow.',
 

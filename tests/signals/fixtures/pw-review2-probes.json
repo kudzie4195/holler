@@ -1,0 +1,488 @@
+[
+ {
+  "set": "first-review",
+  "title": "Roof permit in Chicago",
+  "summary": "PERMIT - RENOVATION/ALTERATION | Parking Deck | $90,000 job value | 100 N STATE ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof permit in Chicago",
+  "summary": "Roof Deck | $40,000 job value | 100 N STATE ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof permit in Austin",
+  "summary": "Residential | Balcones Dr | $12,000 job value",
+  "source": "socrata-austin-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof permit in New York City",
+  "summary": "Sidewalk Cafe | $5,000 job value | Manhattan | 150 EAST 79 STREET Manhattan",
+  "source": "socrata-nyc-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof permit in Charleston",
+  "summary": "Re-roof | Porcher Ave | $9,000 job value",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof permit in Chicago",
+  "summary": "Reroofing | Fenchurch Building | $9,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Electrical permit in Chicago",
+  "summary": "Electric fence charger | $2,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof permit in Chicago",
+  "summary": "Reroofing | $9,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Roof and siding permit in Chicago",
+  "summary": "Reroofing | $9,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "siding"
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Concrete permit in Chicago",
+  "summary": "Foundation only | $9,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Concrete permit in Chicago",
+  "summary": "New Construction | Footings and slab | $90,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "concrete"
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Fence permit in Chicago",
+  "summary": "Pool barrier | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "market_insight",
+   "kind": "fence"
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Painting permit in Chicago",
+  "summary": "Interior painting | $3,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "Demolition and fence permit in Chicago",
+  "summary": "Wrecking | $3,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "set": "first-review",
+  "title": "New home permit in Raleigh",
+  "summary": "Building | New Residential Dwelling | $246,422 job value | 5611 Farley Dr",
+  "source": "arcgis-raleigh-permits",
+  "review": {
+   "label": "market_insight",
+   "kind": "new-home"
+  }
+ },
+ {
+  "set": "new",
+  "title": "Painting and electrical permit in Chicago",
+  "summary": "Exterior painting | $6,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  },
+  "want": "want heads-up",
+  "verdict": "MISSED (real exterior work not sent)"
+ },
+ {
+  "set": "new",
+  "title": "Plumbing and painting permit in Chicago",
+  "summary": "Exterior repaint | Residential | $7,500 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  },
+  "want": "want heads-up",
+  "verdict": "MISSED (real exterior work not sent)"
+ },
+ {
+  "set": "new",
+  "title": "Painting permit in Chicago",
+  "summary": "Exterior painting | $4,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "painting"
+  },
+  "want": "want heads-up",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Painting permit in Chicago",
+  "summary": "Interior and exterior painting | $8,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  },
+  "want": "want heads-up",
+  "verdict": "MISSED (real exterior work not sent)"
+ },
+ {
+  "set": "new",
+  "title": "Painting and addition permit in Chicago",
+  "summary": "Repaint exterior | Residential | $9,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  },
+  "want": "want heads-up",
+  "verdict": "MISSED (real exterior work not sent)"
+ },
+ {
+  "set": "new",
+  "title": "Painting permit in Chicago",
+  "summary": "Paint booth installation | Commercial | $45,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "painting"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Painting permit in Chicago",
+  "summary": "Paint | $3,000 job value | 12 INTERIOR PLAZA",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "context",
+   "kind": null
+  },
+  "want": "want no alert",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Deck permit in Chicago",
+  "summary": "Rooftop deck | $30,000 job value | 100 N STATE ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "deck"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Roof permit in Chicago",
+  "summary": "Reroof | $9,000 job value | PATIO DR UNIT 4",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "concrete"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Roof permit in Raleigh",
+  "summary": "Reroof | $9,000 job value | Deck House Ln, Raleigh",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "deck"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Deck permit in Chicago",
+  "summary": "Loading dock and mezzanine deck | Industrial | $80,000 job value | 100 N STATE ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "deck"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Fence permit in Chicago",
+  "summary": "Chain link fence around construction site | $3,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fence"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Fence permit in Chicago",
+  "summary": "Temp fence for event | $1,200 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fence"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Fence permit in Chicago",
+  "summary": "Wood privacy fence | Residential | $4,500 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fence"
+  },
+  "want": "want heads-up",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Fence permit in Chicago",
+  "summary": "Fence | $999 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "market_insight",
+   "kind": "fence"
+  },
+  "want": "want no alert",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Fence permit in Chicago",
+  "summary": "Fence | $1,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fence"
+  },
+  "want": "want heads-up",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Deck permit in Chicago",
+  "summary": "Building permit | Residential | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "market_insight",
+   "kind": "deck"
+  },
+  "want": "want no alert",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Siding permit in Chicago",
+  "summary": "Siding | $0 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "siding"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Siding permit in Chicago",
+  "summary": "Siding | $250,001 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "market_insight",
+   "kind": "siding"
+  },
+  "want": "want no alert",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Concrete permit in Chicago",
+  "summary": "Residential | Driveway replacement | $6,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "concrete"
+  },
+  "want": "want heads-up",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Concrete permit in Chicago",
+  "summary": "Driveway apron | Public right of way | $6,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "concrete"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Concrete permit in Chicago",
+  "summary": "Slab for generator | Utility | $6,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "concrete"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Concrete permit in Chicago",
+  "summary": "Swimming pools | Patio | $60,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "concrete"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Tenant fit-out permit in San Francisco",
+  "summary": "Office tenant improvement, 12th floor | $120,000 job value | 525 MARKET ST",
+  "source": "socrata-sf-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fit-out"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Tenant fit-out permit in Chicago",
+  "summary": "Tenant build-out | Medical office | $90,000 job value | Shop Rd",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fit-out"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ },
+ {
+  "set": "new",
+  "title": "Tenant fit-out permit in Chicago",
+  "summary": "Tenant build-out | Restaurant | $90,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fit-out"
+  },
+  "want": "want heads-up",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Tenant fit-out permit in Chicago",
+  "summary": "Tenant build-out | Restaurant | $900,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "market_insight",
+   "kind": "fit-out"
+  },
+  "want": "want no alert",
+  "verdict": "ok"
+ },
+ {
+  "set": "new",
+  "title": "Tenant fit-out permit in Chicago",
+  "summary": "Interior demolition for future retail tenant | $20,000 job value | 12 W MAIN ST",
+  "source": "socrata-chicago-permits",
+  "review": {
+   "label": "coming_soon",
+   "kind": "fit-out"
+  },
+  "want": "want no alert",
+  "verdict": "WRONG ALERT"
+ }
+]

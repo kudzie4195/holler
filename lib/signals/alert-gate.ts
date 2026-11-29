@@ -1,5 +1,5 @@
 import type { CategoryId } from './categories';
-import { isAlertLabel, ruleFor, type LabelInput, type OpportunityLabel } from './lead-rules';
+import { isAlertLabel, isPwGraffiti, pwDecides, pwRuleOf, ruleFor, type LabelInput, type OpportunityLabel } from './lead-rules';
 import { isPermitRecord, routeFor } from './permit-routing';
 import { siteAddressFromSummary } from './permit-value';
 import { belowMinimum, type WorkProfile, type WorkRecord } from './work-profile';
@@ -25,6 +25,14 @@ import { pwRulesEnabled, PW_TRADE } from './pw-switch';
  * Pure and client-safe.
  */
 export type AlertHold = 'below_min' | 'held' | 'background';
+
+/**
+ * What a feed card SHOWS as the reason it was not emailed. The stored values are AlertHold (the database check allows these three and no
+ * migration adds more). A stored 'held' card of a pressure-washing member is a card the pw volume caps kept in the feed (lib/signals/pw-caps.ts),
+ * so it is shown with its own reason (round 35 second review P2-A): 'daily_cap' for a graffiti request (the daily limit, or a request on a
+ * block that already had a card this week), 'same_place' for a permit (a card for this building or complex was already sent this week).
+ */
+export type ShownHold = AlertHold | 'daily_cap' | 'same_place';
 export const ALERT_HOLDS: readonly AlertHold[] = ['below_min', 'held', 'background'];
 
 export function isAlertHold(v: unknown): v is AlertHold {
@@ -305,8 +313,15 @@ export function shownHold(
    */
   now?: { minValue?: number | null; jobValue?: number | null },
   /** Round 33: the card is a new-business licence. Its hold stays shown unless a named business is on file (a site address is not enough). */
-  record?: { subtype?: string | null },
-): AlertHold | null {
+  record?: { subtype?: string | null; source?: string | null; kind?: string | null; title?: string | null; summary?: string | null },
+): ShownHold | null {
+  // Round 35 (second review P2-A): a pw volume-cap hold says why. PRECISION_HOLDS is empty, so a stored 'held' is only ever a cap hold.
+  if (hold === 'held' && record) {
+    const input: LabelInput = { source: record.source ?? '', kind: record.kind ?? null, subtype: record.subtype ?? null, title: record.title ?? null, summary: record.summary ?? summary ?? null };
+    if (isPwGraffiti(input)) return 'daily_cap';
+    const permit = (input.subtype ?? '').trim().toLowerCase() === 'permit' || (input.kind ?? '').trim().toLowerCase() === 'permit';
+    if (permit && pwDecides(input) && pwRuleOf(input).label !== 'context') return 'same_place';
+  }
   if (hold === 'background' && record && licenceKeepsHold(record)) {
     if (contactPathOf(contacts, summary) === 'business') return null;
   } else if (hold === 'background' && contactPathOf(contacts, summary) !== null) return null;

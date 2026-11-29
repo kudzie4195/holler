@@ -1500,6 +1500,12 @@ const PW_EXTERIOR_LABELS: ReadonlyArray<readonly [string, PwKind]> = [
  * and use; never the address part, and never a part that reads as a street name: "Balcones Dr", "Porcher Ave"). Whole words only, so
  * "Fenchurch Building" is no fence. Round 35 review P2-4.
  */
+/**
+ * The record's own structured type says the OUTSIDE is painted ("Exterior painting", "Exterior repaint", "Repaint exterior", "Interior and
+ * exterior painting"). It wins over the indoor trade labels beside "painting" in the title and over the interior veto (round 35 second
+ * review: 21 export painting permits, four fixtures that real exterior repaints lost).
+ */
+const PW_OWN_EXTERIOR_PAINT_RE = /\b(?:exterior|outside)\s+(?:wall\s+)?(?:paint|painting|repaint|repainting)\b|\b(?:repaint|repainting|paint|painting)\s+(?:of\s+)?(?:the\s+)?(?:exterior|outside)\b/i;
 const PW_EXTERIOR_PARTS: ReadonlyArray<readonly [RegExp, PwKind]> = [
   [/\b(?:exterior|outside)\s+(?:paint|painting|repaint|repainting)\b|^painting$|^paint$|\bpaint permit\b|\brepaint(?:ing)?\b/i, 'painting'],
   [/\bsiding\b/i, 'siding'],
@@ -1509,20 +1515,36 @@ const PW_EXTERIOR_PARTS: ReadonlyArray<readonly [RegExp, PwKind]> = [
 ];
 /** Words that cancel an exterior kind wherever they appear in the record's text (title and summary). */
 const PW_KIND_VETO: Readonly<Partial<Record<PwKind, RegExp>>> = {
-  painting: /\binterior\b/i,
-  deck: /\b(?:parking|roof|garage)\s+decks?\b|\bdeck(?:ing)?\s+(?:over|of)\s+(?:the\s+)?(?:parking|garage)\b/i,
-  fence: /\belectric\s+fenc\w*|\bfence\s+charger\b|\bsilt\s+fenc\w*|\btemporary\s+fenc\w*/i,
-  // Concrete is a heads-up only for a home's drive, patio, walk or slab: never a pool build, a public sidewalk, an obstruction, an addition
-  // or a commercial building (round 35 review P2-4: Charlotte "Pool and concrete | PoolSpa", Austin "Driveway / Sidewalks | New", Cambridge
-  // "Sidewalk Obstruction").
-  concrete: /\bpool\b|\bpoolspa\b|\bspa\b|\bsidewalks?\b|\bobstruction\b|\baddition\b|\bcommercial\b|\bindustrial\b|\boffice\b|\bwarehouse\b|\bretail\b|\(c\)/i,
+  // A paint booth is an industrial installation, not a wall to wash (second review).
+  painting: /\binterior\b|\b(?:paint|spray)\s+booths?\b/i,
+  // A parking, roof, rooftop or garage deck, a mezzanine or a loading dock deck, and an industrial building are not a home's wood deck.
+  deck: /\b(?:parking|roof|rooftop|garage)\s+decks?\b|\bdeck(?:ing)?\s+(?:over|of)\s+(?:the\s+)?(?:parking|garage)\b|\bmezzanine\b|\bloading\s+docks?\b|\bindustrial\b/i,
+  // Not an electric fence, a charger, a silt fence, or a temporary, event or construction-site fence.
+  fence: /\belectric\s+fenc\w*|\bfence\s+charger\b|\bsilt\s+fenc\w*|\btemp(?:orary)?\s+fenc\w*|\bfenc\w*\s+(?:for|at|around)\s+(?:an?\s+|the\s+)?(?:event|construction|building site|job ?site|site)\b|\bconstruction\s+site\b/i,
+  // Concrete is a heads-up only for a home's drive, patio, walk or slab: never a pool build, a public sidewalk or right of way, an obstruction,
+  // an addition, a generator or utility pad, or a commercial building (round 35 review P2-4: Charlotte "Pool and concrete | PoolSpa", Austin
+  // "Driveway / Sidewalks | New", Cambridge "Sidewalk Obstruction"; second review: "Swimming pools | Patio", a public right-of-way apron,
+  // "Slab for generator").
+  concrete: /\bpools?\b|\bpoolspa\b|\bfootings?\b|\bswimming\b|\bspa\b|\bsidewalks?\b|\bobstruction\b|\bright[\s-]of[\s-]way\b|\bpublic\b|\bgenerators?\b|\butility\b|\btransformer\b|\baddition\b|\bcommercial\b|\bindustrial\b|\boffice\b|\bwarehouse\b|\bretail\b|\(c\)/i,
 };
 /** Title labels that make a painting permit an interior job. */
 const PW_INDOOR_LABELS: readonly string[] = ['flooring', 'remodel', 'hvac', 'plumbing', 'electrical', 'water heater', 'addition'];
-/** A summary part that is a street name, not a type ("W Balcones Dr", "Porcher Ave"): skipped by the part test. */
-const STREET_PART_RE = /\b(?:st|street|ave|avenue|dr|drive|rd|road|blvd|boulevard|ln|lane|ct|court|way|pl|place|pkwy|parkway|cir|circle|trl|trail|hwy|highway|ter|terrace)\.?$/i;
+/**
+ * A summary part that is a street or an address, not a type ("W Balcones Dr", "Porcher Ave", "PATIO DR UNIT 4", "Deck House Ln, Raleigh",
+ * "525 MARKET ST"): skipped by the part test. A street word at the end, or just before a unit or a city.
+ */
+const STREET_WORDS = 'st|street|ave|avenue|dr|drive|rd|road|blvd|boulevard|ln|lane|ct|court|way|pl|place|pkwy|parkway|cir|circle|trl|trail|hwy|highway|ter|terrace';
+const STREET_PART_RE = new RegExp(`\\b(?:${STREET_WORDS})\\.?(?:\\s+(?:unit|apt|ste|suite|bldg|building|fl|floor|#)\\.?\\s*[\\w-]*)?(?:\\s*,.*)?$`, 'i');
 /** A tenant fit-out is a storefront only when the record says so (round 35 review: "Upfit", "New Tenant", "Tenant Improvement" alone are offices too). */
 const PW_STOREFRONT_WORD_RE = /\b(?:retail|store|storefront|shop|restaurant|cafe|café|salon|bakery|bar|boutique|eatery|deli|grocery|market)\b/i;
+
+/** An interior demolition, or a fit-out for a tenant who is not there yet: no storefront to wash. */
+const PW_NO_STOREFRONT_YET_RE = /\bdemoli\w*|\bdemo\b|\bfuture\b|\bshell\b/i;
+/** The summary prints a "$N job value" part. `value` (the parsed value) null with a part printed means the ingest refused it ("$0"). */
+const PRINTED_VALUE_RE = /(?:^|\s\|\s)\$\s*[0-9][0-9,]*(?:\.\d+)?\s+job value(?=\s\||$)/i;
+function valuePrinted(summary: string | null | undefined, parsed: number | null = null): boolean {
+  return parsed === null && typeof summary === 'string' && PRINTED_VALUE_RE.test(summary);
+}
 
 /**
  * Structured types that name no exterior a washer can clean: a construction-site fence, a sidewalk shed, scaffolding, an address change, a
@@ -1552,18 +1574,27 @@ function pwStormDebris(sig: LabelInput): boolean {
 }
 
 /** The structured parts the exterior test reads: summaryParts without parts that read as a street name. */
-const pwTypeParts = (sig: LabelInput) => summaryParts(sig.summary).filter((p) => !STREET_PART_RE.test(p.trim()));
+const pwTypeParts = (sig: LabelInput) => summaryParts(sig.summary).filter((p) => !STREET_PART_RE.test(p.trim()) || /\bright[\s-]of[\s-]way\b/i.test(p));
 
 /**
  * The exterior kind the record names, and whether its own structured type names it (a title label alone does not, when no value is printed).
  * Title labels first (in PW_EXTERIOR_LABELS order), then the structured type. A vetoed kind is skipped.
  */
 function pwExteriorOf(sig: LabelInput, f: PermitFacts): { kind: PwKind; typed: boolean } | null {
-  const text = `${sig.title ?? ''} | ${sig.summary ?? ''}`;
+  // The veto words read the title and the type parts, never the address ('410 INDUSTRIAL DR', '31 PUBLIC RD'; review of PR 37).
   const parts = pwTypeParts(sig);
+  const text = `${sig.title ?? ''} | ${parts.join(' | ')}`;
   // Painting next to flooring, a remodel or an indoor trade is an interior job (round 35 fix read: New York "Window, flooring and painting").
-  const indoorPaint = (k: PwKind) => k === 'painting' && f.labels.some((l) => PW_INDOOR_LABELS.includes(l));
-  const ok = (k: PwKind) => !(PW_KIND_VETO[k]?.test(text)) && !(k === 'fence' && f.labels.includes('demolition')) && !indoorPaint(k);
+  // ...unless the record's own type says the outside is painted: that wins over the indoor labels and the interior veto (second review).
+  const ownPaint = parts.some((p) => PW_OWN_EXTERIOR_PAINT_RE.test(p));
+  const indoorPaint = (k: PwKind) => k === 'painting' && !ownPaint && f.labels.some((l) => PW_INDOOR_LABELS.includes(l));
+  const vetoed = (k: PwKind) => {
+    const re = PW_KIND_VETO[k];
+    if (!re) return false;
+    if (k === 'painting' && ownPaint) return /\b(?:paint|spray)\s+booths?\b/i.test(text);
+    return re.test(text);
+  };
+  const ok = (k: PwKind) => !vetoed(k) && !(k === 'fence' && f.labels.includes('demolition')) && !indoorPaint(k);
   const typedKind = (k: PwKind) => parts.some((p) => PW_EXTERIOR_PARTS.some(([re, kk]) => kk === k && re.test(p)));
   for (const [l, k] of PW_EXTERIOR_LABELS) {
     if (!f.labels.includes(l) || !ok(k)) continue;
@@ -1586,12 +1617,16 @@ export function pwRuleOf(sig: LabelInput): { label: OpportunityLabel; kind: PwKi
     const ext = pwExteriorOf(sig, f);
     if (ext) {
       // With a value: $1,000 to $250,000. With none: only when the record's own structured type names the exterior work (review P2-4).
-      const ok = f.value !== null ? f.value >= PW_MIN_VALUE && f.value <= PW_MAX_VALUE : ext.typed;
+      // A printed value the ingest could not use ("$0 job value") is a value the record states, so it is not "none" (second review).
+      const ok = f.value !== null ? f.value >= PW_MIN_VALUE && f.value <= PW_MAX_VALUE : !valuePrinted(sig.summary) && ext.typed;
       return { label: ok ? 'coming_soon' : 'market_insight', kind: ext.kind };
     }
     if (f.labels.includes('tenant fit-out')) {
-      const storefront = PW_STOREFRONT_WORD_RE.test(`${titleBody(sig.title)} | ${sig.summary ?? ''}`);
-      return { label: storefront && (f.value === null || f.value <= PW_MAX_VALUE) ? 'coming_soon' : 'market_insight', kind: 'fit-out' };
+      // The storefront word must be in the record's own type, never in the address ("525 MARKET ST", "Shop Rd"), and a demolition or a
+      // fit-out for a future tenant has no storefront yet (second review).
+      const typeText = `${titleBody(sig.title)} | ${pwTypeParts(sig).join(' | ')}`;
+      const storefront = PW_STOREFRONT_WORD_RE.test(typeText) && !PW_NO_STOREFRONT_YET_RE.test(typeText);
+      return { label: storefront && !valuePrinted(sig.summary, f.value) && (f.value === null || f.value <= PW_MAX_VALUE) ? 'coming_soon' : 'market_insight', kind: 'fit-out' };
     }
     if (f.kinds.includes('new-build') && isNewBuildTitle(f)) {
       const finished = typeof sig.permitStage === 'string' && FINISHED_STAGES.includes(sig.permitStage);
@@ -1619,6 +1654,15 @@ export function pwRuleOf(sig: LabelInput): { label: OpportunityLabel; kind: PwKi
   // A severe NWS alert (severity 3: a warning) stays in the pw member's feed, never as an alert (round 35 review P2-5).
   if (norm(sig.source) === 'nws' && typeof sig.severity === 'number' && sig.severity >= 3 && !(locationGiven(sig) && cannotBeDelivered(sig))) return { label: 'market_insight', kind: 'severe-weather' };
   return none;
+}
+
+/**
+ * A private-property graffiti request (a 311 or code record): the card kind the pw volume caps hold (lib/signals/pw-caps.ts). Pure, no switch
+ * read: a feed shows the hold reason of a card stored while the switch was on, whatever the switch says now.
+ */
+export function isPwGraffiti(sig: LabelInput): boolean {
+  const sub = norm(sig.subtype);
+  return (sub === 'violation' || sub === '311') && PW_PRIVATE_GRAFFITI_RE.test(titleBody(sig.title));
 }
 
 /**

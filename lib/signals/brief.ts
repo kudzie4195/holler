@@ -239,14 +239,20 @@ export const PW_WHY: Readonly<Record<PwKind, string>> = {
 };
 
 /** The other pw lines, by dictionary key (brief.pw.feed.*, brief.pw.other). Same rules as PW_WHY. */
-export const PW_WHY_MORE: Readonly<Record<'brief.pw.feed.permit' | 'brief.pw.feed.new-home' | 'brief.pw.other', string>> = {
+export const PW_WHY_MORE: Readonly<Record<'brief.pw.feed.permit' | 'brief.pw.feed.new-home' | 'brief.pw.other' | 'brief.pw.locked.alert' | 'brief.pw.locked.feed', string>> = {
   // A feed-only permit (outside the value range, no type word, a large fit-out): never repeats its type, which may name a roof.
   'brief.pw.feed.permit': 'A permit nearby names outside work; it is here to keep you informed.',
   // A new home before its final stage: never says it is finished.
   'brief.pw.feed.new-home': 'A new-home permit was filed nearby; a first wash may come once it is built.',
   // A record the pw rules do not want, still in the feed because the member saved or finished it.
   'brief.pw.other': 'This record is in your area; pressure washing work does not usually follow it.',
+  // The record's text is masked or absent (a locked member's feed, the app's brief): nothing to say about the record, so a line by its label.
+  'brief.pw.locked.alert': 'A record nearby may bring washing work; details show when your plan is active.',
+  'brief.pw.locked.feed': 'A record nearby is kept in your feed; details show when your plan is active.',
 };
+
+/** A text the member cannot read: absent, empty, or masked (components/format.ts maskText turns every letter and digit into "x"). */
+const textHidden = (t: string | null | undefined) => !t || !/[a-wyz0-9]/i.test(t);
 
 /**
  * The dictionary key of a pw card's reason line (brief.pw.<kind>, brief.pw.feed.*, brief.pw.other), or null when the card is not shown
@@ -255,7 +261,12 @@ export const PW_WHY_MORE: Readonly<Record<'brief.pw.feed.permit' | 'brief.pw.fee
 export function pwWhyKey(input: BriefInput, label: string, trade: string | null | undefined): string | null {
   if (trade !== PW_TRADE) return null;
   const kind = pwReasonKind({ source: input.source, kind: input.kind ?? null, subtype: input.subtype ?? null, title: input.title ?? null, summary: input.summary ?? null });
-  if (!kind) return 'brief.pw.other';
+  if (!kind) {
+    // A locked member's card has its title and summary masked (web) or null (app): "does not usually follow" would be a claim about a record
+    // they cannot see, on the card of a member whose trial just ended. A neutral line by the card's label instead (second review P2-B).
+    if (textHidden(input.title) && textHidden(input.summary)) return label === 'coming_soon' || label === 'act_now' ? 'brief.pw.locked.alert' : 'brief.pw.locked.feed';
+    return 'brief.pw.other';
+  }
   if (label === 'coming_soon' || label === 'act_now') return `brief.pw.${kind}`;
   if (kind === 'storm-debris' || kind === 'severe-weather') return `brief.pw.${kind}`;
   if (kind === 'new-home') return 'brief.pw.feed.new-home';
@@ -265,7 +276,7 @@ export function pwWhyKey(input: BriefInput, label: string, trade: string | null 
 
 /** The English pw reason line for a key pwWhyKey gives. */
 export function pwWhyText(key: string): string {
-  if (key.startsWith('brief.pw.feed.') || key === 'brief.pw.other') return PW_WHY_MORE[key as keyof typeof PW_WHY_MORE];
+  if (key.startsWith('brief.pw.feed.') || key.startsWith('brief.pw.locked.') || key === 'brief.pw.other') return PW_WHY_MORE[key as keyof typeof PW_WHY_MORE];
   return PW_WHY[key.slice('brief.pw.'.length) as PwKind];
 }
 

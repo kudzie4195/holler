@@ -6,6 +6,7 @@ import { isPermitRecord } from '@/lib/signals/permit-routing';
 import { deadlineOf, demoteExpired, isAlertLabel, labelForMember, pwRuleOf, recordLabelInput } from '@/lib/signals/lead-rules';
 import { isPwMember } from '@/lib/signals/pw-switch';
 import { pwCapTimeline, pwPlaceOf } from '@/lib/signals/pw-caps';
+import { zoneFor } from '@/lib/storms/zones';
 import { CHECK_RADIUS_MI } from './scope';
 
 /**
@@ -117,11 +118,11 @@ export function memberItems<T extends { signal?: CheckSignal; delivery?: CheckDe
           const kind = s ? pwRuleOf(recordLabelInput({ ...s, subtype: typeof s.data?.subtype === 'string' ? (s.data.subtype as string) : null })).kind : null;
           return { place: s ? pwPlaceOf(kind, { summary: s.summary, lat: s.lat, lon: s.lon, subtype: typeof s.data?.subtype === 'string' ? (s.data.subtype as string) : null, kind: s.kind }) : null, alert: it.delivery === 'email', at: Date.parse(it.occurredAt ?? s?.occurred_at ?? '') || 0 };
         }),
+        zoneFor(zip.state),
       )
     : null;
   const out: Omit<T, 'signal'>[] = [];
   inArea.forEach((it, k) => {
-    if (decided?.[k] === 'drop') return;
     const copy = { ...it, ...(decided?.[k] === 'hold' ? { delivery: 'feed' as CheckDelivery } : {}) };
     delete copy.signal;
     out.push(copy);

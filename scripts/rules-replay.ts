@@ -45,6 +45,7 @@ import { RULE_CHOICE_QUESTIONS, RULE_CHOICES, withRuleChoices } from '../lib/sig
 import { weatherFactsOf } from '../lib/signals/weather-hazard';
 import { pwRulesEnabled, PW_PARTS, PW_TRADE } from '../lib/signals/pw-switch';
 import { pwCapTimeline, pwPlaceOf } from '../lib/signals/pw-caps';
+import { zoneFor } from '../lib/storms/zones';
 
 const ROWS = process.argv[2] ?? '/home/claude/gates/r19/data/signals-14d.json';
 const OUT = process.argv[3] ?? '/home/claude/gates/r19/logs/RULES-replay.txt';
@@ -669,6 +670,7 @@ if (pwRulesEnabled()) {
         alert: isAlertLabel(label),
         at: t(r.occurred_at),
       })),
+      zoneFor(state),
     );
     let urgent = 0;
     let heads = 0;

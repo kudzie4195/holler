@@ -236,7 +236,7 @@ async function loadDashboard() {
   }
   const holdShown = (m: MatchRow) => {
     const s = (Array.isArray(m.signal) ? m.signal[0] : m.signal) as SignalRow;
-    return shownHold(holdOf(m), contactsBySignal.get(s.id), s.summary, { minValue: minNow, jobValue: jobValueOf({ jobValue: s.jobValue, summary: s.summary }) }, { subtype: s.subtype });
+    return shownHold(holdOf(m), contactsBySignal.get(s.id), s.summary, { minValue: minNow, jobValue: jobValueOf({ jobValue: s.jobValue, summary: s.summary }) }, { subtype: s.subtype, source: s.source, kind: s.kind, title: s.title, summary: s.summary });
   };
   const ordered = orderByLabelScore(
     ranked,

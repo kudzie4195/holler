@@ -231,7 +231,10 @@ export async function buildAlerts(rows: MatchRow[], deps: BuildDeps): Promise<Al
   }
   return live.map((m) => {
     const s = signalOf(m)!;
-    const hold = shownHold(holdOf(m), contacts.get(s.id), s.summary, { minValue: minNow, jobValue: jobValueOf({ jobValue: s.jobValue, summary: s.summary }) }, { subtype: s.subtype });
+    const shown = shownHold(holdOf(m), contacts.get(s.id), s.summary, { minValue: minNow, jobValue: jobValueOf({ jobValue: s.jobValue, summary: s.summary }) }, { subtype: s.subtype, source: s.source, kind: s.kind, title: s.title, summary: s.summary });
+    // The wire value stays one of the three stored holds (older app builds); a pw cap hold adds its reason in holdReason (additive).
+    const hold: AlertHold | null = shown === 'daily_cap' || shown === 'same_place' ? 'held' : shown;
+    const holdReason = shown === 'daily_cap' || shown === 'same_place' ? shown : null;
     const meta = getSourceMeta(s.source);
     const isRequest = s.source === HOLLER_REQUEST_SOURCE;
     const intentIn = { kind: s.kind, subtype: s.subtype ?? null, source: s.source, summary: s.summary, setAside: s.samSetAside };
@@ -264,7 +267,8 @@ export async function buildAlerts(rows: MatchRow[], deps: BuildDeps): Promise<Al
       severity: typeof s.severity === 'number' ? s.severity : 1,
       intent: { key: intentLineKey(intentIn), label: intentLabel(intentIn), line: intentLine(intentIn, deps.lang ?? 'en') },
       label: labelOf(s, m.status) as AlertDto['label'],
-      ...(hold ? { hold: hold as AlertHold } : {}),
+      ...(hold ? { hold } : {}),
+      ...(holdReason ? { holdReason } : {}),
       deadline: deadlineOf(s),
       brief: briefDto(s, labelOf(s, m.status), deps),
       bidLine: s.subtype === 'bid' ? bidCardLine({ buyer: s.bidBuyer, dueDate: s.dueDate, expiresAt: s.expires_at, source: s.source }, new Date(deps.now)) : samCardLine({ source: s.source, summary: s.summary, setAside: s.samSetAside }, deps.lang ?? 'en'),

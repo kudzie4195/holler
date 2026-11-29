@@ -39,6 +39,9 @@ export const es: Record<DictKey, string> = {
   'hold.background.license.note': 'Este registro de licencia no indica ningún contacto de la empresa, así que Holler lo muestra solo en su lista.',
   'hold.below_min.note': 'El valor de obra de este permiso está por debajo del mínimo de su configuración, así que no se envió como alerta.',
   'hold.held.note': 'Todavía estamos revisando este tipo de registro para su oficio, así que no se le envió por correo.',
+  'hold.daily_cap.chip': 'Límite de alertas',
+  'hold.daily_cap.note': 'Para no pasar del límite de {n} alertas por correo al día y una por cuadra a la semana para este tipo de registro, este no se envió por correo. Queda en su lista.',
+  'hold.same_place.note': 'Esta semana ya salió una alerta de esta dirección o de una cercana, así que esta no se envió por correo. Queda en su lista.',
 
   'chip.act_now': 'Actúe ahora',
   'chip.coming_soon': 'Puede haber trabajo',
@@ -195,6 +198,8 @@ export const es: Record<DictKey, string> = {
   'brief.pw.storm-debris': 'Se presentó un reporte de tormenta cerca; los escombros que haya pueden necesitar lavado.',
   'brief.pw.other': 'Este registro está en su zona; no suele traer trabajo de lavado a presión.',
   'brief.pw.feed.new-home': 'Se presentó un permiso de casa nueva cerca; puede venir un primer lavado cuando esté terminada.',
+  'brief.pw.locked.alert': 'Un registro cercano puede traer trabajo de lavado; los detalles se ven con su plan activo.',
+  'brief.pw.locked.feed': 'Un registro cercano está en su lista; los detalles se ven con su plan activo.',
   'brief.pw.feed.permit': 'Un permiso cercano menciona trabajo exterior; se muestra para que esté informado.',
   'brief.pw.severe-weather': 'Un aviso de tiempo severo cubre esta zona; puede seguir trabajo de limpieza.',
 
