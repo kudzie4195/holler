@@ -91,6 +91,20 @@ sign-up trade list, the data-use consent box, the lists and door hanger on the p
    sends the same bytes as before. Set it to `1` (Preview first, one real-inbox test, then Production) to add the "This week in your
    area" line (lib/season/table.ts) to the alert digest and, with the quiet-week switch also on, to the quiet-week email. For the
    December 1 launch week it must be `1` by the Dec 1 cron run. /check shows the line without any switch.
+   NEEDS KUDZI (round 35 season rows): `HOLLER_SEASON_R35_ENABLED` stays empty at the deploy. Off, "This week in your area" (/check, /es/check,
+   the alert digest, the quiet-week email) reads exactly the round 30 rows, as before. On (1, true, on or yes): 12 more rows from
+   lib/season/table-r35.ts. Fall armyworm for lawn care (Atlanta Aug 1 to Sep 30, Charlotte and Raleigh Jul 25 to Oct 15, Austin Aug 15 to
+   Oct 15), and spring pollen lines for the trades the round 30 pollen line does not reach: house cleaning (all four metros), gutters
+   (Atlanta, Charlotte, Raleigh, Apr 15 to May 10, the line says "after the peak") and, in Austin only, pressure washing (March and April oak
+   pollen; the round 30 Austin line is the winter cedar season). A pressure washer in Atlanta, Charlotte or Raleigh keeps the round 30 wash
+   line until Apr 25, then (like the round 30 gutter rows) gets the gutter line Apr 26 to May 10; in Austin there is no gutter row, so
+   a pressure washer there gets nothing after the wash line ends Apr 30. The May 10 end of the gutter window is Holler's estimate (NC State and
+   FOX 5 give a pollen peak, no end for gutter work).
+   Never two pollen lines, never the house-cleaning line. Every booking window reads "Holler estimates that ..."; no line states damage or a
+   health effect. HOW TO TURN ON: set it to `1` in Vercel, then REDEPLOY: a Vercel env change reaches a running deployment only after a new
+   deploy (the code reads it per request, but the running deployment still holds the old value). ROLLBACK: empty it and REDEPLOY; until that
+   deploy the new lines stay live on /check and in the emails. Sources, what was not added and why, and the gate results are in the body of
+   PR 28 (kudzie4195/holler). The emails also need `HOLLER_SEASON_ENABLED`; /check shows the rows with this switch alone.
    NEEDS KUDZI (round 33 business licences): `HOLLER_BUSINESS_TAG_FIX_ENABLED` stays empty at the deploy. Off, the scan tags every new-business
    licence with the same fixed trade set as before. Set it to `1` (Production, after reading gates/r33/r33-la-business/REPORT.md) to tag a
    licence only by its own type (a shop, a restaurant, a parking lot or a storage facility; every other licence gets no trade and is not
@@ -139,6 +153,30 @@ sign-up trade list, the data-use consent box, the lists and door hanger on the p
    Iowa Environmental Mesonet LSR GeoJSON for seven NWS offices (Atlanta, Austin, Charlotte, Raleigh, New York, Chicago, Los Angeles),
    storing only non-thunderstorm wind damage and gust reports (SPC already carries hail and thunderstorm wind). The report's remark is
    never stored. Turn on after one look at a scan's `lsr` row in the health email.
+   NEEDS KUDZI (round 35 pressure washing): `HOLLER_PW_RULES_ENABLED` stays empty at the deploy; off, every label and every card line is exactly
+   as before (replay anchor unchanged: 4,985 / 3,949 / 9.0 / 21.1, report byte-identical). Inlined at build: redeploy after a change.
+   On, for a member holding BOTH House cleaning and Siding and gutters (the "Pressure washing" chip; a member who really does both trades is
+   treated the same, there is no opt-out):
+   - Heads-ups: painting, siding, deck, porch and fence permits from $1,000 to $250,000 (with no value printed, only when the permit's own
+     type names the work); concrete only for a home's driveway, patio, walk or slab (never pools, public sidewalks, additions, commercial
+     buildings); tenant fit-outs only with a storefront, retail or restaurant word; new homes only at final inspection; storefront licences,
+     held for the feed unless a business is named (on every path, whatever `HOLLER_BUSINESS_TAG_FIX_ENABLED` says); private-property graffiti
+     (a heads-up, never act now). Act now: a code order naming a dirty or mildewed exterior (no live row matches yet).
+   - Caps: one card per building or complex per 7 days, one graffiti card per block per 7 days, at most 3 graffiti heads-ups a member a UTC
+     day (the rest are held cards in the feed). The scan and the rematch read the member's last 7 days of matches for this.
+   - Feed only: severe NWS warnings (severity 3), tornado and wind damage reports, out-of-range exterior jobs, new homes before final inspection.
+   - What a pw member STOPS getting (14-day export): roof-only permits (333 of 335 alerts), new builds before final inspection (102), NWS alerts at
+     severity 2 (13; severity 3 stays as feed), hail and gust storm reports (24), Chicago code orders such as REPAIR EXTERIOR WALL (6).
+   - The card's reason line is a pressure-washing line on every path (alert, feed only, saved, stage update), EN and ES, never "roof". The
+     stage step asks a pw member with both trades, so a finished new home is their stage card.
+   - Other members' labels, holds and copy never change. One indirect effect: a pw member no longer counts as a cleaning or siding competitor
+     on the records the pw rules hide, so a nearby single-trade member's score (the low-competition term) and which 25 cards they keep in one
+     scan can change. Pw cards count pw members as their competition (membersOfTrade).
+   - The day you turn it on: stored roof and new-build cards leave pw members' feeds at once, and nothing re-matches older exterior permits by
+     itself. After the redeploy, list pw members (`select user_id from holler_profiles where categories @> array['cleaning','siding-gutters'];`)
+     and have each save Settings once, or run the member backfill for each id (lib/signals/backfill.ts backfillForUser): 14 days of history,
+     never emailed.
+   - Measurement, hand reads and cell advice: PR 30 body ("Review fixes"). Before turning it on, set COMPOSITE_CELL_TABLE as the PR body says.
    NEEDS KUDZI (round 34 road words): `HOLLER_ROAD_WORDS_ENABLED` stays empty at the deploy; off, every label and every card line is exactly as
    before (replay anchor unchanged: 4,985 / 3,949 / 9.0 / 21.1); the one stored difference is the LSR summary line below, and LSR is off. On:
    in a wind damage report (SPC, and LSR when it is on) a tree tied to a road by freeway, fwy, lanes, ramp, Blvd, boulevard, St, street, Rd, Ave,
@@ -423,6 +461,7 @@ _Round 20 page watch_ (owner items, unit WATCH: public bid and solicitation page
 - [ ] Run `supabase/migrations/0037_holler_round_311_points.sql` (round 20 final review P2-1, optional one-time data fix, no schema change: rounds `lat` and `lon` of the rows of the 14 311 sources in `holler_signals` to 3 decimals, as the scan now stores every new 311 row; no other column or row is touched, nothing is granted; safe to run twice). Any time after the deploy, best 9 days after it (Round 20 order, step 10): a NYC heat complaint stored before the deploy then no longer needs its exact point for the per-building count. The code never needs it. Check: the query at the top of the file returns 0. Rollback: none needed (the exact points of old 311 rows are not kept; the public source still has them).
 - [ ] Run `supabase/migrations/0038_holler_trial_30.sql` (round 23, free trial 30 days: the `holler_profiles.trial_ends_at` column default, the stamp trigger `holler_profiles_trial_from_stamp` and the member-insert guard `holler_profiles_billing_guard` all move from 60 days to 30, and `holler_trial_db_check()` is re-created unchanged. It has NO extension block: unlike 0028 it reads and writes NOT ONE existing row, because every trial already running keeps its current end date (owner decision, round 23). The app side of the same promise is `TRIAL_MAX_DAYS` in `lib/auth/membership.ts`: the cut-back in `lib/auth/trial.ts` and the Stripe cap in `lib/stripe/scope.ts` are measured against 60 days, so a member still holding a 60-day trial is neither cut back on a page load nor charged early at Checkout. Safe to run twice. Run it BEFORE the round 23 deploy: until it runs the column default is still 60 days, so a brand-new member gets up to 60 days while the site says 30, which is more than promised and never less. If 0019 or 0028 is ever re-run, re-run 0038 right after it. Check: `select public.holler_trial_db_check();` shows 30 in all three places, and `select count(*) from holler_profiles where subscription_status = 'trialing' and stripe_subscription_id is null and trial_ends_at < created_at + interval '29 days';` is 0 except people who came back after deleting an account. Rollback: run 0028 again.)
 - [ ] Run `supabase/migrations/0039_holler_zip_waitlist_trade.sql` (round 24 FIX2, review D8: adds a unique index on the ZIP waitlist's (email, zip, trade), with rows that have no trade still one per (email, ZIP) through NULLS NOT DISTINCT. It reads and changes no row and drops nothing; safe before or after the deploy and safe to run twice. The old unique (email, zip) index stays until you drop it by hand (Round 23 order, step 8): until then a second trade for one email and ZIP is not stored (Postgres answers 23505, or 42P10 before 0039, and the code keeps the first row and emails the person that they are already on the list). Check: `select indexname from pg_indexes where tablename = 'holler_zip_waitlist' order by 1;` lists `holler_zip_waitlist_email_zip_trade_idx`. Rollback: not needed.)
+- [ ] Run `supabase/migrations/0040_holler_keyword_volume_location.sql` (round 35, OPTIONAL: adds `location_name` and `monthly_searches` to `holler_keyword_volume`, so location mode keeps Google's last 12 months per city. It reads and changes no row and drops nothing; safe before or after the deploy and safe to run twice. Without it location mode still stores its rows (the city sits in the keyword text) and the owner view `/api/admin/keyword-volume` shows one trend point per month the job has run. Check: `select column_name from information_schema.columns where table_name = 'holler_keyword_volume';` lists both. Rollback: not needed.)
 - [ ] Run `supabase/migrations/0041_holler_source_health_stale.sql` (round 36, optional, OWNER MUST RUN: lets `holler_source_health.status` hold `stale` for the `HOLLER_STALE_SOURCE_RULE_ENABLED` rule. It only widens the allowed values, so it is safe with the switch off; before it, stale rows are written as `delayed`.)
 - [ ] Check right after running 0007, both must return 0: `select count(*) from holler_signals where right(source,12)='-inspections' and (summary is not null or title not like '%: food establishment');` and `select count(*) from holler_signals where source='usaspending' and summary like 'Awarded to %';`
 - [ ] After 0007, redeploy or expire the page cache: public pages are cached for up to 48 hours, so old names can stay visible until then.
@@ -691,7 +730,9 @@ Optional data sources. Each missing key shows up as "skipped(env)" in the scan t
 - [ ] `SAM_API_KEY` (federal bids), `TICKETMASTER_API_KEY` (events), `SOCRATA_APP_TOKEN` (city data rate limits)
 - [ ] `HOLLER_SAM_BACKFILL_ENABLED` (round 33, OFF unless `1`, `true`, `on` or `yes`; leave empty). Only the owner's one-off `npm run sam:backfill -- --run` reads it; no cron or page does. See "SAM.gov backfill and notice labels (round 33)" below for the exact commands.
 - [ ] `HOLLER_SAM_LABELS_ENABLED` (round 33, OFF unless `1`, `true`, `on` or `yes`; leave empty until the wording is read once in Preview). Off, federal notice cards, the app feed and alert emails are exactly what they were. See the same section below.
+- [ ] `HOLLER_FOLLOWUP_FILTER_ENABLED` (round 35, OFF unless `1`, `true`, `on` or `yes`; leave empty at the deploy). On, the follow-up emails stop naming what the feed and the alert email already hide. There are three lifecycle emails (welcome, trial-ending, trial-ended; there is no separate recap) and the outcome follow-up. In the welcome and trial-ending lists: a bid whose source switch is off (`HOLLER_BIDS_ENABLED`, or an E-Rate row while `HOLLER_ERATE_ENABLED` is empty), a bid whose due or response date has passed and a hand-added bid the owner retired are left out and not counted. A match the feed still shows as feed only (the same live decision the feed makes: a permit that gained a contractor or an address, or that now clears the member's minimum, is NOT feed only; a saved or finished match never is) is not listed as an alert, but it still counts: the welcome says "N records already match" and the trial-ending email says the records are feed only, never "nothing has matched". The trial-ended count ("N new public records have matched") skips a retired or closed bid. The outcome follow-up ("did it lead to work?") leaves out only the switched-off and retired bids: a bid that simply closed is still asked about. The cron answers carry the counts (`followup_dropped`: `retired`, `bid_hidden`, and `held` for feed-only matches left out of the list but still counted; a dry run shows what would be left out). The switch changes live email content only by removing items and adding the feed-only wording; with it off the queries and emails are exactly what they were. Read at call time, so a change takes effect on the next cron run without a rebuild.
 - [ ] `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` (monthly search volume and AI mention check; both or neither: with either missing the job answers `not_configured` and spends nothing). Optional: `DATAFORSEO_MONTHLY_CAP_USD` (spend cap, default 30). `HOLLER_PREVIEW_FIXTURES` is local only (fixture records on the home page without a database; ignored on Vercel): never set it in Production.
+- [ ] `HOLLER_KEYWORD_VOLUME_ENABLED` (round 35, OFF unless `1`, `true`, `on` or `yes`; leave empty at the deploy). The monthly DataForSEO job (`/api/cron/dataforseo`: AI mention check, national "<trade> <city>" volume, and the new location mode) makes no DataForSEO call and books no spend while it is off; it answers `status: disabled`. `?dry=1` still reads state with it off. Server only, read at call time (not inlined). Turn it on only after the dry run below looks right. See "Keyword volume and location mode (round 35)" below.
 - [ ] Business listing lookup (round 18, optional caps; uses the DataForSEO login above and counts inside `DATAFORSEO_MONTHLY_CAP_USD`, at most $0.0192 a lookup): `HOLLER_LOOKUP_MAX_PER_RUN` (default 5 per alert run), `HOLLER_LOOKUP_MAX_PER_DAY` (default 25 per UTC day, counted from the DataForSEO ledger; overlapping runs stay at the cap in normal operation, and can pass it by at most 3 x the number of overlapping runs minus 1 when ledger inserts commit out of order, for example 5 calls, $0.10, for two runs), `HOLLER_LOOKUP_DRY_RUN` (`1` makes no lookup call). Set either cap to `0` to turn the lookup off; a value that is not a whole number also turns it off. Lookups run only with migration 0026 applied, only in the alert run, only for cards about to be emailed, one call per business per run, and never hold an email: at most 6 seconds of lookups per run, 3 seconds per call, none after 30 seconds into the run; a call that times out or fails is not tried again for 6 hours. Owner probe, BEFORE applying 0026 (Bearer only; ONE paid call booked in the ledger, nothing else written; `&dry=1` for no call): `curl -s -H "Authorization: Bearer <CRON_SECRET>" "<SITE>/api/admin/lookup-probe?name=Acme%20Roofing%20LLC&city=Atlanta&state=GA"` (city path), add `&zip=30318` for the ZIP path (a contractor whose record gives its ZIP), and `&zip=60613&address=200%20W%20Addison%20St` for the site path (a licensed business, which must match the street address). The answer gives `status`, `path`, `wouldAttach`, `costUsd` and, when refused, `reason` (closed, ambiguous, truncated, address_mismatch, state_mismatch, too_far, shared_phone, no_match, no_listing, generic_name ...). Apply 0026 only after two businesses you know come back `found` with the right phone. The alert run's answer carries a `lookup` block (`calls`, `found`, `notFound`, `cacheHits`, `timedOut`, `spentUsd`, `msLeft`, `skipped`, `refused` by reason, `breaker`).
 - [ ] `AI_GATEWAY_API_KEY` (draft replies and the hourly AI sorting step; on Vercel the platform token also works)
 - [ ] `AI_MONTHLY_CAP_USD` (hard monthly cap in dollars for the AI sorting step; empty means 10). Run the AI spend queries under step 1 first: if the expected month is above 10, raise it or accept that the step pauses near the month's end (alerts keep going out with the keyword-rule trades, and one email goes to `ADMIN_EMAIL` at 80% and one at the cap).
@@ -705,9 +746,31 @@ Optional data sources. Each missing key shows up as "skipped(env)" in the scan t
 
 - [ ] Run `npm run typecheck` once and fix anything it reports. It runs `next typegen` first, then the TypeScript check; a bare `tsc --noEmit` on a fresh checkout fails on the generated page types.
 - [ ] Push to the production branch (or `vercel --prod`). `NEXT_PUBLIC_*` values are baked in at build time, so change one, redeploy.
+- [ ] Know this (round 34 switch audit): every switch listed in next.config.ts `env` is baked in at build time too, as its parsed answer ("1"
+  or empty, never its raw text; a default-on switch as "1" or "0"), and a name that is not an on/off switch stops the build. The list is
+  `INLINED_SWITCHES` in `lib/build-switches.ts`: `HOLLER_SAM_LABELS_ENABLED`, `HOLLER_BUSINESS_TAG_FIX_ENABLED` and
+  `HOLLER_ROAD_WORDS_ENABLED`. Another change may list its own switch there and says so in its note. Change one, redeploy. An instant
+  rollback (or a staged Production promote) serves that deployment's own value; promoting a Preview deployment rebuilds it with the
+  Production variables. A switch must be read in code the browser runs as a plain `process.env.NAME` (not `process.env?.NAME`, not
+  `process.env[name]`).
+- [ ] Know this: `npm run build`, and so every Vercel build, ends with `node scripts/check-client-switches.mjs`. It FAILS the build when
+  (1) a browser chunk reads any server variable at runtime (any env read except `NODE_ENV`, `NEXT_PUBLIC_*` and the names in
+  `CLIENT_ENV_ALLOW`, listed in `lib/env.ts` or not), (2) the value of a secret variable of the build (any name holding SECRET, TOKEN,
+  PASSWORD, KEY, LOGIN or JSON, in any case, or a URL that carries a password or token) sits in a browser chunk, or (3) a server bundle
+  or a source file under `app/`, `components/` or `lib/` still reads an inlined name in a form Next does not replace
+  (`process.env?.NAME`). Rule (3) takes the inlined names from `INLINED_SWITCHES` in `lib/build-switches.ts`, read as text, so it runs on
+  Vercel too (Next writes no `env` into `.next/required-server-files.json` there); if that list cannot be read the build fails
+  (`inlined-names-unknown`). A message that only names a variable is a warning. The log prints names only, never a value; while any
+  secret variable of the build holds a value shorter than 8 characters, it prints no context text at all.
+  If a build stops on a name a LIBRARY reads (a package name, a public config string): open that library's published file, confirm the value
+  is public by nature, and add the name to `CLIENT_ENV_ALLOW` in `scripts/check-client-switches.mjs` with a comment naming the library and
+  why it is safe. Allowed today: `npm_package_name` (npm; `@supabase/ssr` reads it), the two
+  `REACT_APP_VERCEL_OBSERVABILITY_*` names (`@vercel/analytics`, `@vercel/speed-insights`) and `POSTHOG_RELEASE_ID` (`posthog-js`). Never
+  add a `HOLLER_*` name, a secret or a name of `lib/env.ts`: the check refuses such a list. A switch the browser needs goes to
+  `INLINED_SWITCHES` instead. Run it alone on the last build: `npm run check:client-switches`.
 - [ ] Know this (round 34 switch audit): every switch listed in next.config.ts `env` is baked in at build time too, as "1" or empty, never
-  its raw text (a name that is not a `HOLLER_..._ENABLED` switch stops the build). This change lists `HOLLER_SAM_LABELS_ENABLED` and
-  `HOLLER_BUSINESS_TAG_FIX_ENABLED` (lib/build-switches.ts); another change may list its own switch there and says so in its note. Change
+  its raw text (a name that is not a `HOLLER_..._ENABLED` switch stops the build). This change lists `HOLLER_SAM_LABELS_ENABLED`,
+  `HOLLER_BUSINESS_TAG_FIX_ENABLED` and (round 35) `HOLLER_PW_RULES_ENABLED` (lib/build-switches.ts); another change may list its own switch there and says so in its note. Change
   one, redeploy. An instant rollback serves that deployment's own value; promoting a Preview deployment rebuilds it with the Production
   variables. `npm run build`, and so every Vercel build, ends with `node scripts/check-client-switches.mjs`: the build FAILS if a browser
   chunk reads any server variable at runtime (any env read except `NODE_ENV` and `NEXT_PUBLIC_*`, listed in `lib/env.ts` or not). So a
@@ -743,7 +806,7 @@ The smoke test prints one row per source: `status`, `fetched`, `parsed`, `latest
 
 - [ ] Supabase Dashboard > Database > Extensions: `pg_cron` and `pg_net` are on.
 - [ ] Open `supabase/cron.sql`. In STEP 1 replace `<SITE>` and `<CRON_SECRET>` in the SQL editor only. Do not save the edited file into git.
-- [ ] Run the file. It stores both values in Vault and creates `holler-scan` (every 15 minutes), `holler-notify` (every 15 minutes, offset 7), `holler-health` (daily 13:03 UTC), `holler-dataforseo` (03:23, 09:23, 15:23 and 21:23 UTC on the 1st to 3rd of each month; one run cannot finish all 40 batches inside 60 s, and a run with nothing left to do spends nothing), and the round 7 jobs: `holler-ai` (hourly at minute 4), `holler-monitor` (hourly at minute 11, the health route with `?monitor=1`), `holler-lifecycle` (hourly at minute 17), `holler-moat` (daily 18:41 UTC) and `holler-events-prune` (Sundays 04:29 UTC, plain SQL that deletes funnel events older than 400 days). No two jobs start in the same minute.
+- [ ] Run the file. It stores both values in Vault and creates `holler-scan` (every 15 minutes), `holler-notify` (every 15 minutes, offset 7), `holler-health` (daily 13:03 UTC), `holler-dataforseo` (03:23, 09:23, 15:23 and 21:23 UTC on the 1st to 7th of each month since round 35; one run fits about 8 requests in 60 s when answers take 1 to 5 s, fewer when slower, and a run with nothing left to do spends nothing), and the round 7 jobs: `holler-ai` (hourly at minute 4), `holler-monitor` (hourly at minute 11, the health route with `?monitor=1`), `holler-lifecycle` (hourly at minute 17), `holler-moat` (daily 18:41 UTC) and `holler-events-prune` (Sundays 04:29 UTC, plain SQL that deletes funnel events older than 400 days). No two jobs start in the same minute.
 - [ ] After 20 minutes run the CHECK queries at the bottom of the file: nine jobs, `succeeded` in `cron.job_run_details`, status 200 in `net._http_response`.
 - [ ] Round 7 dry runs (each reads only: no model call, no email, no write). Use `curl -H "Authorization: Bearer <CRON_SECRET>" "<URL>"` for each:
   - `<SITE>/api/cron/ai?dry=1`: expect `reason: null` and `candidates` above 0, with the planned batches, the worst-case cost, this month's spend and the cap. `reason: not_migrated` means 0014 is missing; `no_gateway_auth` means no gateway key or platform token.
@@ -792,6 +855,33 @@ select (select count(*) from spc_pages) as county_or_city_pages,
 
 - [ ] Open `<SITE>/sitemap.xml`: `/storms/...` URLs appear only when that count is above 0 (and `/storms` itself only at 3 or more), and `<SITE>/llms.txt` ends with the Storm reports line. Storm pages need no new env var, migration or cron: they read `holler_signals` and refresh every 30 minutes.
 - [ ] Trigger the health email once by hand and confirm it arrives at `ADMIN_EMAIL`: `curl -H "Authorization: Bearer <CRON_SECRET>" <SITE>/api/cron/health`. The JSON has `email.status`: `sent` is good. `skipped` means `RESEND_API_KEY` or `EMAIL_FROM` is missing. `no_recipient` means neither `ADMIN_EMAIL` nor `SUPPORT_EMAIL` is set. Right after launch it will list sources that have not run yet; that clears within a day. Sources skipped for a missing optional key are listed under "Not configured" and never make the subject say "need attention"; once every configured source has run cleanly the subject reads "Holler health: all sources OK".
+
+
+## Keyword volume and location mode (round 35)
+
+Why: `holler_keyword_volume` has 0 rows because the monthly job never ran. This repo has no vercel.json: every cron is a pg_cron job that the owner creates by running `supabase/cron.sql` by hand in the Supabase SQL editor, so the job only exists once that file has been run. Search volume is a planning signal for where to market or expand, not a count of customers. Google gives city level volume only (a ZIP returns nothing).
+
+What it does, all behind `HOLLER_KEYWORD_VOLUME_ENABLED`:
+
+- Location mode (`lib/dataforseo/location-volume.ts`): plain trade words (landscaping, lawn care, gutter installation, pressure washing) with the city as the request location (`location_name` "Marietta,Georgia,United States"), one Live request per city, for the core city and nine suburbs of Atlanta, Austin, Charlotte and Raleigh: 40 requests a month. The national "<trade> <city>" refresh is unchanged.
+- Owner view, no public page: `curl -s -H "Authorization: Bearer <CRON_SECRET>" "<SITE>/api/admin/keyword-volume"` lists per trade the top cities by monthly searches and each city's 12 month trend. Options: `?trade=landscaping|lawn-care|gutters|pressure-washing`, `?metro=atlanta|austin|charlotte|raleigh`, `?limit=1..50`. Empty until one monthly run has stored rows.
+
+Cost (USD 0.075 per Live task, any keyword count up to 1000; the cap `DATAFORSEO_MONTHLY_CAP_USD`, default 30, still stops everything):
+
+| Step | Tasks | Estimate a month |
+|---|---|---|
+| Location mode | 40 cities x 1 task | 3.00 |
+| National volume | about 40 batches | 3.00 |
+| AI mention check | 9 calls | about 1.1 (unverified price) |
+| Total | | about 7.1, under 10 |
+
+Owner steps, in order:
+
+- [ ] Optional, any time: run `supabase/migrations/0040_holler_keyword_volume_location.sql` (adds `location_name` and `monthly_searches`). Without it everything works and the owner view shows one trend point per month the job has run; with it, the first run also stores Google's last 12 months per city. Check: `select column_name from information_schema.columns where table_name = 'holler_keyword_volume';` lists both.
+- [ ] Run `supabase/cron.sql` again (step 7) so `holler-dataforseo` is scheduled (1st to 7th of the month, 28 runs; about 89 calls a month need 12 runs at 1 to 5 s answers, 18 at 9 s, and at 14 s the national part may need one hand run, which resumes). Check: `select jobname, schedule, active from cron.job where jobname = 'holler-dataforseo';` returns one active row. Until the switch is on the job answers `disabled` and spends nothing.
+- [ ] Dry run, no spend, switch still off: `curl -s -H "Authorization: Bearer <CRON_SECRET>" "<SITE>/api/cron/dataforseo?dry=1"` shows `enabled: false`, `expectedMonthlyUsd.total` (about 7.1) and the cap.
+- [ ] Set `HOLLER_KEYWORD_VOLUME_ENABLED=1` (Vercel, Production) and redeploy. Next 1st of the month the job runs; or run it once by hand without `?dry=1` and read `location.status` (`time_budget` until all 40 cities are stored, then `complete`) and `location.unknownLocations` (a city name Google does not list; it is marked empty for the month, fix the name in `LOCATION_METROS`). Also read `location.failedCities` (a city that failed twice this month is skipped until next month; the run goes on with the next city), `location.emptyCities` (a paid answer with no result array, stored as no data) and `location.busyCities` (another run held it). Two runs at once never buy the same city: each city is claimed first.
+- [ ] To stop: empty the switch (no spend from the next call) or `select cron.unschedule('holler-dataforseo');`.
 
 ## 8. Stripe
 
@@ -901,7 +991,7 @@ NEEDS KUDZI. Nothing here has been run against production. Two switches, both OF
    round 33. On, a federal notice card says in plain words what the notice itself says, in English and Spanish: an early notice (Sources
    Sought, Presolicitation, Intent to Bundle: "Early notice: the agency is asking who could do this work. Not open for offers yet.") and its
    set-aside ("Set aside for small businesses"); a sole-source notice reads "Planned sole source to one ... business. Not open for offers" and
-   is routed as a heads-up (coming soon), never act now; the alert email's closing line changes only for a card that shows a set-aside. This
+   is routed as a heads-up (coming soon), never act now; the alert email's closing line changes only for a card that shows a set-aside. Round 35: a planned sole source card also says only what is true (chip "Not open for offers", no "Work may follow", no "your eligibility is not known"), and an email whose bid cards are all early notices or planned sole sources closes with a notice line, not "a bid listing". The alert email for an early notice opens "Early notice from a federal agency in ..." and for a planned sole source "Planned sole source in ..." (subject word "Early federal notice" or "Planned sole source"; the uncertainty line says "the notice is listed" instead of "the bid is listed"), and a Spanish app member gets the Spanish plain line on an ordinary federal bid ("Este trabajo está abierto a ofertas ...") instead of the English one. This
    switch changes which label a sole-source notice gets, so it can lower the count of act-now cards; it adds no alert. Read the wording once
    in Preview before turning it on. The set-aside CODE is stored in `holler_signals.data.setAside` by the cron whatever the switch says (no
    migration, nothing shown); notices stored before this change have none, so a card with no set-aside line is not proof of an open competition.
