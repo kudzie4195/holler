@@ -274,15 +274,95 @@ function esc(s: string): string {
 
 const n = (v: number | null): string => (v === null ? 'unknown' : String(v));
 
-/** Plain text first: problems at the top, one line each, then the 24 h numbers. At most `maxLines` problem lines. */
+/** The source name at the front of a report line ("id: ..."), or the whole line when there is no colon. */
+function lineSource(line: string): string {
+  const i = line.indexOf(':');
+  return (i > 0 ? line.slice(0, i) : line).trim();
+}
+
+/** The closing line of any list that was cut. Names every source that is not shown, so nothing is dropped silently. */
+function moreLine(names: string[]): string {
+  return `...and ${names.length} more: ${names.join(', ')}`;
+}
+
+interface ProblemItem {
+  line: string;
+  names: string[];
+  /** Outage-class lines (scanner down, no run, no new rows) are never cut. */
+  keep: boolean;
+}
+
+/**
+ * Turns the report's problem lines into the lines the owner reads, without changing which sources count as problems.
+ * Order: scanner, stale or never-ran sources, sources with no new rows, then errors, then anything else.
+ *  - Stale, never-ran, scanner and "no new rows" lines are always shown (the outage class). Two or more "no new rows" lines share one line.
+ *  - Errors of the same kind (same first words of the message once the source name is removed) collapse into one line with a count and the names.
+ *  - Errors and other lines past `maxLines` are replaced by one closing "...and N more: <source names>" line.
+ */
+export function condenseProblems(problems: string[], maxLines: number): string[] {
+  const scanner: ProblemItem[] = [];
+  const stale: ProblemItem[] = [];
+  const zero: string[] = [];
+  const errors = new Map<string, { id: string; msg: string }[]>();
+  const other: ProblemItem[] = [];
+  for (const line of problems) {
+    const id = lineSource(line);
+    const ERR = ': errored on its latest run: ';
+    if (line.startsWith('scanner:')) scanner.push({ line, names: [id], keep: true });
+    else if (/^[^:]+: no run in /.test(line)) stale.push({ line, names: [id], keep: true });
+    else if (/^[^:]+: no new rows for /.test(line)) zero.push(line);
+    else if (line.includes(ERR)) {
+      const msg = line.slice(line.indexOf(ERR) + ERR.length);
+      const bare = msg.replace(/^error:\s*/i, '').split(id).join('').replace(/^[\s:]+/, '');
+      const key = (bare.split(':')[0].match(/[A-Za-z]+|\b\d{3}\b/g) ?? []).slice(0, 5).join(' ').toLowerCase() || bare;
+      const list = errors.get(key);
+      if (list) list.push({ id, msg });
+      else errors.set(key, [{ id, msg }]);
+    } else other.push({ line, names: [id], keep: false });
+  }
+
+  const items: ProblemItem[] = [...scanner, ...stale];
+  if (zero.length === 1) items.push({ line: zero[0], names: [lineSource(zero[0])], keep: true });
+  else if (zero.length > 1) {
+    const names = zero.map(lineSource);
+    items.push({ line: `${names.length} sources: no new rows for ${ZERO_ROW_DAYS} days running: ${names.join(', ')}`, names, keep: true });
+  }
+  for (const [key, list] of errors) {
+    if (list.length === 1) {
+      const e = list[0];
+      items.push({ line: `${e.id}: errored on its latest run: ${e.msg}`, names: [e.id], keep: false });
+    } else {
+      const names = list.map((e) => e.id);
+      items.push({ line: `${names.length} sources errored on their latest run (${key}): ${names.join(', ')}. Example: ${oneLine(list[0].msg, 100)}`, names, keep: false });
+    }
+  }
+  items.push(...other);
+
+  const out: string[] = [];
+  const cut: string[] = [];
+  let room = Math.max(0, maxLines - items.filter((i) => i.keep).length);
+  for (const it of items) {
+    if (it.keep) out.push(it.line);
+    else if (room > 0) {
+      out.push(it.line);
+      room--;
+    } else cut.push(...it.names);
+  }
+  // Keep the shown lines in the order built above even when a kept line sits after a cut one.
+  const ordered = items.filter((i) => out.includes(i.line)).map((i) => i.line);
+  if (cut.length) ordered.push(moreLine(cut));
+  return ordered;
+}
+
+/** Plain text first: problems at the top, then the 24 h numbers. Cut lists end with "...and N more: <names>", never silently. */
 export function renderHealthEmail(report: HealthReport, maxLines = 25): { subject: string; text: string; html: string } {
   const blocks: { title: string; lines: string[] }[] = [];
-  if (report.problems.length) {
-    const shown = report.problems.slice(0, maxLines);
-    if (report.problems.length > shown.length) shown.push(`...and ${report.problems.length - shown.length} more. Open the JSON report for the rest.`);
-    blocks.push({ title: 'Needs attention', lines: shown });
+  if (report.problems.length) blocks.push({ title: 'Needs attention', lines: condenseProblems(report.problems, maxLines) });
+  if (report.watch.length) {
+    const shownWatch = report.watch.slice(0, 10);
+    if (report.watch.length > shownWatch.length) shownWatch.push(moreLine(report.watch.slice(10).map(lineSource)));
+    blocks.push({ title: 'Watch', lines: shownWatch });
   }
-  if (report.watch.length) blocks.push({ title: 'Watch', lines: report.watch.slice(0, 10) });
   if (report.notConfigured.length) blocks.push({ title: 'Not configured (skipped on purpose)', lines: report.notConfigured });
   const states = report.sourceStates;
   let subject = report.subject;
@@ -291,11 +371,13 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
     const lines = [
       `${c.healthy} healthy, ${c.delayed} delayed, ${c.degraded} degraded, ${c.unavailable} unavailable, ${c.not_set_up} ${STATE_LABEL.not_set_up.toLowerCase()} (of ${states.total})`,
     ];
-    for (const r of states.attention.filter((x) => x.state !== 'not_set_up').slice(0, maxLines)) {
+    const attention = states.attention.filter((x) => x.state !== 'not_set_up');
+    for (const r of attention.slice(0, maxLines)) {
       const run = r.sinceSuccessMs === null ? 'no successful run yet' : `last successful run ${agePhrase(r.sinceSuccessMs)} ago`;
       const rec = r.lastRecordAt === null ? 'no record received yet' : `newest record ${agePhrase(Math.max(0, Date.parse(report.generatedAt) - Date.parse(r.lastRecordAt)))} ago`;
       lines.push(`${r.id}: ${STATE_LABEL[r.state].toLowerCase()}, ${run}, ${rec} (${r.detail})`);
     }
+    if (attention.length > maxLines) lines.push(moreLine(attention.slice(maxLines).map((x) => x.id)));
     // Healthy by the rules (it runs and does not fail) but has never returned a row in its history: worth a look, not an alarm.
     if (states.quiet.length > 0) {
       lines.push(`Running but never returned a row in the history we hold (check the source is still right): ${states.quiet.map((q) => q.id).join(', ')}`);
