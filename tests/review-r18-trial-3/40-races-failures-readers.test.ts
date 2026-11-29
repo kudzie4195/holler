@@ -83,7 +83,7 @@ const member = (startBackD: number, lenD: number, extra: Record<string, unknown>
 async function checkoutFor(w: World) {
   vi.resetModules();
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://holler.test');
-  vi.spyOn(Date, 'now').mockReturnValue(NOW);
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); // pins new Date() too, not only Date.now()
   vi.doMock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u1', email: 'a@x.com', app_metadata: { ...w.meta } } } }) } }) }));
   vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => adminOf(w) }));
   vi.doMock('@/lib/auth/ratelimit', () => ({ hit: async () => 'allowed' }));
@@ -105,6 +105,7 @@ async function checkoutFor(w: World) {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   for (const m of ['@/lib/supabase/server', '@/lib/supabase/admin', '@/lib/auth/ratelimit', '@/lib/stripe', '@/lib/mobile/auth', '@/lib/mobile/feed', '@/lib/mobile/admin']) vi.doUnmock(m);
 });
@@ -164,7 +165,7 @@ describe('REV3 lifecycle cron: the repair does not move the row itself', () => {
 async function mobile(w: World) {
   vi.resetModules();
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://holler.test');
-  vi.spyOn(Date, 'now').mockReturnValue(NOW);
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); // pins new Date() too, not only Date.now()
   const ctx = () => ({ ok: true, ctx: { user: { id: 'u1', email: 'a@x.com', app_metadata: { ...w.meta } }, token: 't', db: {}, profile: { ...w.row } } });
   vi.doMock('@/lib/mobile/auth', () => ({ requireMember: async () => ctx() }));
   vi.doMock('@/lib/mobile/admin', () => ({ adminOrNull: () => null }));

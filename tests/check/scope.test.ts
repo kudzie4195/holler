@@ -293,6 +293,8 @@ describe('loadCheck query shape', () => {
     spy.mockRestore();
   });
   it('a failed state-level read only drops those rows', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); // pin new Date() to the fixture clock; the fixture signal expires relative to NOW
+    vi.setSystemTime(NOW);
     const z = lookupZip('59001')!;
     const fake = fakeSignalsDb([sig({ categories: ['roofing'], state: 'MT', lat: z.lat, lon: z.lon })], { now: NOW });
     fake.from = () => {
@@ -305,6 +307,7 @@ describe('loadCheck query shape', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const r = await loadCheck(deriveScope(z).cellLat, deriveScope(z).cellLon, 'MT', 'roofing');
     spy.mockRestore();
+    vi.useRealTimers();
     expect(r.ok).toBe(true);
     expect(r.items).toHaveLength(1);
   });
