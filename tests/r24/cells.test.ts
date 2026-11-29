@@ -28,14 +28,13 @@ describe('the cell table', () => {
     for (const c of MEASURED_CENTRE_IDS) for (const t of TRADES) expect(['live', 'limited', 'waitlist', 'storm']).toContain(CELL_TABLE[c][t]);
   });
 
-  // Round 35 re-measure (2026-11-28): 12 cells and 3 pressure-washing composites went from live to limited and Washington DC fencing went from limited to
-  // live: 40 live to 29 and 60 limited to 71 over the 902 cells; the 12 r24 overrides plus the 15 r35 moves and the 1 promotion are the 28 hand overrides the
-  // file records (tests/r35/cells-remeasure.test.ts lists each).
-  it('holds the measured counts: 29 live, 71 limited, 135 storm, 667 waitlist (902 cells), with the 28 hand overrides', () => {
+  // Round 35 re-measure (2026-11-28): 12 cells and 3 pressure-washing composites went from live to limited: 40 live to 28 and 60 limited to 72 over the 902
+  // cells; the 12 r24 overrides plus the 15 r35 moves are the 27 hand overrides the file records (tests/r35/cells-remeasure.test.ts lists each).
+  it('holds the measured counts: 28 live, 72 limited, 135 storm, 667 waitlist (902 cells), with the 27 hand overrides', () => {
     const n: Record<string, number> = {};
     for (const c of MEASURED_CENTRE_IDS) for (const t of TRADES) n[CELL_TABLE[c][t]] = (n[CELL_TABLE[c][t]] ?? 0) + 1;
-    expect(n).toEqual({ live: 29, limited: 71, storm: 135, waitlist: 667 });
-    expect(CELL_OVERRIDES).toHaveLength(28);
+    expect(n).toEqual({ live: 28, limited: 72, storm: 135, waitlist: 667 });
+    expect(CELL_OVERRIDES).toHaveLength(27);
     // The overrides are in the table: Atlanta cleaning is limited, Seattle moving is limited, LA roofing is not live.
     expect(measuredCell('atlanta', 'cleaning')).toBe('limited');
     expect(measuredCell('seattle', 'moving')).toBe('limited');

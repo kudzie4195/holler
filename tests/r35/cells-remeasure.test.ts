@@ -31,7 +31,8 @@ const MOVED: Array<[string, string]> = [
   ['new-orleans', 'landscaping'],
 ];
 /** Hand read supports limited, but the move is held: cleaning must stay live somewhere or sign-up closes for cleaning and the Pressure washing chip. */
-const PROMOTED: Array<[string, string]> = [['washington-dc', 'fencing']];
+/** Fails the rule on a full read once the $250k line is applied to its two big pools (9 actionable at 9 places): stays limited. */
+const NOT_PROMOTED: Array<[string, string]> = [['washington-dc', 'fencing'], ['san-francisco', 'signs-printing'], ['san-francisco', 'painting']];
 const HELD: Array<[string, string]> = [
   ['los-angeles', 'cleaning'],
   ['seattle', 'cleaning'],
@@ -50,7 +51,7 @@ describe('round 35 cell table', () => {
     expect(readFileSync(out, 'utf8')).toBe(readFileSync('lib/check/cells-data.ts', 'utf8'));
   });
 
-  it('moved 15 cells from live to limited and promoted 1 from limited to live, each with its numbers in the override record', () => {
+  it('moved 15 cells from live to limited, each with its numbers in the override record', () => {
     expect(MOVED).toHaveLength(15);
     for (const [c, t] of MOVED) {
       expect(cell(c, t), `${c} ${t}`).toBe('limited');
@@ -59,11 +60,7 @@ describe('round 35 cell table', () => {
       expect(o).toMatchObject({ engine: 'live', state: 'limited' });
       expect(o!.note).toMatch(/^r35 re-measure 2026-11-28, no row limit: \d+ records counted in 14 days at \d+ places?\. Read all \d+: \d+ actionable/);
     }
-    for (const [c, t] of PROMOTED) {
-      expect(cell(c, t), `${c} ${t}`).toBe('live');
-      expect(CELL_OVERRIDES.find((x) => x.cell === `${c}|${t}`)).toMatchObject({ engine: 'limited', state: 'live' });
-    }
-    expect(CELL_OVERRIDES.filter((o) => o.note.startsWith('r35 '))).toHaveLength(16);
+    expect(CELL_OVERRIDES.filter((o) => o.note.startsWith('r35 '))).toHaveLength(15);
   });
 
   it('every number in an r35 note is the number in the measurement beside it (counts, places, actionable, weekly), and no read was limited', () => {
@@ -87,14 +84,19 @@ describe('round 35 cell table', () => {
     }
   });
 
-  it('the rule holds both ways on the measurement: a moved cell fails it, the promoted cell passes it, a held cell fails it', () => {
+  it('the rule holds both ways on the measurement: a moved cell fails it, a held cell fails it, and no limited cell that was read passes it', () => {
     const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, Fixture>;
     const hand = (c: string, t: string) => fixture[`${c}|${t === 'pressure-washing' ? 'pw' : t}`].r35.handRead;
-    for (const [c, t] of [...MOVED, ...HELD]) expect(hand(c, t).passesRule, `${c} ${t}`).toBe(false);
-    for (const [c, t] of PROMOTED) {
-      expect(hand(c, t).passesRule, `${c} ${t}`).toBe(true);
-      expect(hand(c, t).actionableWeekly).toBeGreaterThanOrEqual(5);
-      expect(hand(c, t).actionablePlaces).toBeGreaterThanOrEqual(10);
+    for (const [c, t] of [...MOVED, ...HELD, ...NOT_PROMOTED]) expect(hand(c, t).passesRule, `${c} ${t}`).toBe(false);
+    for (const [c, t] of NOT_PROMOTED) expect(cell(c, t), `${c} ${t}`).toBe('limited');
+    // every cell with a hand read: live exactly when it passes, except the 5 held ones
+    const held = new Set(HELD.map(([c, t]) => `${c}|${t}`));
+    for (const [key, v] of Object.entries(fixture)) {
+      if (key.startsWith('_') || !v.r35.handRead) continue;
+      const [c, t] = key.split('|');
+      const trade = t === 'pw' ? 'pressure-washing' : t;
+      if (held.has(`${c}|${trade}`)) continue;
+      expect(cell(c, trade) === 'live', key).toBe(v.r35.handRead.passesRule);
     }
   });
 

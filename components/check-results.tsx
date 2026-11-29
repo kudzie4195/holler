@@ -9,7 +9,7 @@ import { CHECK_LIST_RADIUS_LABEL, CHECK_WINDOW_DAYS } from '@/lib/check/scope';
 import { FROM_MONTHLY, FROM_YEARLY, TRIAL_DAYS, TRIAL_PHRASE } from '@/lib/plan/price-copy';
 import { t, type Lang } from '@/lib/i18n';
 import type { CoverageState } from '@/lib/check/cells';
-import type { CheckVerdict } from '@/lib/check/verdict';
+import { handLimitedKey, type CheckVerdict } from '@/lib/check/verdict';
 import { tradeInSentence } from '@/lib/check/trades';
 import type { SeasonLine } from '@/lib/season/active';
 
@@ -231,7 +231,7 @@ export function CheckResults({
       : !measured
         ? t(lang, 'chk.unmeasured', { trade: tradeWord, place: placeLabel })
         : handRead
-          ? t(lang, 'chk.limited.hand', { trade: tradeWord })
+          ? t(lang, handLimitedKey(lang, tradeWord), { trade: tradeWord })
           : lang === 'en'
             ? `Few ${tradeWord} records near here so far, and some weeks bring none. The trial is free and needs no card, so you can judge it before you pay.`
             : t(lang, 'chk.limited', { trade: tradeWord });

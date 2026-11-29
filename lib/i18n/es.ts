@@ -847,6 +847,7 @@ export const es: Record<DictKey, string> = {
   'chk.watch_none': 'Todavía ninguna fuente pública etiqueta este oficio en su zona.',
   'chk.limited': 'Por ahora hay pocos registros de {trade} cerca de aquí, y algunas semanas no llega ninguno. La prueba es gratis y no pide tarjeta, así que puede juzgarla antes de pagar.',
   'chk.limited.hand': 'Cerca de aquí, los registros suelen ser permisos de obra nueva o trabajos muy grandes, así que hay menos trabajo de {trade} que un negocio pueda atender ahora. Algunas semanas no llega ninguno. La prueba es gratis y no pide tarjeta, así que puede juzgarla antes de pagar.',
+  'chk.limited.hand_an': 'Cerca de aquí, los registros suelen ser permisos de obra nueva o trabajos muy grandes, así que hay menos trabajo de {trade} que un negocio pueda atender ahora. Algunas semanas no llega ninguno. La prueba es gratis y no pide tarjeta, así que puede juzgarla antes de pagar.',
   'chk.quiet': 'Hay semanas tranquilas, y algunas ciudades publican más que otras. Holler revisa cada fuente pública según su propio horario, desde cada 15 minutos hasta cada 12 horas, y le escribe como máximo una vez por hora. Una alerta puede llegar un poco después de lo ocurrido.',
   'chk.source': 'Fuente pública: {label}',
   'chk.cta.btn': 'Reciba alertas por correo. {trial}, sin tarjeta',

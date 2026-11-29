@@ -11,7 +11,7 @@ import { coverageFor, handLimited } from '@/lib/check/cells';
 import { profileCoverage } from '@/lib/check/profile-coverage';
 import { isServedZip } from '@/lib/check/coverage';
 import { tradeInSentence, tradeLabel } from '@/lib/check/trades';
-import { checkVerdict } from '@/lib/check/verdict';
+import { checkVerdict, handLimitedKey } from '@/lib/check/verdict';
 import { lookupZip } from '@/lib/geo';
 import { t } from '@/lib/i18n';
 
@@ -65,9 +65,16 @@ describe('limited by a hand reading', () => {
     expect(profileCoverage('60601', ['lawn-care'])!.lines[0].text).toBe(t('en', 'chk.limited', { trade: 'lawn care' }));
   });
 
+  it('English picks "an" before a vowel (handLimitedKey)', () => {
+    expect(handLimitedKey('en', 'insurance')).toBe('chk.limited.hand_an');
+    expect(handLimitedKey('en', 'landscaping')).toBe('chk.limited.hand');
+    expect(handLimitedKey('es', 'insurance')).toBe('chk.limited.hand');
+    expect(t('en', 'chk.limited.hand_an', { trade: 'insurance' })).toContain('work an insurance business');
+  });
+
   it('copy rules: no em-dash, no banned words, in both languages', () => {
-    for (const lang of ['en', 'es'] as const) {
-      const s = t(lang, 'chk.limited.hand', { trade: 'x' });
+    for (const [lang, key] of [['en', 'chk.limited.hand'], ['en', 'chk.limited.hand_an'], ['es', 'chk.limited.hand'], ['es', 'chk.limited.hand_an']] as const) {
+      const s = t(lang, key, { trade: 'x' });
       expect(s).not.toContain('—');
       expect(s).not.toMatch(/\blead(s)?\b|guarantee|canvass|knock/i);
     }

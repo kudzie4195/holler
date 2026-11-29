@@ -26545,7 +26545,7 @@
   }
  },
  "washington-dc|fencing": {
-  "state": "live",
+  "state": "limited",
   "engineState": "limited",
   "earlier": {
    "urgent14": 0,
@@ -26571,7 +26571,6 @@
    "oldRuleState": "live",
    "siteToday": "limited"
   },
-  "stateNote": "r35 re-measure 2026-11-28, no row limit: 11 records counted in 14 days at 11 places. Read all 11: 11 actionable at 11 places (pool permits, which need a barrier fence), about 6.7 a week, against 5 a week and 10 places needed. Passes, so promoted to live; thin on places (11 of 10 needed).",
   "r35": {
    "zip": "20068",
    "rowLimit": "none",
@@ -26586,10 +26585,9 @@
     "read": 11,
     "of": 11,
     "allRead": true,
-    "actionable": 11,
+    "actionable": 9,
     "ids": [
      16293,
-     48644,
      60717,
      60782,
      60817,
@@ -26597,15 +26595,13 @@
      81760,
      179866,
      237865,
-     267489,
      339747
     ],
-    "actionablePlaces": 11,
-    "actionableWeekly": 6.7,
-    "notActionable": "",
-    "passesRule": true
-   },
-   "move": "limited->live"
+    "actionablePlaces": 9,
+    "actionableWeekly": 5.6,
+    "notActionable": "pool permits; two are $1,000,000 (48644) and $489,000 (267489) pools and fail the $250k line; 2829 and 2831 Tilden St NW are adjacent lots filed the same day (counted as two places, generous)",
+    "passesRule": false
+   }
   }
  },
  "los-angeles|fencing": {
