@@ -50,38 +50,35 @@ describe.skipIf(!HAVE_EXPORT)('P1-2 and P3-1 on the 14-day export (the review ca
   });
   afterAll(() => vi.useRealTimers());
 
-  it('91724 lawn-care: a live cell, zero records counted from complete reads, says "Too early to say here." (EN and ES)', () => {
+  // Round 35: the review cases moved with the table (LA lawn care and New York landscaping are limited now). The live cell with a zero count from
+  // complete reads is read from the export: Los Angeles fencing at 91724 (live; the export counts nothing for that ZIP and trade, with the
+  // production switches off as in this test environment). Every number below comes from the export through the page's own code
+  // (tests/r25/export-reads.ts), not from a typed total.
+  it('91724 fencing: a live cell, zero records counted from complete reads on the export, says "Too early to say here." (EN and ES)', () => {
     const zip = '91724';
-    const trade = 'lawn-care';
-    const place = lookupZip(zip)!;
-    const cov = coverageFor(place, trade, isServedZip(place));
-    expect(cov.state).toBe('live');
-    const { totals } = checkFromExport(zip, trade);
-    expect(totals).toMatchObject({ count: 0, atLeast: false });
-    expect(unlimitedEmailed(zip, trade).count).toBe(0);
-    const en = checkVerdict(cov.state, totals, { tradeLabel: tradeLabel(trade), zip, lang: 'en' })!;
-    expect(en).toEqual({ state: 'limited', head: 'Too early to say here.', count: 'Recently, no alerts would have been emailed to a lawn care business within 25 miles of 91724.' });
-    const es = checkVerdict(cov.state, totals, { tradeLabel: tradeLabel(trade, 'es'), zip, lang: 'es' })!;
-    expect(es.head).toBe('Todavía es pronto para saberlo aquí.');
-  });
-
-  it('07927 landscaping: a live cell whose zero comes from a clipped read (the routed read stopped at 500; with no limit 1 record counts): never "Worth a trial here." over "no alerts"', () => {
-    const zip = '07927';
-    const trade = 'landscaping';
+    const trade = 'fencing';
     const place = lookupZip(zip)!;
     const cov = coverageFor(place, trade, isServedZip(place));
     expect(cov.state).toBe('live');
     const { totals, clippedReads } = checkFromExport(zip, trade);
-    expect(totals).toMatchObject({ count: 0, atLeast: true });
-    expect(clippedReads).toContain('routedRecent');
-    expect(unlimitedEmailed(zip, trade).count).toBe(1);
-    for (const lang of ['en', 'es'] as const) {
-      const v = checkVerdict(cov.state, totals, { tradeLabel: tradeLabel(trade, lang), zip, lang })!;
-      // The zero is a lower bound, so the page makes no zero claim at all (P2-4, P3-1): the head alone.
-      expect(v.count).toBeNull();
-      expect(v.state).toBe('limited');
-      expect(v.head).toBe(lang === 'en' ? 'Too early to say here.' : 'Todavía es pronto para saberlo aquí.');
-    }
+    expect(totals).toMatchObject({ count: 0, atLeast: false });
+    expect(clippedReads).toEqual([]);
+    expect(unlimitedEmailed(zip, trade).count).toBe(0);
+    const en = checkVerdict(cov.state, totals, { tradeLabel: tradeLabel(trade), zip, lang: 'en' })!;
+    expect(en).toEqual({ state: 'limited', head: 'Too early to say here.', count: 'Recently, no alerts would have been emailed to a fencing business within 25 miles of 91724.' });
+    const es = checkVerdict(cov.state, totals, { tradeLabel: tradeLabel(trade, 'es'), zip, lang: 'es' })!;
+    expect(es.head).toBe('Todavía es pronto para saberlo aquí.');
+  });
+
+  it('78701 landscaping: a live cell whose export count is real keeps "Worth a trial here."', () => {
+    const zip = '78701';
+    const trade = 'landscaping';
+    const place = lookupZip(zip)!;
+    const cov = coverageFor(place, trade, isServedZip(place));
+    expect(cov.state).toBe('live');
+    const { totals } = checkFromExport(zip, trade);
+    expect(totals.count).toBeGreaterThan(50);
+    expect(checkVerdict(cov.state, totals, { tradeLabel: tradeLabel(trade), zip, lang: 'en' })!.head).toBe('Worth a trial here.');
   });
 
   it('60290 tree service (reads clipped, zero counted): head only, no "no alerts" claim', () => {

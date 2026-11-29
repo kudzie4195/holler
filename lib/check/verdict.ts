@@ -22,6 +22,11 @@ export interface CheckVerdict {
   count: string | null;
 }
 
+/** Round 35: the dictionary key of the limited line for a hand-read cell; English picks "an" before a vowel, as the verdict sentence does. */
+export function handLimitedKey(lang: Lang, word: string): 'chk.limited.hand' | 'chk.limited.hand_an' {
+  return lang === 'en' && /^[aeiou]/i.test(word) ? 'chk.limited.hand_an' : 'chk.limited.hand';
+}
+
 export function checkVerdict(
   state: CoverageState,
   totals: AlertTotals | null,

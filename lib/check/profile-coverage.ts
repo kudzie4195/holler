@@ -1,6 +1,7 @@
 import { coverageFor, type Coverage } from './cells';
 import { isServedZip } from './coverage';
 import { tradeLabel } from './trades';
+import { handLimitedKey } from './verdict';
 import { lookupZip } from '@/lib/geo';
 import { lowerFirst, t, type Lang } from '@/lib/i18n';
 
@@ -57,7 +58,7 @@ export function profileCoverage(zip: string, trades: readonly string[], lang: La
       answer === 'live'
         ? t(lang, 'pf.cov.live', { trade: word, place: placeLabel })
         : answer === 'limited'
-          ? t(lang, 'chk.limited', { trade: word })
+          ? t(lang, c.handRead ? handLimitedKey(lang, word) : 'chk.limited', { trade: word })
           : answer === 'unmeasured'
             ? t(lang, 'chk.unmeasured', { trade: word, place: placeLabel })
             : answer === 'storm'
