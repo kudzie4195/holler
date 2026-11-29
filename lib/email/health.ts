@@ -274,15 +274,168 @@ function esc(s: string): string {
 
 const n = (v: number | null): string => (v === null ? 'unknown' : String(v));
 
-/** Plain text first: problems at the top, one line each, then the 24 h numbers. At most `maxLines` problem lines. */
+/** The source name at the front of a report line ("id: ..."), or the whole line when there is no colon. */
+function lineSource(line: string): string {
+  const i = line.indexOf(':');
+  return (i > 0 ? line.slice(0, i) : line).trim();
+}
+
+/** The closing line of any list that was cut. Names every source that is not shown, so nothing is dropped silently. */
+function moreLine(names: string[]): string {
+  return `...and ${names.length} more: ${names.join(', ')}`;
+}
+
+interface ProblemItem {
+  line: string;
+  names: string[];
+  /** Outage-class lines (scanner down, no run, no new rows) are never cut. */
+  keep: boolean;
+}
+
+export type ProblemKind = 'scanner' | 'never_ran' | 'stale' | 'zero_rows' | 'errored' | 'other';
+
+const ERRORED_MARK = ': errored on its latest run: ';
+
+/**
+ * Which kind of line is this? planHealth writes the lines as text, so the renderer reads the wording. tests/ops/health-email-truncation.test.ts
+ * feeds planHealth's real output for every kind through this function, so rewording a line there fails a test instead of silently
+ * turning an outage line into a cuttable "other" line.
+ */
+export function classifyProblem(line: string): { kind: ProblemKind; id: string; detail: string } {
+  const id = lineSource(line);
+  const rest = line.slice(line.indexOf(':') + 1).trim();
+  if (line.startsWith('scanner:')) return { kind: 'scanner', id, detail: rest };
+  if (/^[^:]+: no run in the last /.test(line)) return { kind: 'never_ran', id, detail: rest.replace(/^no run in the last /, '') };
+  if (/^[^:]+: no run in /.test(line)) return { kind: 'stale', id, detail: rest.replace(/^no run in /, '') };
+  if (/^[^:]+: no new rows for /.test(line)) return { kind: 'zero_rows', id, detail: rest };
+  if (line.includes(ERRORED_MARK)) return { kind: 'errored', id, detail: line.slice(line.indexOf(ERRORED_MARK) + ERRORED_MARK.length) };
+  return { kind: 'other', id, detail: rest };
+}
+
+/** Error class names and URLs carry no cause by themselves ("TypeError: ...", "https://host/path: ..."). */
+const GENERIC_PREFIX = /^(?:[A-Za-z]*Error|Exception|Failure|HTTPError)\s*:\s*/;
+
+/** Numbers that differ per source in the same failure ("last 60 days", "newest is 2026-09-15"). Three-digit numbers (HTTP statuses) are causes, not data. */
+const NUMBER = /\b\d{4}-\d{2}-\d{2}\b|\b(?:\d{1,2}|\d{4,})\b/g;
+
+/**
+ * The full cause of an error, with the source name, the "error:" prefix, generic error-class names and URLs taken out. A parenthesis is cut
+ * only when it names the source itself ("(arcgis-x: from the layer's field list ...)"); any other parenthesis is part of the cause
+ * ("extract_failed (timeout)"). Returns { key, label, nums }: key groups sources (numbers masked), label is what the email prints with
+ * the numbers masked, nums are this source's own numbers in order.
+ */
+function causeOf(detail: string, id: string): { key: string; label: string; nums: string[] } {
+  const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const idRe = new RegExp(`(^|[\\s:(])${esc}(?=[:\\s)]|$)`, 'g');
+  let t = detail.replace(/^error:\s*/i, '').replace(/^[\s:]+/, '');
+  for (let i = 0; i < 3 && GENERIC_PREFIX.test(t); i++) t = t.replace(GENERIC_PREFIX, '');
+  const host = /https?:\/\/([^\s/:?#]+)/i.exec(t)?.[1] ?? '';
+  const open = t.search(new RegExp(`\\s\\([^)]*${esc}`));
+  if (open > 0) t = t.slice(0, open);
+  t = t.replace(idRe, '$1').replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').replace(/^[\s:,]+/, '').trim();
+  // oneLine() cut the message at a fixed length: drop a trailing partial word and the dots so the label never ends mid-phrase.
+  if (/\.\.\.$/.test(t)) {
+    t = t.replace(/\.\.\.$/, '').replace(/\s+\S*$/, '');
+    while (/\s(?:due|to|of|the|a|an|in|on|for|with|by|and|or|at|from|not|is|was)$/i.test(t)) t = t.replace(/\s+\S+$/, '');
+  }
+  t = t.replace(/[\s,:;]+$/, '');
+  if (!t) t = host || 'no message';
+  const nums = t.match(NUMBER) ?? [];
+  const label = t.replace(NUMBER, '\uE000');
+  return { key: label.toLowerCase(), label, nums };
+}
+
+/**
+ * Turns the report's problem lines into the lines the owner reads, without changing which sources count as problems.
+ * Order: scanner, never-ran sources, stale sources, sources with no new rows, then errors, then anything else.
+ *  - Scanner, never-ran, stale and "no new rows" lines are always shown (the outage class). Two or more of the same kind share one line
+ *    that names every source.
+ *  - Errors with the same full cause (the message less the source name, generic error class and URLs, and the detail in parentheses)
+ *    collapse into one line with a count and the names. Different causes stay on different lines.
+ *  - Errors and other lines past `maxLines` are replaced by one closing "...and N more: <source names>" line.
+ * Identical input lines are shown once.
+ */
+export function condenseProblems(problems: string[], maxLines: number): string[] {
+  const scanner: ProblemItem[] = [];
+  const never: { id: string; detail: string }[] = [];
+  const stale: { id: string; detail: string }[] = [];
+  const zero: { id: string; line: string }[] = [];
+  const errors = new Map<string, { label: string; list: { id: string; detail: string; nums: string[] }[] }>();
+  const other: ProblemItem[] = [];
+  for (const line of new Set(problems)) {
+    const c = classifyProblem(line);
+    if (c.kind === 'scanner') scanner.push({ line, names: [c.id], keep: true });
+    else if (c.kind === 'never_ran') never.push(c);
+    else if (c.kind === 'stale') stale.push(c);
+    else if (c.kind === 'zero_rows') zero.push({ id: c.id, line });
+    else if (c.kind === 'errored') {
+      const cause = causeOf(c.detail, c.id);
+      const g = errors.get(cause.key);
+      const member = { id: c.id, detail: c.detail, nums: cause.nums };
+      if (g) g.list.push(member);
+      else errors.set(cause.key, { label: cause.label, list: [member] });
+    } else other.push({ line, names: [c.id], keep: false });
+  }
+
+  const items: ProblemItem[] = [...scanner];
+  if (never.length === 1) items.push({ line: `${never[0].id}: no run in the last ${never[0].detail}`, names: [never[0].id], keep: true });
+  else if (never.length > 1) {
+    const names = never.map((x) => x.id);
+    const d = never.map((x) => x.detail.replace(/^\d+ h \(/, '').replace(/\)$/, ''));
+    const same = d.every((x) => x === d[0]);
+    items.push({ line: `${names.length} sources: no run in the last ${HEALTH_LOOKBACK_HOURS} h${same ? ` (${d[0]})` : ''}: ${never.map((x, i) => (same ? x.id : `${x.id} (${d[i]})`)).join(', ')}`, names, keep: true });
+  }
+  if (stale.length === 1) items.push({ line: `${stale[0].id}: no run in ${stale[0].detail}`, names: [stale[0].id], keep: true });
+  else if (stale.length > 1) {
+    const names = stale.map((x) => x.id);
+    const d = stale.map((x) => x.detail.replace(' (expected ', ', ').replace(/\)$/, ''));
+    const same = d.every((x) => x === d[0]);
+    items.push({ line: `${names.length} sources: no recent run${same ? ` (${d[0]})` : ''}: ${stale.map((x, i) => (same ? x.id : `${x.id} (${d[i]})`)).join(', ')}`, names, keep: true });
+  }
+  if (zero.length === 1) items.push({ line: zero[0].line, names: [zero[0].id], keep: true });
+  else if (zero.length > 1) {
+    const names = zero.map((x) => x.id);
+    items.push({ line: `${names.length} sources: no new rows for ${ZERO_ROW_DAYS} days running: ${names.join(', ')}`, names, keep: true });
+  }
+  for (const { label, list } of errors.values()) {
+    if (list.length === 1) {
+      items.push({ line: `${list[0].id}${ERRORED_MARK}${list[0].detail}`, names: [list[0].id], keep: false });
+    } else {
+      const names = list.map((e) => e.id);
+      // Numbers that differ between sources are printed per source, never one source's numbers for the group.
+      const same = list.every((e) => e.nums.join('|') === list[0].nums.join('|'));
+      const own = [...list[0].nums];
+      const cause = same ? label.replace(/\uE000/g, () => own.shift() ?? 'N') : label.replace(/\uE000/g, 'N');
+      const who = same ? names.join(', ') : list.map((e) => (e.nums.length ? `${e.id} (${e.nums.join(', ')})` : e.id)).join(', ');
+      items.push({ line: `${names.length} sources errored on their latest run (${cause}): ${who}`, names, keep: false });
+    }
+  }
+  items.push(...other);
+
+  const out: ProblemItem[] = [];
+  const cut: string[] = [];
+  let room = Math.max(0, maxLines - items.filter((i) => i.keep).length);
+  for (const it of items) {
+    if (it.keep) out.push(it);
+    else if (room > 0) {
+      out.push(it);
+      room--;
+    } else cut.push(...it.names);
+  }
+  const lines = out.map((i) => i.line);
+  if (cut.length) lines.push(moreLine(cut));
+  return lines;
+}
+
+/** Plain text first: problems at the top, then the 24 h numbers. Cut lists end with "...and N more: <names>", never silently. */
 export function renderHealthEmail(report: HealthReport, maxLines = 25): { subject: string; text: string; html: string } {
   const blocks: { title: string; lines: string[] }[] = [];
-  if (report.problems.length) {
-    const shown = report.problems.slice(0, maxLines);
-    if (report.problems.length > shown.length) shown.push(`...and ${report.problems.length - shown.length} more. Open the JSON report for the rest.`);
-    blocks.push({ title: 'Needs attention', lines: shown });
+  if (report.problems.length) blocks.push({ title: 'Needs attention', lines: condenseProblems(report.problems, maxLines) });
+  if (report.watch.length) {
+    const shownWatch = report.watch.slice(0, 10);
+    if (report.watch.length > shownWatch.length) shownWatch.push(moreLine(report.watch.slice(10).map(lineSource)));
+    blocks.push({ title: 'Watch', lines: shownWatch });
   }
-  if (report.watch.length) blocks.push({ title: 'Watch', lines: report.watch.slice(0, 10) });
   if (report.notConfigured.length) blocks.push({ title: 'Not configured (skipped on purpose)', lines: report.notConfigured });
   const states = report.sourceStates;
   let subject = report.subject;
@@ -291,11 +444,13 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
     const lines = [
       `${c.healthy} healthy, ${c.delayed} delayed, ${c.degraded} degraded, ${c.unavailable} unavailable, ${c.not_set_up} ${STATE_LABEL.not_set_up.toLowerCase()} (of ${states.total})`,
     ];
-    for (const r of states.attention.filter((x) => x.state !== 'not_set_up').slice(0, maxLines)) {
+    const attention = states.attention.filter((x) => x.state !== 'not_set_up');
+    for (const r of attention.slice(0, maxLines)) {
       const run = r.sinceSuccessMs === null ? 'no successful run yet' : `last successful run ${agePhrase(r.sinceSuccessMs)} ago`;
       const rec = r.lastRecordAt === null ? 'no record received yet' : `newest record ${agePhrase(Math.max(0, Date.parse(report.generatedAt) - Date.parse(r.lastRecordAt)))} ago`;
       lines.push(`${r.id}: ${STATE_LABEL[r.state].toLowerCase()}, ${run}, ${rec} (${r.detail})`);
     }
+    if (attention.length > maxLines) lines.push(moreLine(attention.slice(maxLines).map((x) => x.id)));
     // Healthy by the rules (it runs and does not fail) but has never returned a row in its history: worth a look, not an alarm.
     if (states.quiet.length > 0) {
       lines.push(`Running but never returned a row in the history we hold (check the source is still right): ${states.quiet.map((q) => q.id).join(', ')}`);
