@@ -292,66 +292,122 @@ interface ProblemItem {
   keep: boolean;
 }
 
+export type ProblemKind = 'scanner' | 'never_ran' | 'stale' | 'zero_rows' | 'errored' | 'other';
+
+const ERRORED_MARK = ': errored on its latest run: ';
+
+/**
+ * Which kind of line is this? planHealth writes the lines as text, so the renderer reads the wording. tests/ops/health-email-truncation.test.ts
+ * feeds planHealth's real output for every kind through this function, so rewording a line there fails a test instead of silently
+ * turning an outage line into a cuttable "other" line.
+ */
+export function classifyProblem(line: string): { kind: ProblemKind; id: string; detail: string } {
+  const id = lineSource(line);
+  const rest = line.slice(line.indexOf(':') + 1).trim();
+  if (line.startsWith('scanner:')) return { kind: 'scanner', id, detail: rest };
+  if (/^[^:]+: no run in the last /.test(line)) return { kind: 'never_ran', id, detail: rest.replace(/^no run in the last /, '') };
+  if (/^[^:]+: no run in /.test(line)) return { kind: 'stale', id, detail: rest.replace(/^no run in /, '') };
+  if (/^[^:]+: no new rows for /.test(line)) return { kind: 'zero_rows', id, detail: rest };
+  if (line.includes(ERRORED_MARK)) return { kind: 'errored', id, detail: line.slice(line.indexOf(ERRORED_MARK) + ERRORED_MARK.length) };
+  return { kind: 'other', id, detail: rest };
+}
+
+/** Error class names and URLs carry no cause by themselves ("TypeError: ...", "https://host/path: ..."). */
+const GENERIC_PREFIX = /^(?:[A-Za-z]*Error|Exception|Failure|HTTPError)\s*:\s*/;
+
+/**
+ * The full cause of an error, with the source name, the "error:" prefix, generic error-class names and URLs taken out, and cut before a
+ * parenthesis (details vary per source there). Returns { key, label }: key groups sources, label is what the email prints.
+ */
+function causeOf(detail: string, id: string): { key: string; label: string } {
+  const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let t = detail.replace(/^error:\s*/i, '').replace(new RegExp(`(^|[\\s:])${esc}(?=[:\\s]|$)`, 'g'), '$1').replace(/^[\s:]+/, '');
+  for (let i = 0; i < 3 && GENERIC_PREFIX.test(t); i++) t = t.replace(GENERIC_PREFIX, '');
+  t = t.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').replace(/^[\s:,]+/, '').trim();
+  let cut = t.indexOf(' (');
+  if (cut < 0) cut = t.length;
+  let label = t.slice(0, cut).trim();
+  // oneLine() cut the message at a fixed length: drop a trailing partial word and the dots so the label never ends mid-phrase.
+  if (/\.\.\.$/.test(label)) {
+    label = label.replace(/\.\.\.$/, '').replace(/\s+\S*$/, '');
+    while (/\s(?:due|to|of|the|a|an|in|on|for|with|by|and|or|at|from|not|is|was)$/i.test(label)) label = label.replace(/\s+\S+$/, '');
+  }
+  label = label.replace(/[\s,:;]+$/, '');
+  if (!label) label = 'no message';
+  const key = label.toLowerCase().replace(/\b\d{1,2}\b|\b\d{4,}\b/g, '#').split(' ').slice(0, 10).join(' ');
+  return { key, label: label.length > 90 ? label.slice(0, 90).replace(/\s+\S*$/, '') : label };
+}
+
 /**
  * Turns the report's problem lines into the lines the owner reads, without changing which sources count as problems.
- * Order: scanner, stale or never-ran sources, sources with no new rows, then errors, then anything else.
- *  - Stale, never-ran, scanner and "no new rows" lines are always shown (the outage class). Two or more "no new rows" lines share one line.
- *  - Errors of the same kind (same first words of the message once the source name is removed) collapse into one line with a count and the names.
+ * Order: scanner, never-ran sources, stale sources, sources with no new rows, then errors, then anything else.
+ *  - Scanner, never-ran, stale and "no new rows" lines are always shown (the outage class). Two or more of the same kind share one line
+ *    that names every source.
+ *  - Errors with the same full cause (the message less the source name, generic error class and URLs, and the detail in parentheses)
+ *    collapse into one line with a count and the names. Different causes stay on different lines.
  *  - Errors and other lines past `maxLines` are replaced by one closing "...and N more: <source names>" line.
+ * Identical input lines are shown once.
  */
 export function condenseProblems(problems: string[], maxLines: number): string[] {
   const scanner: ProblemItem[] = [];
-  const stale: ProblemItem[] = [];
-  const zero: string[] = [];
-  const errors = new Map<string, { id: string; msg: string }[]>();
+  const never: { id: string; detail: string }[] = [];
+  const stale: { id: string; detail: string }[] = [];
+  const zero: { id: string; line: string }[] = [];
+  const errors = new Map<string, { label: string; list: { id: string; detail: string }[] }>();
   const other: ProblemItem[] = [];
-  for (const line of problems) {
-    const id = lineSource(line);
-    const ERR = ': errored on its latest run: ';
-    if (line.startsWith('scanner:')) scanner.push({ line, names: [id], keep: true });
-    else if (/^[^:]+: no run in /.test(line)) stale.push({ line, names: [id], keep: true });
-    else if (/^[^:]+: no new rows for /.test(line)) zero.push(line);
-    else if (line.includes(ERR)) {
-      const msg = line.slice(line.indexOf(ERR) + ERR.length);
-      const bare = msg.replace(/^error:\s*/i, '').split(id).join('').replace(/^[\s:]+/, '');
-      const key = (bare.split(':')[0].match(/[A-Za-z]+|\b\d{3}\b/g) ?? []).slice(0, 5).join(' ').toLowerCase() || bare;
-      const list = errors.get(key);
-      if (list) list.push({ id, msg });
-      else errors.set(key, [{ id, msg }]);
-    } else other.push({ line, names: [id], keep: false });
+  for (const line of new Set(problems)) {
+    const c = classifyProblem(line);
+    if (c.kind === 'scanner') scanner.push({ line, names: [c.id], keep: true });
+    else if (c.kind === 'never_ran') never.push(c);
+    else if (c.kind === 'stale') stale.push(c);
+    else if (c.kind === 'zero_rows') zero.push({ id: c.id, line });
+    else if (c.kind === 'errored') {
+      const cause = causeOf(c.detail, c.id);
+      const g = errors.get(cause.key);
+      if (g) g.list.push(c);
+      else errors.set(cause.key, { label: cause.label, list: [c] });
+    } else other.push({ line, names: [c.id], keep: false });
   }
 
-  const items: ProblemItem[] = [...scanner, ...stale];
-  if (zero.length === 1) items.push({ line: zero[0], names: [lineSource(zero[0])], keep: true });
+  const items: ProblemItem[] = [...scanner];
+  if (never.length === 1) items.push({ line: `${never[0].id}: no run in the last ${never[0].detail}`, names: [never[0].id], keep: true });
+  else if (never.length > 1) {
+    const names = never.map((x) => x.id);
+    items.push({ line: `${names.length} sources: no run in the last ${HEALTH_LOOKBACK_HOURS} h: ${never.map((x) => `${x.id} (${x.detail.replace(/^\d+ h \(/, '').replace(/\)$/, '')})`).join(', ')}`, names, keep: true });
+  }
+  if (stale.length === 1) items.push({ line: `${stale[0].id}: no run in ${stale[0].detail}`, names: [stale[0].id], keep: true });
+  else if (stale.length > 1) {
+    const names = stale.map((x) => x.id);
+    items.push({ line: `${names.length} sources: no recent run: ${stale.map((x) => `${x.id} (${x.detail.replace(' (expected ', ', ').replace(/\)$/, '')})`).join(', ')}`, names, keep: true });
+  }
+  if (zero.length === 1) items.push({ line: zero[0].line, names: [zero[0].id], keep: true });
   else if (zero.length > 1) {
-    const names = zero.map(lineSource);
+    const names = zero.map((x) => x.id);
     items.push({ line: `${names.length} sources: no new rows for ${ZERO_ROW_DAYS} days running: ${names.join(', ')}`, names, keep: true });
   }
-  for (const [key, list] of errors) {
+  for (const { label, list } of errors.values()) {
     if (list.length === 1) {
-      const e = list[0];
-      items.push({ line: `${e.id}: errored on its latest run: ${e.msg}`, names: [e.id], keep: false });
+      items.push({ line: `${list[0].id}${ERRORED_MARK}${list[0].detail}`, names: [list[0].id], keep: false });
     } else {
       const names = list.map((e) => e.id);
-      items.push({ line: `${names.length} sources errored on their latest run (${key}): ${names.join(', ')}. Example: ${oneLine(list[0].msg, 100)}`, names, keep: false });
+      items.push({ line: `${names.length} sources errored on their latest run (${label}): ${names.join(', ')}`, names, keep: false });
     }
   }
   items.push(...other);
 
-  const out: string[] = [];
+  const out: ProblemItem[] = [];
   const cut: string[] = [];
   let room = Math.max(0, maxLines - items.filter((i) => i.keep).length);
   for (const it of items) {
-    if (it.keep) out.push(it.line);
+    if (it.keep) out.push(it);
     else if (room > 0) {
-      out.push(it.line);
+      out.push(it);
       room--;
     } else cut.push(...it.names);
   }
-  // Keep the shown lines in the order built above even when a kept line sits after a cut one.
-  const ordered = items.filter((i) => out.includes(i.line)).map((i) => i.line);
-  if (cut.length) ordered.push(moreLine(cut));
-  return ordered;
+  const lines = out.map((i) => i.line);
+  if (cut.length) lines.push(moreLine(cut));
+  return lines;
 }
 
 /** Plain text first: problems at the top, then the 24 h numbers. Cut lists end with "...and N more: <names>", never silently. */
