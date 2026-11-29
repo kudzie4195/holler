@@ -162,12 +162,18 @@ sign-up trade list, the data-use consent box, the lists and door hanger on the p
      buildings); tenant fit-outs only with a storefront, retail or restaurant word; new homes only at final inspection; storefront licences,
      held for the feed unless a business is named (on every path, whatever `HOLLER_BUSINESS_TAG_FIX_ENABLED` says); private-property graffiti
      (a heads-up, never act now). Act now: a code order naming a dirty or mildewed exterior (no live row matches yet).
-   - Caps: one card per building or complex per 7 days, one graffiti card per block per 7 days, at most 3 graffiti heads-ups a member a UTC
-     day (the rest are held cards in the feed). The scan and the rematch read the member's last 7 days of matches for this.
+   - Caps: one alert per building or complex per 7 days (same street, house numbers within 100 AND points within 60 m; Queens 67-30 style
+     numbers keep their block number), one graffiti alert per block per 7 days, at most 3 graffiti alerts a member a day, counted on the
+     member's own local day (their state's time zone). A card over a cap is NOT dropped: it is stored as a held card (alert_hold `held`, the
+     value 0027 already allows, no migration) and shows in the feed with its reason ("Daily limit" for graffiti, "a card for this building went
+     out this week" for a permit); it is never emailed or pushed. Only a card that went out as an alert takes a place or counts toward the
+     day, and only cards shown under the pressure-washing trade are compared. The scan and the rematch read the member's last 7 days of matches
+     for this, newest first (a read cut off inside the last 36 hours, or a failed read, holds that member's graffiti alerts for the scan).
    - Feed only: severe NWS warnings (severity 3), tornado and wind damage reports, out-of-range exterior jobs, new homes before final inspection.
    - What a pw member STOPS getting (14-day export): roof-only permits (333 of 335 alerts), new builds before final inspection (102), NWS alerts at
      severity 2 (13; severity 3 stays as feed), hail and gust storm reports (24), Chicago code orders such as REPAIR EXTERIOR WALL (6).
-   - The card's reason line is a pressure-washing line on every path (alert, feed only, saved, stage update), EN and ES, never "roof". The
+   - The card's reason line is a pressure-washing line on every path (alert, feed only, saved, stage update), EN and ES, never "roof". A
+     locked member's card (masked text on the web, no text in the app) gets a neutral line by its label instead. The
      stage step asks a pw member with both trades, so a finished new home is their stage card.
    - Other members' labels, holds and copy never change. One indirect effect: a pw member no longer counts as a cleaning or siding competitor
      on the records the pw rules hide, so a nearby single-trade member's score (the low-competition term) and which 25 cards they keep in one

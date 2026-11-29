@@ -340,6 +340,12 @@ export interface AlertDto {
    * Additive: older app builds ignore it.
    */
   hold?: 'below_min' | 'held' | 'background';
+  /**
+   * Round 35 (second review): why a 'held' card of a pressure-washing member was held: 'daily_cap' (the daily limit of graffiti alerts, or a
+   * block that already had one this week) or 'same_place' (a card for this building already went out this week). Additive: absent for every
+   * other card, and older app builds ignore it.
+   */
+  holdReason?: 'daily_cap' | 'same_place';
   /** ISO date of a fix-by, due or response date the record publishes. Null means "No deadline published". */
   deadline: string | null;
   /** An open city bid only: "Buyer: X. Due Dec 10, 2026, 19 days left." Null for every other record. Additive: older app builds ignore it. */

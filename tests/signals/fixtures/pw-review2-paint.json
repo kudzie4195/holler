@@ -1,0 +1,292 @@
+[
+ {
+  "id": 161,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $12,000 job value | 3547 N NATCHEZ AVE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 227,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $25,000 job value | 3248 N OAKLEY AVE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 313,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $5,500 job value | 12018 S BISHOP ST",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 348,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $42,176 job value | 1424 W JUNEWAY TER",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 352,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $9,500 job value | 9923 S YATES AVE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 803,
+  "source": "socrata-nyc-permits",
+  "title": "HVAC, window and painting permit in New York City",
+  "summary": "General Construction | $91,500 job value | Bronx | 301 EAST 170 STREET Bronx",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 966,
+  "source": "socrata-nyc-permits",
+  "title": "Concrete, flooring and painting permit in New York City",
+  "summary": "General Construction | $472,320 job value | Queens | 488 BEACH 66 STREET Queens",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 1008,
+  "source": "socrata-nyc-permits",
+  "title": "Window, flooring and painting permit in New York City",
+  "summary": "General Construction | $98,600 job value | Brooklyn | 1819 WEST 8 STREET Brooklyn",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 2755,
+  "source": "socrata-nola-permits",
+  "title": "Roof, siding, flooring and painting permit in New Orleans",
+  "summary": "Renovation (Non-Structural) | Permit Issued | $30,000 job value | 428 Thayer St -Apt C",
+  "review": {
+   "label": "coming_soon",
+   "kind": "siding"
+  }
+ },
+ {
+  "id": 2973,
+  "source": "socrata-nola-permits",
+  "title": "HVAC, electrical and painting permit in New Orleans",
+  "summary": "Renovation (Non-Structural) | Permit Issued | $59,656 job value | 1313 S Dupr\u00e9 St",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 3063,
+  "source": "socrata-batonrouge-permits",
+  "title": "Painting permit in Baton Rouge",
+  "summary": "Occupancy Permit (R) | Residential | 7963 STARWOOD CT",
+  "review": {
+   "label": "market_insight",
+   "kind": "painting"
+  }
+ },
+ {
+  "id": 6419,
+  "source": "arcgis-mecklenburg-permits",
+  "title": "Plumbing, flooring and painting permit in Mecklenburg County",
+  "summary": "Alteration | 1901 | 6930 ROCKY FALLS RD CHARLOTTE NC 28211",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 9283,
+  "source": "socrata-nyc-permits",
+  "title": "HVAC, window and painting permit in New York City",
+  "summary": "General Construction | $75,130 job value | Manhattan | 2274 BROADWAY Manhattan",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 9393,
+  "source": "socrata-nyc-permits",
+  "title": "Window and painting permit in New York City",
+  "summary": "General Construction | $60,000 job value | Brooklyn | 420 74 STREET Brooklyn",
+  "review": {
+   "label": "coming_soon",
+   "kind": "painting"
+  }
+ },
+ {
+  "id": 9421,
+  "source": "socrata-nyc-permits",
+  "title": "Window and painting permit in New York City",
+  "summary": "General Construction | $67,500 job value | Queens | 28-30 41 STREET Queens",
+  "review": {
+   "label": "coming_soon",
+   "kind": "painting"
+  }
+ },
+ {
+  "id": 33440,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $5,200 job value | 4108 W MAYPOLE AVE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 41603,
+  "source": "socrata-nyc-permits",
+  "title": "Painting permit in New York City",
+  "summary": "General Construction | $391,175 job value | Brooklyn | 7002 RIDGE BOULEVARD Brooklyn",
+  "review": {
+   "label": "market_insight",
+   "kind": "painting"
+  }
+ },
+ {
+  "id": 51769,
+  "source": "socrata-nola-permits",
+  "title": "Painting permit in New Orleans",
+  "summary": "Change of Address | Permit Issued | 5635 Painters St, 2552 Prentiss Ave",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 66036,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $53,000 job value | 3501 N DAMEN AVE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 66041,
+  "source": "socrata-chicago-permits",
+  "title": "Window permit in Chicago",
+  "summary": "PERMIT \u2013 EXPRESS PERMIT PROGRAM | Exterior Windows/Doors Replacement | $8,500 job value | 3515 W CERMAK RD",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 66817,
+  "source": "socrata-sf-permits",
+  "title": "Plumbing and painting permit in San Francisco",
+  "summary": "otc alterations permit | $4,109 job value | issued | 900 Folsom St",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 68620,
+  "source": "socrata-buffalo-permits",
+  "title": "Flooring and painting permit in Buffalo",
+  "summary": "REPAIR | $2,500 job value | 23 SANFORD",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 74490,
+  "source": "socrata-nyc-permits",
+  "title": "Demolition, flooring and painting permit in New York City",
+  "summary": "General Construction | $54,742 job value | Queens | 100-33 METROPOLITAN AVENUE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 74708,
+  "source": "socrata-nyc-permits",
+  "title": "Window, flooring and painting permit in New York City",
+  "summary": "General Construction | $80,000 job value | Brooklyn | 2053 WEST 13 STREET",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 94106,
+  "source": "arcgis-dc-permits",
+  "title": "Door, flooring and painting permit in Washington",
+  "summary": "CONSTRUCTION | ALTERATION AND REPAIR | 2125 SUITLAND TER SE",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 107320,
+  "source": "socrata-nyc-permits",
+  "title": "Fence, concrete and painting permit in New York City",
+  "summary": "Earth Work | $2,626,142 job value | Queens | 160-05 HIGHLAND AVENUE",
+  "review": {
+   "label": "market_insight",
+   "kind": "painting"
+  }
+ },
+ {
+  "id": 117175,
+  "source": "socrata-nola-permits",
+  "title": "Electrical, painting and remodel permit in New Orleans",
+  "summary": "Renovation (Structural or Non-structural) | Permit Issued | $270,037 job value | 2 Canal St Unit 2605",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ },
+ {
+  "id": 134888,
+  "source": "socrata-buffalo-permits",
+  "title": "Painting permit in Buffalo",
+  "summary": "REPAIR | $8,000 job value | 216 WOODBRIDGE",
+  "review": {
+   "label": "coming_soon",
+   "kind": "painting"
+  }
+ },
+ {
+  "id": 167191,
+  "source": "socrata-cincinnati-permits",
+  "title": "Electrical and painting permit in Cincinnati",
+  "summary": "Building Combo Permit | Alter Commercial | 401 VINE ST",
+  "review": {
+   "label": "context",
+   "kind": null
+  }
+ }
+]

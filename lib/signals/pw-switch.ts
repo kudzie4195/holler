@@ -27,3 +27,6 @@ export const PW_TRADE = 'pressure-washing';
 export function isPwMember(trades: readonly string[] | null | undefined, on: boolean = pwRulesEnabled()): boolean {
   return on && Array.isArray(trades) && PW_PARTS.every((p) => trades.includes(p));
 }
+
+/** At most this many private-graffiti alerts a pw member gets a day (lib/signals/pw-caps.ts; here so the feed's hold note can say it without the geo tables). */
+export const PW_GRAFFITI_PER_DAY = 3;

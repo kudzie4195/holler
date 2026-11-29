@@ -226,13 +226,13 @@ describe('the volume caps (review P1-1)', () => {
     expect(pwCapDecisions([{ place: g(37.8, -122.41), alert: true }], [], now, false)).toEqual(['hold']);
   });
   it('one card per block per week, one per building or complex per week', () => {
-    expect(pwCapDecisions([{ place: g(37.7600, -122.4100), alert: true }, { place: g(37.7604, -122.4102), alert: true }], [], now)).toEqual(['keep', 'drop']);
+    expect(pwCapDecisions([{ place: g(37.7600, -122.4100), alert: true }, { place: g(37.7604, -122.4102), alert: true }], [], now)).toEqual(['keep', 'hold']);
     const old: PwPast = { place: g(37.76, -122.41)!, at: now - 8 * DAYMS, alert: true };
     expect(pwCapDecisions([{ place: g(37.76, -122.41), alert: true }], [old], now)).toEqual(['keep']);
-    expect(pwCapDecisions([{ place: g(37.76, -122.41), alert: true }], [{ ...old, at: now - 5 * DAYMS }], now)).toEqual(['drop']);
+    expect(pwCapDecisions([{ place: g(37.76, -122.41), alert: true }], [{ ...old, at: now - 5 * DAYMS }], now)).toEqual(['hold']);
     const b = (summary: string) => pwPlaceOf('siding', { summary, subtype: 'permit', lat: 34.25, lon: -118.6 });
     const canoga = ['10010 N CANOGA AVE BLDG. B', '10000 N CANOGA AVE BLDG C', '9950 N CANOGA AVE BLDG A', '9960 N CANOGA AVE BLDG D'].map((a) => ({ place: b(`Bldg-Alter/Repair | Commercial | $10,000 job value | ${a}`), alert: true }));
-    expect(pwCapDecisions(canoga, [], now)).toEqual(['keep', 'drop', 'drop', 'drop']);
+    expect(pwCapDecisions(canoga, [], now)).toEqual(['keep', 'hold', 'hold', 'hold']);
     expect(samePlace(b('X | 523 Dumaine St')!, b('X | 527 Dumaine St')!)).toBe(true);
     expect(samePlace(b('X | 523 Dumaine St')!, b('X | 1523 Dumaine St')!)).toBe(false);
     expect(samePlace(b('X | 523 Dumaine St')!, b('X | 523 Royal St')!)).toBe(false);
@@ -269,10 +269,12 @@ describe('two pw members and single-trade members in one scan (matchSignals)', (
     for (const u of ['pw1', 'pw2']) {
       const mine = rows.filter((r) => r.user_id === u);
       const graf = mine.filter((r) => r.signal_id >= 100 && r.signal_id < 200);
-      expect(graf.length, u).toBe(6); // 110 is the same block as 100
+      expect(graf.length, u).toBe(7); // 110 is the same block as 100: stored, held, never dropped
       expect(graf.filter((r) => !r.alert_hold).length, u).toBe(3);
-      expect(graf.filter((r) => r.alert_hold === 'held').length, u).toBe(3);
-      expect(mine.filter((r) => r.signal_id >= 200 && r.signal_id < 300).length, u).toBe(1);
+      expect(graf.filter((r) => r.alert_hold === 'held').length, u).toBe(4);
+      const complex = mine.filter((r) => r.signal_id >= 200 && r.signal_id < 300);
+      expect(complex.length, u).toBe(3); // one alert, two held cards for the rest of the complex
+      expect(complex.filter((r) => !r.alert_hold).length, u).toBe(1);
       expect(mine.some((r) => r.signal_id === 300), u).toBe(false);
     }
   });

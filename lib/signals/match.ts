@@ -4,6 +4,7 @@ import { approxReachMi, hasApproxLocation, hasApproxReach } from './approx-locat
 import { cannotBeDelivered, deadlineOf, isAlertLabel, isFeedLabel, labelFor, LABEL_RANK, pwDecides, pwMemberLabel, pwRuleOf, STATE_LEVEL_MIN_SEVERITY, type LabelInput, type OpportunityLabel } from './lead-rules';
 import { isPwMember, PW_TRADE } from './pw-switch';
 import { pwCapDecisions, pwPlaceOf, type PwPast } from './pw-caps';
+import { zoneFor } from '@/lib/storms/zones';
 import { stormFactsOf } from './wind-damage';
 import { weatherFactsOf } from './weather-hazard';
 import { bidsEnabled, erateHidden, isBidSignal } from './bid-sources';
@@ -398,11 +399,12 @@ export function pickHits(hitsIn: Hit[], nowMs: number, cap = MAX_MATCHES_PER_USE
 }
 
 /**
- * Round 35: a pw member's hits after the volume caps (lib/signals/pw-caps.ts), decided best first (label, then score): a second card for a
- * block or a building this week is dropped, a graffiti heads-up over today's cap is held (feed only). Only cards shown under the pw trade
- * are capped; a card another trade of the member gave is kept as it is.
+ * Round 35: a pw member's hits after the volume caps (lib/signals/pw-caps.ts), decided best first (label, then score): a second alert for a
+ * block or a building this week, or a graffiti alert over today's cap, is HELD (stored with hold 'held': feed only, never emailed or pushed),
+ * never dropped. Only cards shown under the pw trade are capped; a card another trade of the member gave is kept as it is. `zone` is the
+ * member's IANA time zone (the cap counts their local day).
  */
-export function pwCapped(hits: readonly Hit[], nowMs: number, past: readonly PwPast[], historyKnown = true): Hit[] {
+export function pwCapped(hits: readonly Hit[], nowMs: number, past: readonly PwPast[], historyKnown = true, zone: string | null = null): Hit[] {
   const order = hits
     .map((h, i) => ({ h, i }))
     .sort((a, b) => labelRank(a.h) - labelRank(b.h) || scoreOfHit(b.h) - scoreOfHit(a.h) || b.h.s.severity - a.h.s.severity || a.i - b.i);
@@ -410,13 +412,12 @@ export function pwCapped(hits: readonly Hit[], nowMs: number, past: readonly PwP
     place: h.trade === PW_TRADE ? pwPlaceOf(pwRuleOf(labelInputOf(h.s)).kind, { summary: h.s.summary, lat: h.s.lat, lon: h.s.lon, subtype: subtypeOf(h.s), kind: h.s.kind }) : null,
     alert: !h.hold && isAlertLabel(h.label ?? 'coming_soon'),
   }));
-  const decided = pwCapDecisions(cards, past, nowMs, historyKnown);
-  const out: Hit[] = [];
+  const decided = pwCapDecisions(cards, past, nowMs, historyKnown, zone);
+  const held = new Map<Hit, true>();
   order.forEach(({ h }, k) => {
-    if (decided[k] === 'drop') return;
-    out.push(decided[k] === 'hold' ? { ...h, hold: 'held' } : h);
+    if (decided[k] === 'hold') held.set(h, true);
   });
-  return out;
+  return hits.map((h) => (held.has(h) ? { ...h, hold: 'held' as const } : h));
 }
 
 /**
@@ -509,7 +510,7 @@ export function matchSignals(
       const competitors = h.trade ? (members.get(`${idx[k]}\u0000${h.trade}`) ?? null) : null;
       h.score = scoreHit(h.s, h.trade ?? null, nowMs, competitors);
     }
-    const kept = isPwMember(matchScope(p).categories) ? pwCapped(hits, nowMs, pw.history?.get(p.user_id) ?? [], !pw.unknown?.has(p.user_id)) : hits;
+    const kept = isPwMember(matchScope(p).categories) ? pwCapped(hits, nowMs, pw.history?.get(p.user_id) ?? [], !pw.unknown?.has(p.user_id), p.state ? zoneFor(p.state) : null) : hits;
     for (const h of pickHits(kept, nowMs, cap)) out.push({ user_id: p.user_id, signal_id: h.s.id, distance_mi: h.distance_mi, ...(h.hold ? { alert_hold: h.hold } : {}) });
   }
   return out;

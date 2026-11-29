@@ -2,6 +2,7 @@ import { contactGateOn, loadWorkProfiles, markStoredContactPaths } from './store
 import { isPermitRecord } from './permit-routing';
 import { licenceKeepsHold } from './alert-gate';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { zoneFor } from '@/lib/storms/zones';
 import { MAX_BUSINESS_PER_USER, matchOne, pickHits, pwCapped, type Hit, type MatchProfile, type MatchSignal } from './match';
 import { isPwMember } from './pw-switch';
 import { matchScope, type ScopeArea } from '@/lib/plan';
@@ -318,7 +319,7 @@ export async function backfillMatches(db: Db, profile: MatchProfile, now: Date =
     // Most severe first, then newest (a future start ranks as now); new-business rows capped at 5, nearest first.
     // Round 35 (HOLLER_PW_RULES_ENABLED): a pressure-washing member gets one card per block or building here too (match.ts pwCapped). The
     // backfill is history (never emailed), so only the de-duplication matters.
-    const capped = isPwMember(matchScope(profile).categories) ? pwCapped(fresh, now.getTime(), []) : fresh;
+    const capped = isPwMember(matchScope(profile).categories) ? pwCapped(fresh, now.getTime(), [], true, profile.state ? zoneFor(profile.state) : null) : fresh;
     const picked = pickHits(capped, now.getTime(), BACKFILL_CAP, MAX_BUSINESS_PER_USER);
     if (picked.length === 0) return { matched: 0, considered: rows.length };
 

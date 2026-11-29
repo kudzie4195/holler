@@ -21,7 +21,7 @@ import { BriefBlock } from './feed/brief-block';
 import { summaryForCard } from '@/lib/signals/brief';
 import type { FeedbackState } from '@/lib/feedback/types';
 import type { OpportunityLabel } from '@/lib/signals/lead-rules';
-import type { AlertHold } from '@/lib/signals/alert-gate';
+import type { ShownHold } from '@/lib/signals/alert-gate';
 
 export type MatchStatus = 'new' | 'saved' | 'done' | 'dismissed';
 
@@ -51,7 +51,7 @@ export interface FeedItem {
    * Feed-only reason (lib/signals/alert-gate.ts, migration 0027): the card was not sent as an alert. Shown instead of the label chip
    * ("Background", "Below your minimum") with one line saying why. Absent: the label chip as before.
    */
-  hold?: AlertHold | null;
+  hold?: ShownHold | null;
   /** ISO date of a fix-by, due or response date the record publishes. Shown on Act Now cards; null shows "No deadline published". */
   deadline?: string | null;
   /** The member's trade this record is shown under (lib/signals/brief.ts tradeForRecord). Makes the "Why it matters" line trade-specific. */

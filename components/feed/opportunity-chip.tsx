@@ -1,7 +1,8 @@
 import type { OpportunityLabel } from '@/lib/signals/lead-rules';
 import { chipLabel, deadlineLineLang } from '@/lib/signals/lead-i18n';
 import { t, type Lang } from '@/lib/i18n';
-import type { AlertHold } from '@/lib/signals/alert-gate';
+import type { ShownHold } from '@/lib/signals/alert-gate';
+import { PW_GRAFFITI_PER_DAY } from '@/lib/signals/pw-switch';
 
 const CHIP_CLASS: Record<OpportunityLabel, string> = {
   act_now: 'border-brand bg-brand text-on-brand',
@@ -14,7 +15,7 @@ const CHIP_CLASS: Record<OpportunityLabel, string> = {
  * The opportunity label chip ("Act now", "Coming soon", "Market insight") and, for Act Now, the deadline line: the date the record
  * publishes, or "No deadline published". Context is never shown as an alert, so it renders nothing. Pure view of lib/signals/lead-rules.
  */
-export function OpportunityChip({ label, deadline, lang = 'en', hold, isLicense = false }: { label?: OpportunityLabel | null; deadline?: string | null; lang?: Lang; hold?: AlertHold | null; isLicense?: boolean }) {
+export function OpportunityChip({ label, deadline, lang = 'en', hold, isLicense = false }: { label?: OpportunityLabel | null; deadline?: string | null; lang?: Lang; hold?: ShownHold | null; isLicense?: boolean }) {
   if (!label || label === 'context') return null;
   // A feed-only card (round 18): it was not sent as an alert, so it carries no alert chip. The chip and one line say why.
   if (hold) {
@@ -24,10 +25,10 @@ export function OpportunityChip({ label, deadline, lang = 'en', hold, isLicense 
           data-testid="hold-chip"
           className={`inline-flex w-fit items-center rounded-control border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${CHIP_CLASS.market_insight}`}
         >
-          {t(lang, hold === 'below_min' ? 'hold.below_min.chip' : 'hold.background.chip')}
+          {t(lang, hold === 'below_min' ? 'hold.below_min.chip' : hold === 'daily_cap' ? 'hold.daily_cap.chip' : 'hold.background.chip')}
         </span>
         <span data-testid="hold-note" className="text-sm text-muted">
-          {t(lang, hold === 'background' && isLicense ? 'hold.background.license.note' : `hold.${hold}.note`)}
+          {hold === 'daily_cap' ? t(lang, 'hold.daily_cap.note', { n: PW_GRAFFITI_PER_DAY }) : t(lang, hold === 'background' && isLicense ? 'hold.background.license.note' : `hold.${hold}.note`)}
         </span>
       </div>
     );
