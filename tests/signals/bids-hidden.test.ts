@@ -4,7 +4,7 @@
  * Inputs are hand-written (assumed): a stored city bid row as the feed selects give it (id, source, kind 'contract', subtype 'bid'),
  * beside an ordinary permit row. Test clock 2026-11-21T22:00:00Z.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeDb } from '../ops/fakedb';
 import { BIDS_FLAG, BID_SOURCE_IDS, bidHidden, dropHiddenBids } from '@/lib/signals/bid-sources';
 import { missingEnvFor } from '@/lib/signals/run';
@@ -30,7 +30,9 @@ const permitSignal = (id: number) => ({
 const row = (id: number, signal: Record<string, unknown>): MatchRow =>
   ({ id, status: 'new', distance_mi: null, draft: null, created_at: iso(-1_800_000), signal }) as unknown as MatchRow;
 
-afterEach(() => vi.unstubAllEnvs());
+// Pin the clock: bidHidden/bidClosed read Date.now(), and the fixture bids are due 19 days after NOW.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe('bidHidden and dropHiddenBids', () => {
   it('hide a stored bid while the flag is off, by source or by subtype, and never an ordinary row', () => {

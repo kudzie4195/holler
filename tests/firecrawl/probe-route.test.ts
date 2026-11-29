@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeDb, fixtureScript, mockClient } from './fakes';
+import { NOW_LIVE } from './helpers';
 
 const KEY = 'fc-test-key-0000000000';
 
 async function load(opts: { key?: string; db?: FakeDb; script?: ReturnType<typeof fixtureScript>; robots?: string } = {}) {
   vi.resetModules();
+  // The route reads new Date(); the fixtures' due dates are relative to NOW_LIVE, so pin the clock there (Date only, timers stay real).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW_LIVE);
   vi.stubEnv('CRON_SECRET', 's3cret');
   vi.stubEnv('FIRECRAWL_API_KEY', opts.key ?? KEY);
   vi.stubEnv('HOLLER_BIDS_ENABLED', ''); // the probe must work while bids are still off
@@ -21,6 +25,7 @@ async function load(opts: { key?: string; db?: FakeDb; script?: ReturnType<typeo
 }
 const req = (path: string, auth: string | null = 'Bearer s3cret') => new Request(`http://x.test${path}`, { headers: auth ? { authorization: auth } : {} });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.doUnmock('@/lib/firecrawl/client');

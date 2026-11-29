@@ -272,6 +272,7 @@ describe('owner reports: /api/admin/metros and /api/admin/sources list them as o
   describe('routes', () => {
     const SECRET = 'right-secret-for-tests-0123456789';
     afterEach(() => {
+      vi.useRealTimers();
       vi.unstubAllEnvs();
       vi.resetModules();
       vi.doUnmock('@/lib/supabase/admin');
@@ -280,6 +281,8 @@ describe('owner reports: /api/admin/metros and /api/admin/sources list them as o
     it.each([['present', null], ['PGRST205', 'PGRST205'], ['42P01', '42P01']])(
       'GET /api/admin/metros (samples table %s) lists every coverage source as probation under its metro',
       async (_label, code) => {
+        vi.useFakeTimers({ toFake: ['Date'] }); // the report counts samples by age; the rows are fetched 2026-11-21
+        vi.setSystemTime(new Date('2026-11-22T12:00:00Z'));
         vi.resetModules();
         vi.stubEnv('CRON_SECRET', SECRET);
         const db = new FakeDb({

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AiFakeDb, MONTH, sig } from './fake-db';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AiFakeDb, MONTH, NOW, sig } from './fake-db';
 
 const h = vi.hoisted(() => ({
   db: null as unknown,
@@ -29,7 +29,12 @@ import { GET } from '../../app/api/cron/ai/route';
 const req = (q = '', headers: Record<string, string> = {}) => new Request('https://x.test/api/cron/ai' + q, { headers });
 const auth = { authorization: 'Bearer sekret' };
 
+afterEach(() => { vi.useRealTimers(); });
+
 beforeEach(() => {
+  // Pin the clock to the fixture month (MONTH = 2026-11-01); the route's month budget key comes from new Date().
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   h.db = new AiFakeDb({ holler_signals: [sig(1), sig(2)] });
   h.adminThrows = false;
   h.summary = null;
