@@ -34,10 +34,11 @@ describe('migration 0042: the bid inbox tables', () => {
   it('stores the sender domain only, caps the raw text, and carries the fields of the spec', () => {
     expect(code).toContain("from_address !~ '[@<> ]'");
     expect(code).toMatch(/raw_len check \(raw_text is null or char_length\(raw_text\) <= 20100\)/);
-    for (const col of ['received_at', 'from_address', 'subject', 'raw_text', 'matched_government', 'family', 'parse_status', 'draft_title', 'draft_agency', 'draft_due', 'draft_url', 'draft_place', 'published_record_id', 'error']) {
+    for (const col of ['received_at', 'from_address', 'subject', 'raw_text', 'matched_government', 'family', 'parse_status', 'draft_title', 'draft_agency', 'draft_due', 'draft_url', 'draft_place', 'published_record_id', 'auth_result', 'error']) {
       expect(code).toMatch(new RegExp(`\\b${col}\\b`));
     }
-    expect(code).toContain("parse_status in ('parsed', 'partial', 'unparsed', 'duplicate', 'rejected')");
+    expect(code).toContain("parse_status in ('parsed', 'partial', 'unparsed', 'duplicate', 'rejected', 'info', 'rejected_by_db')");
+    expect(code).toContain("auth_result in ('pass', 'fail', 'unknown')");
   });
 
   it('has the unique rules the app relies on and no em-dash', () => {

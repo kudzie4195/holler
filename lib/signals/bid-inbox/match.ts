@@ -7,8 +7,10 @@ import { hostOf, onHost, type FoundLink } from './text';
  *      procurement.opengov.com, counts only together with the government's own path, "/portal/orlando");
  *   2. the sender's domain is the government's own domain or a subdomain of it, +6;
  *   3. the government's name in the subject, +4 (a name in the body alone is +1: it is only a mention, e.g. "City of Kyle" in a footer).
- * A match needs 4 or more points and a lead over the next government. A tie (Boston and Boston Public Schools share boston.gov) is
- * "ambiguous": the first is offered and the draft is held for the owner's check. Nothing here fetches anything.
+ * A match needs 4 or more points AND a link or sender signal: a government named only in the subject or the body is never a match
+ * (anyone can write "Marietta" in a subject), it is offered as a hint on an unmatched e-mail. The name only ranks governments that
+ * already have a link or sender signal (it settles Boston against Boston Public Schools). A tie is "ambiguous": the first is offered and
+ * the draft is held for the owner's check. Nothing here fetches anything.
  */
 
 export interface MatchInput {
@@ -23,7 +25,8 @@ export type MatchHow = 'link' | 'sender' | 'name';
 export type MatchResult =
   | { status: 'matched'; source: AlertSource; score: number; how: MatchHow[] }
   | { status: 'ambiguous'; source: AlertSource; candidates: AlertSource[]; score: number; how: MatchHow[] }
-  | { status: 'unmatched' };
+  /** `hint`: the government the subject or body NAMES, when nothing else ties the e-mail to it (a name alone never matches). */
+  | { status: 'unmatched'; hint: AlertSource | null };
 
 const words = (s: string): string =>
   ` ${s
@@ -104,10 +107,11 @@ export function matchSource(input: MatchInput): MatchResult {
     }
     if (score >= 4) scored.push({ s, score, how });
   }
-  if (scored.length === 0) return { status: 'unmatched' };
   scored.sort((a, b) => b.score - a.score);
-  const top = scored[0];
-  const tied = scored.filter((x) => x.score === top.score);
+  const proven = scored.filter((x) => x.how.includes('link') || x.how.includes('sender'));
+  if (proven.length === 0) return { status: 'unmatched', hint: scored.find((x) => x.how.includes('name') && x.score >= 4)?.s ?? null };
+  const top = proven[0];
+  const tied = proven.filter((x) => x.score === top.score);
   if (tied.length > 1) return { status: 'ambiguous', source: top.s, candidates: tied.map((x) => x.s), score: top.score, how: top.how };
   return { status: 'matched', source: top.s, score: top.score, how: top.how };
 }

@@ -14,5 +14,5 @@ export function parseGeneric(ctx: ParseContext): RawItem[] {
   if (!best && !dueDate) return [];
   let title = isTypeOnlySubject(ctx.subject) ? '' : cleanTitle(ctx.subject);
   if (!title && best && best.label && best.label.length >= 8) title = cleanTitle(best.label);
-  return [{ title, url: best?.url ?? '', dueDate, solicitationId: '', agency: '' }];
+  return [{ title, url: best?.url ?? '', dueDate, solicitationId: '', agency: '', block: ctx.text.slice(0, 1500) }];
 }

@@ -1,7 +1,7 @@
 import { candidateLinks, cleanTitle, itemsFromLinks, type ParseContext, type RawItem } from '../extract';
 
 /**
- * OpenGov Procurement "Follow" e-mails (13 of the 75 governments). ASSUMED SHAPE: the map never saw a real one. A notification is read
+ * OpenGov Procurement "Follow" e-mails (13 of the 86 governments). ASSUMED SHAPE: the map never saw a real one. A notification is read
  * as: a project link of the form procurement.opengov.com/portal/<government>/projects/<id>, a project name in the subject (after
  * "New project:" or similar) or on a "Project" line, and a "Proposal Due" or "Due Date" line. Announcements about awards or cancelled
  * projects are not read as new bids (the caller sets those aside).

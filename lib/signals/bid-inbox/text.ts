@@ -18,12 +18,23 @@ function safeChar(n: number): string {
   return String.fromCodePoint(n);
 }
 
-/** Control characters (including NUL, which Postgres text cannot hold) and zero-width or direction marks out; tabs to spaces. */
+/** A UTF-16 surrogate with no partner (a forwarder's JSON "\ud800"): Postgres refuses it, so it never reaches a column. */
+const LONE_SURROGATE_RE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+export const stripLoneSurrogates = (s: string): string => s.replace(LONE_SURROGATE_RE, '');
+
+/** Control characters (including NUL, which Postgres text cannot hold), lone surrogates and zero-width or direction marks out; tabs to spaces. */
 export function stripControl(s: string): string {
-  return s
+  return stripLoneSurrogates(s)
     .replace(/\t/g, ' ')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, '')
     .replace(/\r\n?/g, '\n');
+}
+
+/** The text cut to `max` characters without splitting a surrogate pair. */
+export function clip(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  return /[\ud800-\udbff]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 /**
@@ -110,11 +121,14 @@ function linkSpans(html: string): string {
   return out + html.slice(at);
 }
 
-/** Spaces collapsed inside lines, blank-line runs cut to one, trimmed. */
+/**
+ * Spaces collapsed inside lines (every kind of white space except the line break: no-break and em spaces, U+3000, U+2028, form feeds ...
+ * each run becomes one space FIRST, so no pattern after it ever meets a long run), blank-line runs cut to one, trimmed. Linear in the text.
+ */
 export function tidy(s: string): string {
   return s
     .split('\n')
-    .map((l) => l.replace(/[  ]+/g, ' ').replace(/\s*\|\s*(?:\|\s*)+/g, ' | ').trim())
+    .map((l) => l.replace(/[^\S\n]+/g, ' ').replace(/ ?\| ?(?:\| ?)+/g, ' | ').trim())
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -160,35 +174,83 @@ export function isPersonalLink(url: string): boolean {
 }
 
 // Bounded parts (RFC limits: 64 local, 63 per label): an unbounded run of word characters with no @ made this scan quadratic on a long body.
-const EMAIL_RE = /[\w.+'-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
-// A North American phone: 10 digits with separators, optionally +1 and brackets.
+// Letters of any script count (a local part such as "josé.pé"), and so does the percent-encoded "@" of a link ("%40") and the spelled
+// "[at]" / "(at)" / " at " between brackets with "[dot]" for the dots.
+const LOCAL = String.raw`[\p{L}\p{N}_.+'-]{1,64}`;
+const LABEL = String.raw`[\p{L}\p{N}-]{1,63}`;
+const EMAIL_RE = new RegExp(String.raw`${LOCAL}(?:@|%40|%2540|\s?[\[(]\s?at\s?[\])]\s?)${LABEL}(?:(?:\.|\s?[\[(]\s?dot\s?[\])]\s?)${LABEL}){1,8}`, 'giu');
+// A phone: North American with 10 digits and separators (optionally +1 and brackets), or international "+CC" with 7 to 13 more digits.
 const PHONE_RE = /(?<![\w-])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.‐-―-]*\d{3}[\s.‐-―-]*\d{4}(?![\w-])/g;
+const INTL_PHONE_RE = /(?<![\w-])\+\d{1,3}(?:[\s.‐-―()-]{0,3}\d){7,13}(?![\w-])/g;
 
-// A person's name right after a contact word: "Contact Mary Jones", "Questions? Call Jane Smith", "Attn: R. Brown", "c/o J. Doe".
-const NAME_AFTER_RE = /\b((?:[Cc]ontact(?:\s+[Pp]erson)?|CONTACT|[Aa]ttn\.?|ATTN|[Aa]ttention|[Cc]\/[Oo]|POC|[Cc]all|[Aa]sk\s+for|[Bb]uyer|[Pp]urchasing\s+[Aa]gent|[Pp]rocurement\s+[Oo]fficer|[Qq]uestions?\s+(?:to|for)))\b([\s:.-]*)((?:[A-Z][A-Za-z'.-]*\s+){1,2}[A-Z][A-Za-z'.-]*)/g;
+// A person's name right after a contact word: "Contact Mary Jones", "Questions? Call Jane Smith", "Attn: R. Brown", "c/o J. Doe",
+// "Submitted by John A. Doe", "Please ask for Mary Jones".
+const NAME = String.raw`\p{Lu}[\p{L}'.-]*`;
+const NAME_AFTER_RE = new RegExp(
+  String.raw`\b((?:[Cc]ontact(?:\s+[Pp]erson|\s+[Nn]ame)?|CONTACT|[Aa]ttn\.?|ATTN|[Aa]ttention|[Cc]\/[Oo]|POC|[Pp]oint\s+of\s+[Cc]ontact|[Cc]all|[Aa]sk\s+for|[Bb]uyer|[Pp]urchasing\s+[Aa]gent|[Pp]rocurement\s+[Oo]fficer|[Qq]uestions?\s+(?:to|for)|[Dd]irected\s+to|(?:[Ss]ubmitted|[Pp]repared|[Pp]osted|[Ss]ent|[Ss]igned|[Cc]reated|[Aa]pproved)\s+by))\b([\s:.-]{0,6})((?:${NAME}\s+){1,2}${NAME})`,
+  'gu',
+);
+// A name after a job title: "Procurement Specialist Robert Brown", "Senior Buyer Mary Jones".
+const NAME_AFTER_TITLE_RE = new RegExp(
+  String.raw`\b((?:\p{Lu}[\p{L}]+\s+){0,2}(?:Specialist|Officer|Manager|Coordinator|Director|Administrator|Analyst|Supervisor|Clerk|Representative|Buyer|Agent))\s+((?:${NAME}\s+){1,2}${NAME})`,
+  'gu',
+);
+// A greeting that names someone: "Dear Kudzi Moyo," / "Hello Mary," (not "Dear Vendor," or "Hello all,").
+const GENERIC_ADDRESSEE = /^(?:all|everyone|everybody|team|vendors?|bidders?|suppliers?|contractors?|subscribers?|sir|madam|sirs|colleagues?|customers?|friends?|businesses|business|registered|valued|interested|there|procurement|purchasing|city|county|town|village|bid|bids|bidder)$/i;
+const GREETING_RE = new RegExp(String.raw`^(\s*(?:Dear|Hello|Hi|Hey|Greetings)\s+)((?:${NAME}\s+){0,2}${NAME})(\s*[,:])`, 'gmu');
+const CLOSING_RE = /^\s*(?:sincerely|regards|best\s+regards|kind\s+regards|warm\s+regards|best|thanks|thank\s+you|respectfully|cordially|yours\s+truly|yours\s+sincerely|with\s+thanks)\s*[,.!]?\s*$/i;
+const NAME_LINE_RE = new RegExp(String.raw`^\s*${NAME}(?:\s+\p{Lu}\.)?(?:\s+${NAME}){1,2}\s*$`, 'u');
+const JOB_WORD_RE = /\b(?:specialist|officer|manager|coordinator|director|administrator|analyst|supervisor|clerk|representative|buyer|agent|assistant|purchasing|procurement)\b/i;
+
+/** A signature: the name line after "Sincerely," and a name line that sits right above a job title or a removed phone or address. */
+function redactSignatures(text: string): string {
+  const lines = text.split('\n');
+  let prevNonEmpty = '';
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (ln.trim() === '') continue;
+    if (ln.length <= 60 && NAME_LINE_RE.test(ln)) {
+      let next = '';
+      for (let k = i + 1; k < lines.length && k <= i + 2; k++) if (lines[k].trim() !== '') { next = lines[k]; break; }
+      const afterClosing = CLOSING_RE.test(prevNonEmpty);
+      const aboveContact = next !== '' && (JOB_WORD_RE.test(next) || /\[(?:phone|address) removed\]/.test(next)) && next.length <= 120;
+      if (afterClosing || aboveContact) lines[i] = '[name removed]';
+    }
+    prevNonEmpty = ln;
+  }
+  return lines.join('\n');
+}
 
 /**
- * E-mail addresses and phone numbers replaced by a marker; sign-in or unsubscribe links replaced too; a name written right after a
- * contact word ("Call Jane Smith") replaced. Used on every stored text. Over-removal is the safe side: the text is only for the owner to read.
+ * E-mail addresses (any script, percent-encoded or spelled with [at] and [dot]) and phone numbers (North American and international)
+ * replaced by a marker; sign-in or unsubscribe links replaced too; a person's name replaced when it follows a contact word ("Call Jane
+ * Smith", "Submitted by John A. Doe"), a job title ("Procurement Specialist Robert Brown"), a greeting ("Dear Mary Jones,") or sits in a
+ * signature ("Sincerely," then the name). Used on every stored text. Over-removal is the safe side: the text is only for the owner to
+ * read, and nothing parses the redacted copy.
  */
 export function redactContacts(text: string): string {
-  return text
-    .replace(URL_RE, (u) => (isPersonalLink(u) ? '[link removed]' : u))
-    .replace(EMAIL_RE, '[address removed]')
-    .replace(PHONE_RE, '[phone removed]')
-    .replace(NAME_AFTER_RE, (_m, word: string, gap: string) => `${word}${gap}[name removed]`);
+  return redactSignatures(
+    text
+      .replace(URL_RE, (u) => (isPersonalLink(u) ? '[link removed]' : u))
+      .replace(EMAIL_RE, '[address removed]')
+      .replace(PHONE_RE, '[phone removed]')
+      .replace(INTL_PHONE_RE, '[phone removed]')
+      .replace(NAME_AFTER_RE, (_m, word: string, gap: string) => `${word}${gap}[name removed]`)
+      .replace(NAME_AFTER_TITLE_RE, (_m, title: string) => `${title} [name removed]`)
+      .replace(GREETING_RE, (m, lead: string, name: string, end: string) => (GENERIC_ADDRESSEE.test(name.trim().split(/\s+/)[0]) ? m : `${lead}[name removed]${end}`)),
+  );
 }
 
 /** The stored raw text: control characters out, contacts redacted, cut to `max` characters with a mark when cut. */
 export function storedText(text: string, max: number): string {
   const t = redactContacts(tidy(stripControl(text)));
-  return t.length <= max ? t : `${t.slice(0, max - 20).trimEnd()}\n[cut at ${max} characters]`;
+  return t.length <= max ? t : `${clip(t, max - 20).trimEnd()}\n[cut at ${max} characters]`;
 }
 
 /** One line, cut to `max`, contacts redacted. For the subject. */
 export function oneLineText(text: string, max: number): string {
-  const t = redactContacts(stripControl(text)).replace(/\s+/g, ' ').trim();
-  return t.length <= max ? t : `${t.slice(0, max - 3).trimEnd()}...`;
+  const t = redactContacts(stripControl(text).replace(/\s+/g, ' ').trim());
+  return t.length <= max ? t : `${clip(t, max - 3).trimEnd()}...`;
 }
 
 /** The domain of an address or "Name <address>", lower-cased, or null. Only the domain is ever kept (never a name or an address). */

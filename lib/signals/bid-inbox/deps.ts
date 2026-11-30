@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { BID_INBOX_SECRET_ENV, bidInboxAddress, bidInboxEnabled } from './flag';
 import type { InboundDeps, ReceivedBody } from './inbound';
 
-/** Signed requests per hour for the whole inbox. 75 governments send a few e-mails a day; a burst past this is a loop or an attack, and the provider retries a 429 later. */
+/** Signed requests per hour for the whole inbox. 86 governments send a few e-mails a day; a burst past this is a loop or an attack, and the provider retries a 429 later. */
 export const INBOX_PER_HOUR = 300;
 /** Failure events written per kind per hour (the rest are still counted in the log line, never stored). */
 export const FAILURE_RECORDS_PER_HOUR = 30;
@@ -40,6 +40,7 @@ async function fetchFromResend(emailId: string): Promise<ReceivedBody | null> {
     text: data.text ?? '',
     html: data.html ?? null,
     messageId: data.message_id ?? null,
+    headers: data.headers ?? null,
   };
 }
 

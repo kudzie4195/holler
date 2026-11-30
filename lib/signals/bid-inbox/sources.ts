@@ -1,11 +1,15 @@
 /**
- * Round 37: the alert sources the owner signs the bid inbox up to (one row per government). TEST AND SOURCE DATA, built from
- * /home/claude/gates/r37/bid-alerts/rows.json (round 37 bid-alert map): the rows with status "enter" and a sign-up address (75 of 383).
+ * Round 37: the alert sources the owner signs the bid inbox up to (one row per government). SOURCE DATA, built from
+ * /home/claude/gates/r37/bid-alerts/rows.json (round 37 bid-alert map): the rows with status "enter" and a sign-up address (75 of 383),
+ * plus the 11 governments of /home/claude/gates/r37/alert-routes/updates.json with new_status "enter" (86 in all; their routes were found
+ * from search titles and none was opened: New York City and its Department of Education on the City Record, Austin, Alameda County,
+ * Durham, Dallas County, SORTA, and Burbank, Culver City, Sanford and DeSoto on PlanetBids).
  *
  * What each field is, and how far it can be trusted:
  *  - government, state, seatZip: from the map. The seat ZIP was checked against the served-area test (lib/check/coverage.ts) when the map was
  *    made, and tests/bid-inbox/sources.test.ts checks it again. A bid from this source is placed at that ZIP's centre (block level).
- *  - family: how the government sends alerts ("civicplus" Notify Me "Bid Postings", "opengov" procurement Follow, "own-site" its own list).
+ *  - family: how the government sends alerts ("civicplus" Notify Me "Bid Postings", "opengov" procurement Follow, "own-site" its own list,
+ *    "planetbids" vendor notifications, "city-record" the NYC City Record, "vendor-portal" a BidSync or Public Purchase vendor account).
  *    Taken from the map's alert_route. Watertown is listed by the map as CivicPlus (its list is on notifications.civicplus.com); the owner
  *    calls it an own-site list. The parser is chosen from the e-mail's own content first, this label second, so either way it is read.
  *  - signupHost, bidHost: the host of the sign-up page and of the bid page (www removed). Hosts that many governments share
@@ -16,7 +20,7 @@
  * first (they name the government's own host), then the sender domain, then the government's name in the subject.
  */
 
-export type AlertFamily = 'civicplus' | 'opengov' | 'own-site';
+export type AlertFamily = 'civicplus' | 'opengov' | 'own-site' | 'planetbids' | 'city-record' | 'vendor-portal';
 
 export interface AlertSource {
   id: string;
@@ -107,10 +111,62 @@ export const ALERT_SOURCES: readonly AlertSource[] = [
   { id: "clay-county-mo", government: "Clay County", state: "MO", seatZip: "64068", family: "civicplus", agency: "Clay County", signupHost: "claycountymo.gov", bidHost: "claycountymo.gov", pathKey: null },
   { id: "shawnee-ks", government: "Shawnee", state: "KS", seatZip: "66203", family: "civicplus", agency: "City of Shawnee", signupHost: "cityofshawnee.org", bidHost: "cityofshawnee.org", pathKey: null },
   { id: "liberty-mo", government: "Liberty", state: "MO", seatZip: "64068", family: "civicplus", agency: "City of Liberty", signupHost: "libertymissouri.gov", bidHost: "libertymissouri.gov", pathKey: null },
+  { id: "new-york-city-ny", government: "New York City", state: "NY", seatZip: "10007", family: "city-record", agency: "City of New York", signupHost: "a856-cityrecord.nyc.gov", bidHost: "a856-cityrecord.nyc.gov", pathKey: null },
+  { id: "new-york-city-department-of-education-ny", government: "New York City Department of Education", state: "NY", seatZip: "10007", family: "city-record", agency: "New York City Department of Education", signupHost: "a856-cityrecord.nyc.gov", bidHost: "a856-cityrecord.nyc.gov", pathKey: null },
+  { id: "austin-tx", government: "Austin", state: "TX", seatZip: "78701", family: "own-site", agency: "City of Austin", signupHost: "austintexas.gov", bidHost: "financeonline.austintexas.gov", pathKey: null },
+  { id: "alameda-county-ca", government: "Alameda County", state: "CA", seatZip: "94612", family: "own-site", agency: "Alameda County", signupHost: "acgov.org", bidHost: "acgov.org", pathKey: null },
+  { id: "durham-nc", government: "Durham", state: "NC", seatZip: "27701", family: "own-site", agency: "City of Durham", signupHost: "durhamnc.gov", bidHost: null, pathKey: null },
+  { id: "dallas-county-tx", government: "Dallas County", state: "TX", seatZip: "75202", family: "vendor-portal", agency: "Dallas County", signupHost: "dallascounty.org", bidHost: "dallascounty.org", pathKey: null },
+  { id: "southwest-ohio-regional-transit-authority-metro-oh", government: "Southwest Ohio Regional Transit Authority (Metro)", state: "OH", seatZip: "45202", family: "vendor-portal", agency: "Southwest Ohio Regional Transit Authority", signupHost: "publicpurchase.com", bidHost: "publicpurchase.com", pathKey: "/gems/sorta,oh" },
+  { id: "burbank-ca", government: "Burbank", state: "CA", seatZip: "91502", family: "planetbids", agency: "City of Burbank", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/14210" },
+  { id: "culver-city-ca", government: "Culver City", state: "CA", seatZip: "90232", family: "planetbids", agency: "City of Culver City", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/39483" },
+  { id: "sanford-fl", government: "Sanford", state: "FL", seatZip: "32771", family: "planetbids", agency: "City of Sanford", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/89465" },
+  { id: "desoto-tx", government: "DeSoto", state: "TX", seatZip: "75115", family: "planetbids", agency: "City of DeSoto", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/78951" },
 ];
 
-/** Hosts many governments share: a link or sender on one of these names a government only together with its pathKey. */
-export const SHARED_HOSTS: readonly string[] = ['procurement.opengov.com', 'opengov.com', 'notifications.civicplus.com', 'civicplus.com'];
+/**
+ * Hosts many governments share (a vendor platform): a link or sender on one of these names a government only together with its pathKey.
+ * "vendors.planetbids.com" and "publicpurchase.com" are the hosts stored in the rows above; the shorter names cover their subdomains.
+ */
+export const SHARED_HOSTS: readonly string[] = [
+  'procurement.opengov.com',
+  'opengov.com',
+  'notifications.civicplus.com',
+  'civicplus.com',
+  'vendors.planetbids.com',
+  'planetbids.com',
+  'publicpurchase.com',
+  'bidsync.com',
+  'periscopeholdings.com',
+  'govdelivery.com',
+];
+
+export type LinkTrust = 'own' | 'platform' | 'other';
+
+/**
+ * Whose page a link is, for one government: "own" when it is on the government's own bid or sign-up host, "platform" when it is on the
+ * vendor platform the government uses AND under that government's own path (procurement.opengov.com/portal/orlando, a PlanetBids
+ * /portal/14210), "other" for anything else. A draft is "ready" only for "own" or "platform": an e-mail can say anything, and a link to some
+ * other host in a government's name is exactly what a forged alert looks like.
+ */
+export function linkTrust(s: AlertSource, url: string): LinkTrust {
+  let h = '';
+  let path = '';
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return 'other';
+    h = u.hostname.toLowerCase().replace(/^www\./, '');
+    path = u.pathname.toLowerCase();
+  } catch {
+    return 'other';
+  }
+  for (const base of [s.bidHost, s.signupHost]) {
+    if (!base || !(h === base || h.endsWith(`.${base}`))) continue;
+    if (!SHARED_HOSTS.includes(base)) return 'own';
+    if (s.pathKey && (path === s.pathKey || path.startsWith(`${s.pathKey}/`))) return 'platform';
+  }
+  return 'other';
+}
 
 export function sourceById(id: string | null | undefined): AlertSource | null {
   return ALERT_SOURCES.find((s) => s.id === id) ?? null;

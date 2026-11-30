@@ -36,7 +36,7 @@ function setup(over: Partial<Setup['state']> = {}): Setup {
     fetchReceived: async (id) => {
       fetched.push(id);
       if (state.fetch === 'throw') throw new Error('Resend receiving API: rate_limit_exceeded');
-      return state.fetch ?? { from: f.from, to: f.to, subject: f.subject, text: f.text ?? '', html: null, messageId: '<m1@x>' };
+      return state.fetch ?? { from: f.from, to: f.to, subject: f.subject, text: f.text ?? '', html: null, messageId: '<m1@x>', headers: { 'Authentication-Results': 'mx.example; spf=pass smtp.mailfrom=mariettaga.gov; dkim=pass header.d=mariettaga.gov; dmarc=pass header.from=mariettaga.gov' } };
     },
     memoryLimit: () => state.mem,
   };

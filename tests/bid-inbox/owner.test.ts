@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 let n = 0;
-const mail = (f: Fixture): InboundEmail => ({ emailKey: `r:own-${f.id}-${++n}`, from: f.from, subject: f.subject, text: f.text ?? '', html: f.html ?? null, to: f.to });
+const mail = (f: Fixture): InboundEmail => ({ emailKey: `r:own-${f.id}-${++n}`, auth: 'pass', from: f.from, subject: f.subject, text: f.text ?? '', html: f.html ?? null, to: f.to });
 
 function world() {
   const db = new MemDb();
@@ -283,7 +283,7 @@ describe('service: preview, publish, dismiss', () => {
     }
   });
 
-  it('a database error while marking leaves the record published and says so', async () => {
+  it('a database error while claiming the draft publishes nothing and says so', async () => {
     const w = world();
     await w.ingest(FIXTURES.civicplusMarietta);
     const row = w.db.tables.holler_bid_inbox[0];
@@ -292,12 +292,34 @@ describe('service: preview, publish, dismiss', () => {
     if (!pre.ok || pre.step !== 'preview') throw new Error('preview expected');
     w.db.failOn['holler_bid_inbox.update'] = 'boom';
     const done = await publishDraft(w.deps, row.id, fields, pre.confirmKey);
-    expect(done).toMatchObject({ ok: true, step: 'done', marked: false });
-    expect(done.ok && done.step === 'done' && done.note).toMatch(/dismiss it by hand/);
+    expect(done).toMatchObject({ ok: false });
+    expect(w.publish).not.toHaveBeenCalled();
+    expect(w.db.tables.holler_bid_inbox[0].state).toBe('new');
   });
 });
 
 describe('page states and the proxy', () => {
+  it('a draft that is not proven shows "needs check" with the reason and the sender check; rejected and info items are listed with their reason', async () => {
+    const w = world();
+    h.adminClient.mockImplementation((() => w.db) as never);
+    const deps = { db: w.db as never, now: NOW, address: ADDRESS };
+    await ingestEmail(deps, { ...mail(FIXTURES.civicplusMarietta), auth: 'unknown' });
+    await ingestEmail(deps, { emailKey: 'r:own-info', auth: 'pass', from: 'noreply@mariettaga.gov', subject: 'Notice of award: Paving of Church Street', text: 'Notice of Award\nBid Title: Paving of Church Street\nClosing Date: 12/01/2026\nhttps://www.mariettaga.gov/Bids.aspx?bidID=77\n', html: null, to: [ADDRESS] });
+    await ingestEmail(deps, { emailKey: 'r:own-rej', auth: 'pass', from: 'noreply@mariettaga.gov', subject: 'Bid Postings', text: 'Bid Title: Roof Replacement\nClosing Date: 12/10/2026\nhttps://app.bonfirehub.com/opportunities/9\n', html: null, to: [ADDRESS] });
+    const Page = (await import('@/app/app/owner/bids/inbox/page')).default;
+    const html = renderToStaticMarkup(await Page());
+    expect(html).toContain('needs check');
+    expect(html).toContain('Needs check: ');
+    expect(html).toContain('The sender is not verified');
+    expect(html).toContain('Sender check (SPF, DKIM, DMARC): not available.');
+    expect(html).toContain('Rejected and info items');
+    expect(html).toContain('data-testid="aside-reason"');
+    expect(html).toContain('award, cancellation or result notice');
+    expect(html).toContain('Paving of Church Street');
+    expect(html).not.toContain('\u2014');
+    h.adminClient.mockImplementation((() => { throw new Error('service-role client must not be created'); }) as never);
+  });
+
   it('empty inbox, unreadable database (migration not run) and HOLLER_BIDS_ENABLED off each say so', async () => {
     const w = world();
     h.adminClient.mockImplementation((() => w.db) as never);

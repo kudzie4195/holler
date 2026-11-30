@@ -2,9 +2,11 @@ import { clientIp } from '@/lib/auth/limits';
 import type { HitResult } from '@/lib/auth/ratelimit';
 import type { Db } from '@/lib/signals/store';
 import { MAX_BODY_BYTES } from './flag';
-import { contentKey, ingestEmail, type InboundEmail } from './ingest';
+import { authFromHeaders, authFromPayload } from './auth';
+import { contentKey, ingestEmail, MAX_HTML_CHARS, MAX_PLAIN_CHARS, type InboundEmail } from './ingest';
 import { verifyInbound } from './signature';
 import { recordEvent, type FailureKind } from './store';
+import { clip, stripLoneSurrogates } from './text';
 import { createHash } from 'node:crypto';
 
 /**
@@ -26,6 +28,8 @@ export interface ReceivedBody {
   text: string;
   html: string | null;
   messageId: string | null;
+  /** The message headers as the receiving server wrote them (Authentication-Results, Received-SPF). Null when none came back. */
+  headers?: Record<string, string> | null;
 }
 
 export interface InboundDeps {
@@ -66,8 +70,10 @@ export async function readCapped(req: Request, max: number): Promise<string | nu
   return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
 }
 
-const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
-const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 320)).slice(0, 20) : typeof v === 'string' ? [v.slice(0, 320)] : []);
+// Every string from a payload is cut to its limit first and cleaned of lone surrogates (a forwarder's JSON "\ud800" is accepted by
+// JSON.parse and refused by Postgres), so nothing downstream ever meets more than the limit or a character the database refuses.
+const str = (v: unknown, max: number): string => (typeof v === 'string' ? stripLoneSurrogates(clip(v, max)) : '');
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => str(x, 320)).slice(0, 20) : typeof v === 'string' ? [str(v, 320)] : []);
 
 export async function handleInbound(req: Request, d: InboundDeps): Promise<Response> {
   if (!d.enabled()) return new Response(null, { status: 404 });
@@ -156,17 +162,18 @@ export async function handleInbound(req: Request, d: InboundDeps): Promise<Respo
     if (!got) fetchFailed = true;
     email = {
       emailKey: `r:${id}`,
-      from: got?.from ?? str(data.from, 400) ?? null,
-      subject: got?.subject || str(data.subject, 400),
-      text: got?.text ?? '',
-      html: got?.html ?? null,
-      to: got?.to?.length ? got.to : strList(data.to).concat(strList(data.received_for)),
+      from: got?.from ? str(got.from, 400) : str(data.from, 400) || null,
+      subject: got?.subject ? str(got.subject, 1000) : str(data.subject, 400),
+      text: str(got?.text, MAX_PLAIN_CHARS),
+      html: got?.html ? str(got.html, MAX_HTML_CHARS) : null,
+      to: got?.to?.length ? strList(got.to) : strList(data.to).concat(strList(data.received_for)),
+      auth: authFromHeaders(got?.headers),
       ...(got ? {} : { bodyError: reason }),
     };
   } else {
     // A forwarder: the parsed message as JSON { from, to, subject, text, html, messageId }.
-    const text = str(p.text, 600_000);
-    const html = typeof p.html === 'string' ? p.html.slice(0, 600_000) : null;
+    const text = str(p.text, MAX_PLAIN_CHARS);
+    const html = typeof p.html === 'string' ? str(p.html, MAX_HTML_CHARS) : null;
     const from = str(p.from, 400) || null;
     if (!from || (!text && !html)) {
       await fail('bad_event');
@@ -175,7 +182,7 @@ export async function handleInbound(req: Request, d: InboundDeps): Promise<Respo
     const subject = str(p.subject, 400);
     const to = strList(p.to);
     const mid = str(p.messageId ?? p.message_id, 300);
-    email = { emailKey: mid ? `m:${createHash('sha256').update(mid).digest('hex').slice(0, 40)}` : contentKey({ from, subject, text: text || html || '', to }), from, subject, text, html, to };
+    email = { emailKey: mid ? `m:${createHash('sha256').update(mid).digest('hex').slice(0, 40)}` : contentKey({ from, subject, text: text || html || '', to }), from, subject, text, html, to, auth: authFromPayload(p) };
   }
 
   try {

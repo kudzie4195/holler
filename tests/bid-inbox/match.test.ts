@@ -7,6 +7,7 @@ const m = (o: { fromDomain?: string | null; subject?: string; text?: string }) =
   return matchSource({ fromDomain: o.fromDomain ?? null, subject: o.subject ?? '', text, links: findLinks(text) });
 };
 const id = (r: ReturnType<typeof m>) => (r.status === 'unmatched' ? null : r.source.id);
+const hint = (r: ReturnType<typeof m>) => (r.status === 'unmatched' ? (r.hint?.id ?? null) : null);
 
 describe('matching an alert to a government', () => {
   it('by a link on the government\'s own host', () => {
@@ -19,8 +20,18 @@ describe('matching an alert to a government', () => {
     expect(id(m({ fromDomain: 'mail.cityofbowie.org', text: 'hello' }))).toBe('bowie-md');
   });
 
-  it('by the name in the subject', () => {
-    expect(id(m({ subject: 'Bid Postings - Town of Braintree' }))).toBe('braintree-ma');
+  it('a name in the subject alone NEVER matches: it is only a hint on an unmatched e-mail (anyone can write a name)', () => {
+    const r = m({ subject: 'Bid Postings - Town of Braintree' });
+    expect(r.status).toBe('unmatched');
+    expect(hint(r)).toBe('braintree-ma');
+    // The forged-alert case of the review: a random sender with only "Marietta" in the subject.
+    const forged = m({ fromDomain: 'random.example', subject: 'Bid Postings Marietta', text: 'Bid Title: Roof\nhttps://marietta-bids.example-evil.com/x' });
+    expect(forged.status).toBe('unmatched');
+    expect(hint(forged)).toBe('marietta-ga');
+  });
+
+  it('a name still ranks governments that already have a link or sender signal', () => {
+    expect(id(m({ subject: 'Marietta bids', fromDomain: 'mariettaga.gov' }))).toBe('marietta-ga');
   });
 
   it('a name only in the body is a mention, not a match', () => {
@@ -40,8 +51,8 @@ describe('matching an alert to a government', () => {
   });
 
   it('the longer name wins: Newport News is not Newport, Boston Public Schools is not Boston', () => {
-    expect(id(m({ subject: 'Newport News bid postings' }))).toBe('newport-news-va');
-    expect(id(m({ subject: 'Newport bid postings' }))).toBe('newport-ky');
+    expect(hint(m({ subject: 'Newport News bid postings' }))).toBe('newport-news-va');
+    expect(hint(m({ subject: 'Newport bid postings' }))).toBe('newport-ky');
     expect(id(m({ subject: 'Boston Public Schools bid', text: 'https://www.boston.gov/bid-listings/x' }))).toBe('boston-public-schools-ma');
   });
 

@@ -14,14 +14,15 @@ vi.mock('server-only', () => ({}));
 
 const NOW = new Date('2026-11-29T15:00:00Z');
 
-function run(f: Fixture) {
+function run(f: Fixture, auth: 'pass' | 'fail' | 'unknown' = 'pass') {
   const text = bodyText({ text: f.text ?? '', html: f.html ?? null });
   const match = matchSource({ fromDomain: senderDomain(f.from), subject: f.subject, text, links: findLinks(text) });
   const source = match.status === 'unmatched' ? null : match.source;
   const own = source ? [source.bidHost, source.signupHost].filter((h): h is string => !!h) : [];
   const ctx: ParseContext = { subject: f.subject, text, agency: source?.agency ?? '', ownHosts: own };
   const parsed = parseAlert(ctx, source);
-  const drafts = parsed.items.map((i) => evaluateDraft(i, source, { ambiguous: match.status === 'ambiguous', ambiguousNames: match.status === 'ambiguous' ? match.candidates.map((c) => c.government) : [], now: NOW }));
+  const hint = match.status === 'unmatched' ? match.hint : null;
+  const drafts = parsed.items.map((i) => evaluateDraft(i, source, { ambiguous: match.status === 'ambiguous', ambiguousNames: match.status === 'ambiguous' ? match.candidates.map((c) => c.government) : [], now: NOW, auth, hint }));
   return { text, match, source, parsed, drafts };
 }
 
@@ -102,10 +103,13 @@ describe('OpenGov follow (invented fixtures)', () => {
     expect(r.drafts[0].fields.agency).toBe('City of Apopka');
   });
 
-  it('does not read an award notice as a new bid', () => {
+  it('reads an award notice as an "info" item (kept and shown, never a draft)', () => {
     const r = run(FIXTURES.opengovAward);
-    expect(r.parsed.skip).toBe('not_open');
-    expect(r.parsed.items).toEqual([]);
+    expect(r.parsed.skip).toBeNull();
+    expect(r.parsed.items).toHaveLength(1);
+    expect(r.parsed.items[0].notOpen).toMatch(/intent to award/);
+    expect(r.drafts[0]).toMatchObject({ status: 'info', dedupeKey: null });
+    expect(r.drafts[0].error).toMatch(/award, cancellation or result notice/);
   });
 });
 

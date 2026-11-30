@@ -5,7 +5,10 @@ import { EVENTS_TABLE, INBOX_TABLE } from './store';
 
 /**
  * What the owner health e-mail and JSON say about the bid inbox (round 37), so that a broken inbox is visible instead of just quiet:
- *   "bid inbox: N emails waiting, M unparsed"            drafts and unreadable e-mails the owner has not dealt with
+ *   "bid inbox: N emails waiting, M unparsed[, R rejected][, I info]"
+ *                                                        drafts and unreadable e-mails the owner has not dealt with (M counts e-mails the
+ *                                                        database refused too), then the items a rule refused (R) and the award,
+ *                                                        cancellation and result notices (I), each only when there are some
  *   "alert sources quiet for 21+ days: <names>"          governments whose alerts stopped (or never started)
  *   "webhook failures in the last day: N"                refused signatures, oversize bodies, rate limits, bad payloads, fetch or database errors
  * plus, only when true: no e-mail from any source for a week (the pipe itself), e-mails from no known government, and a read error.
@@ -21,6 +24,10 @@ export interface BidInboxHealth {
   error: string | null;
   waiting: number;
   unparsed: number;
+  /** Items a rule refused (terms host, outside the area, wrong address ...) that the owner has not dismissed. */
+  rejected: number;
+  /** Items read as an award, cancellation or result notice that the owner has not dismissed. */
+  info: number;
   /** Waiting e-mails from no known government. */
   unmatched: number;
   quietDays: number;
@@ -40,6 +47,11 @@ export interface BidInboxHealth {
 }
 
 const DAY = 86_400_000;
+/** At most this many quiet sources on the one "quiet for 21+ days" line; more are listed below it, QUIET_PER_LINE to a line. */
+export const QUIET_ONE_LINE = 8;
+const QUIET_PER_LINE = 6;
+/** Refused signatures in a day that make the subject say so: one stray probe from the internet does not. */
+export const SIGNATURE_ALERT_AT = 5;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const SOURCE_NAMES: ReadonlyMap<string, string> = new Map(ALERT_SOURCES.map((s) => [s.id, `${s.government}, ${s.state}`]));
@@ -47,6 +59,8 @@ export const SOURCE_NAMES: ReadonlyMap<string, string> = new Map(ALERT_SOURCES.m
 export interface HealthInput {
   waiting: number;
   unparsed: number;
+  rejected?: number;
+  info?: number;
   unmatched: number;
   /** Latest e-mail per source id (only sources that ever sent one). */
   lastBySource: Record<string, string>;
@@ -89,12 +103,20 @@ export function planBidInboxHealth(i: HealthInput): BidInboxHealth {
   const lastMs = i.lastAny ? Date.parse(i.lastAny) : NaN;
   const silentDays = Number.isFinite(lastMs) ? Math.max(0, Math.floor((nowMs - lastMs) / DAY)) : null;
 
-  const lines = [`bid inbox: ${plural(i.waiting, 'email', 'emails')} waiting, ${i.unparsed} unparsed`];
+  const rejected = i.rejected ?? 0;
+  const info = i.info ?? 0;
+  const lines = [`bid inbox: ${plural(i.waiting, 'email', 'emails')} waiting, ${i.unparsed} unparsed${rejected > 0 ? `, ${rejected} rejected` : ''}${info > 0 ? `, ${info} info` : ''}`];
   if (i.unmatched > 0) lines.push(`bid inbox: ${plural(i.unmatched, 'waiting email', 'waiting emails')} from no known government (check the sender, add the source)`);
   if (quietClock === 'unknown' && quiet.length === 0) {
     lines.push(`alert sources quiet for ${QUIET_DAYS}+ days: not known yet (no email has arrived, and HOLLER_BID_INBOX_SIGNUP_DATE is not set)`);
   } else {
-    lines.push(`alert sources quiet for ${QUIET_DAYS}+ days: ${quiet.length ? quiet.map((q) => q.name).join('; ') : 'none'}`);
+    // Every quiet source is named. Up to QUIET_ONE_LINE of them stay on the one line; more are listed a few to a line below it, so a first
+    // day with all of them quiet is a short block, not one line of 80 names (and nothing is cut: the e-mail never drops a name).
+    if (quiet.length <= QUIET_ONE_LINE) lines.push(`alert sources quiet for ${QUIET_DAYS}+ days: ${quiet.length ? quiet.map((q) => q.name).join('; ') : 'none'}`);
+    else {
+      lines.push(`alert sources quiet for ${QUIET_DAYS}+ days: ${quiet.length} of ${ALERT_SOURCES.length}, all named below`);
+      for (let k = 0; k < quiet.length; k += QUIET_PER_LINE) lines.push(`  ${quiet.slice(k, k + QUIET_PER_LINE).map((q) => q.name).join('; ')}`);
+    }
   }
   const kinds = Object.entries(i.failureKinds)
     .filter(([, n]) => n > 0)
@@ -102,12 +124,16 @@ export function planBidInboxHealth(i: HealthInput): BidInboxHealth {
     .map(([k, n]) => `${KIND_TEXT[k] ?? k} ${n}`);
   lines.push(`webhook failures in the last day: ${i.failures24h}${kinds.length ? ` (${kinds.join(', ')})` : ''}`);
   const silent = silentDays !== null && silentDays >= SILENT_DAYS;
+  // A single unsigned request (a scanner, a wrong URL) is counted in the line but does not change the subject; anything else does.
+  const otherFailures = Object.entries(i.failureKinds).filter(([k, n]) => k !== 'bad_signature' && n > 0).reduce((a, [, n]) => a + n, 0) + (Object.keys(i.failureKinds).length === 0 ? i.failures24h : 0);
   if (silent) lines.push(`bid inbox: no email from any source for ${silentDays} days (check the MX record, the Resend webhook and the switch)`);
   return {
     status: 'ok',
     error: null,
     waiting: i.waiting,
     unparsed: i.unparsed,
+    rejected,
+    info,
     unmatched: i.unmatched,
     quietDays: QUIET_DAYS,
     quiet,
@@ -117,7 +143,7 @@ export function planBidInboxHealth(i: HealthInput): BidInboxHealth {
     webhookFailures24h: i.failures24h,
     failureKinds: i.failureKinds,
     lines,
-    attention: i.failures24h > 0 || silent,
+    attention: otherFailures > 0 || (i.failureKinds.bad_signature ?? 0) >= SIGNATURE_ALERT_AT || silent,
   };
 }
 
@@ -128,6 +154,8 @@ export function bidInboxReadError(message: string): BidInboxHealth {
     error: message,
     waiting: 0,
     unparsed: 0,
+    rejected: 0,
+    info: 0,
     unmatched: 0,
     quietDays: QUIET_DAYS,
     quiet: [],
@@ -160,10 +188,12 @@ export async function loadBidInboxHealth(db: Pick<Db, 'from'>, now: Date): Promi
     const head = { count: 'exact' as const, head: true };
     const dayAgo = new Date(now.getTime() - DAY).toISOString();
     const recentSince = new Date(now.getTime() - QUIET_DAYS * DAY).toISOString();
-    const open = ['parsed', 'partial', 'unparsed'];
-    const [waiting, unparsed, unmatched, failures24h, lastAny, firstRow, firstEvent] = await Promise.all([
+    const open = ['parsed', 'partial', 'unparsed', 'rejected_by_db'];
+    const [waiting, unparsed, rejected, info, unmatched, failures24h, lastAny, firstRow, firstEvent] = await Promise.all([
       headCount(db.from(INBOX_TABLE).select('id', head).eq('state', 'new').in('parse_status', open)),
-      headCount(db.from(INBOX_TABLE).select('id', head).eq('state', 'new').eq('parse_status', 'unparsed')),
+      headCount(db.from(INBOX_TABLE).select('id', head).eq('state', 'new').in('parse_status', ['unparsed', 'rejected_by_db'])),
+      headCount(db.from(INBOX_TABLE).select('id', head).eq('state', 'new').eq('parse_status', 'rejected')),
+      headCount(db.from(INBOX_TABLE).select('id', head).eq('state', 'new').eq('parse_status', 'info')),
       headCount(db.from(INBOX_TABLE).select('id', head).eq('state', 'new').in('parse_status', open).eq('match_status', 'unmatched')),
       headCount(db.from(EVENTS_TABLE).select('id', head).gte('at', dayAgo)),
       one(db.from(INBOX_TABLE).select('received_at').order('received_at', { ascending: false }).limit(1)),
@@ -190,7 +220,7 @@ export async function loadBidInboxHealth(db: Pick<Db, 'from'>, now: Date): Promi
       );
     }
     const firstActivity = [firstRow, firstEvent].filter((x): x is string => !!x).sort()[0] ?? null;
-    return planBidInboxHealth({ waiting, unparsed, unmatched, lastBySource, lastAny, firstActivity, failures24h, failureKinds, signupDate: bidInboxSignupDate(), now });
+    return planBidInboxHealth({ waiting, unparsed, rejected, info, unmatched, lastBySource, lastAny, firstActivity, failures24h, failureKinds, signupDate: bidInboxSignupDate(), now });
   } catch (e) {
     return bidInboxReadError(e instanceof Error ? e.message.slice(0, 100) : 'read failed');
   }

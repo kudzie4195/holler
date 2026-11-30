@@ -1,5 +1,5 @@
 /**
- * Round 37: the bid inbox. One dedicated e-mail address is signed up for bid alerts from about 75 local governments; every alert that
+ * Round 37: the bid inbox. One dedicated e-mail address is signed up for bid alerts from 86 local governments; every alert that
  * arrives becomes a draft bid the owner publishes with one click (never automatically). Pure and dependency-free.
  *
  * HOLLER_BID_INBOX_ENABLED is OFF unless it is "1", "true", "on" or "yes" (any case). Off means POST /api/inbound/bids answers 404 before

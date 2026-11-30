@@ -9,7 +9,7 @@ vi.mock('server-only', () => ({}));
 const NOW = new Date('2026-11-29T15:00:00Z');
 const ADDRESS = 'bids@in.localholler.com';
 let n = 0;
-const mail = (f: Fixture, over: Partial<InboundEmail> = {}): InboundEmail => ({ emailKey: `r:test-${f.id}-${++n}`, from: f.from, subject: f.subject, text: f.text ?? '', html: f.html ?? null, to: f.to, ...over });
+const mail = (f: Fixture, over: Partial<InboundEmail> = {}): InboundEmail => ({ emailKey: `r:test-${f.id}-${++n}`, auth: 'pass', from: f.from, subject: f.subject, text: f.text ?? '', html: f.html ?? null, to: f.to, ...over });
 const setup = () => {
   const db = new MemDb();
   db.now = () => NOW;
@@ -60,11 +60,11 @@ describe('ingest: every e-mail leaves a row', () => {
     expect(rows(db)[0]).toMatchObject({ match_status: 'unmatched', matched_source: null, matched_government: null, parse_status: 'partial', from_address: 'example-county.gov' });
   });
 
-  it('sets aside an award notice and a "no new bids" digest as rejected, keeping their text', async () => {
+  it('keeps an award notice and a "no new bids" digest as "info" items, with their text and a reason', async () => {
     const { db, deps } = setup();
     await ingestEmail(deps, mail(FIXTURES.opengovAward));
     await ingestEmail(deps, mail(FIXTURES.nothingNew));
-    expect(rows(db).map((r) => [r.parse_status, r.state])).toEqual([['rejected', 'new'], ['rejected', 'new']]);
+    expect(rows(db).map((r) => [r.parse_status, r.state])).toEqual([['info', 'new'], ['info', 'new']]);
     expect(rows(db).every((r) => !!r.raw_text && !!r.error)).toBe(true);
   });
 

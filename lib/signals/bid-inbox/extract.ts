@@ -14,6 +14,8 @@ export interface RawItem {
   solicitationId: string;
   /** A buyer name the e-mail itself gives ("City of Apopka"), or ''. The caller prefers the matched government's own name. */
   agency: string;
+  /** The part of the e-mail this item was read from (cut to 1,500 characters). Used to judge the item alone, never stored. */
+  block?: string;
 }
 
 export interface ParseContext {
@@ -257,6 +259,7 @@ export function itemsFromLinks(ctx: ParseContext, links: FoundLink[], labels: It
       dueDate: findDue(block),
       solicitationId: cleanNumber(labelValue(block, labels.number)),
       agency: cleanTitle(labelValue(block, labels.agency)).slice(0, 120),
+      block: block.slice(0, 1500),
     });
   });
   return items;
@@ -266,6 +269,27 @@ export function itemsFromLinks(ctx: ParseContext, links: FoundLink[], labels: It
 const NOTHING_RE = /\bno\s+(?:new\s+|open\s+|current\s+|active\s+)?(?:bids?|solicitations?|rfps?|projects?|opportunities|postings?)\b/i;
 export const saysNothingNew = (text: string): boolean => NOTHING_RE.test(text.slice(0, 4000));
 
-/** Phrases that say the e-mail is about a bid that is no longer open for offers (an award, a cancellation, tabulated results). */
-const NOT_OPEN_RE = /\b(?:notice\s+of\s+(?:intent\s+to\s+)?award|intent\s+to\s+award|awarded\s+to|award\s+(?:notice|announcement|recommendation)|bid\s+(?:tabulation|results)|has\s+been\s+(?:cancel+ed|awarded|closed|withdrawn)|(?:is|was)\s+cancel+ed|cancel+ation\s+notice|bid\s+cancel+ed)\b/i;
-export const saysNotOpen = (subject: string, text: string): boolean => NOT_OPEN_RE.test(subject) || NOT_OPEN_RE.test(text.slice(0, 1500));
+/** Phrases that say a bid is no longer open for offers (an award, a cancellation, tabulated results). */
+const NOT_OPEN_RE = /\b(?:notice\s+of\s+(?:intent\s+to\s+)?award|intent\s+to\s+award|awarded\s+to|award\s+(?:notice|announcement|recommendation)|bid\s+(?:tabulation|results)|results?\s+(?:are|is)\s+(?:posted|available)|has\s+been\s+(?:cancel+ed|awarded|closed|withdrawn)|(?:is|was)\s+cancel+ed|cancel+ation\s+notice|bid\s+cancel+ed)\b/i;
+const STATUS_LABELS = /(?:bid\s+status|status|stage|result)/;
+const CLOSED_STATUS_RE = /\b(?:award|awarded|cancel+ed|cancel+ation|closed|withdrawn|results?|tabulat)/i;
+
+const firstLines = (text: string, n: number): string[] => text.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, n).map((l) => l.slice(0, 200));
+
+/**
+ * Why ONE item reads as a bid that is not open for offers (an award, a cancellation, results), or null. Judged on the item's own words:
+ * its title, its "Status" line, the first two lines of its own block, and (when the e-mail holds a single bid) the subject and the first
+ * three lines of the e-mail. A phrase deeper in the body ("the pre-bid meeting was cancelled", "results for earlier projects are posted")
+ * says nothing about the bid itself, and one such e-mail never hides the other bids of a digest.
+ */
+export function notOpenReason(item: Pick<RawItem, 'title' | 'block'>, ctx: Pick<ParseContext, 'subject' | 'text'>, single: boolean): string | null {
+  const own = item.block ?? '';
+  const parts = [item.title, labelValue(own, STATUS_LABELS), ...firstLines(own, 2), ...(single ? [ctx.subject, ...firstLines(ctx.text, 3)] : [])];
+  for (const p of parts) {
+    const m = NOT_OPEN_RE.exec(p);
+    if (m) return m[0].toLowerCase();
+  }
+  const status = labelValue(own, STATUS_LABELS);
+  const c = status ? CLOSED_STATUS_RE.exec(status) : null;
+  return c ? `status "${status.slice(0, 40)}"` : null;
+}

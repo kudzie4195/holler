@@ -52,7 +52,7 @@ describe('what "quiet" means', () => {
     const young = planBidInboxHealth(base({ lastBySource: last, lastAny: ago(1), firstActivity: ago(20) }));
     expect(young.quiet).toEqual([]);
     const old = planBidInboxHealth(base({ lastBySource: last, lastAny: ago(1), firstActivity: ago(30) }));
-    expect(old.quiet).toHaveLength(74);
+    expect(old.quiet).toHaveLength(ALERT_SOURCES.length - 1);
     expect(old.quiet.every((q) => q.lastReceivedAt === null && q.days === 30)).toBe(true);
     expect(old.quietClock).toBe('first_activity');
   });
@@ -60,7 +60,7 @@ describe('what "quiet" means', () => {
   it('HOLLER_BID_INBOX_SIGNUP_DATE starts the clock for a source that never sent anything, ahead of first activity', () => {
     const r = planBidInboxHealth(base({ signupDate: new Date('2026-11-01T00:00:00Z'), firstActivity: ago(5), lastBySource: { 'marietta-ga': ago(1) }, lastAny: ago(1) }));
     expect(r.quietClock).toBe('signup_date');
-    expect(r.quiet).toHaveLength(74);
+    expect(r.quiet).toHaveLength(ALERT_SOURCES.length - 1);
     expect(r.quiet[0].days).toBeGreaterThanOrEqual(49);
   });
 
@@ -113,7 +113,7 @@ describe('reading the numbers from the database', () => {
     expect(h.quiet.find((q) => q.id === 'chicago-il')).toMatchObject({ days: 40 });
     expect(h.quiet.find((q) => q.id === 'marietta-ga')).toBeUndefined();
     expect(h.quiet.find((q) => q.id === 'apopka-fl')).toBeUndefined();
-    expect(h.quiet).toHaveLength(73);
+    expect(h.quiet).toHaveLength(ALERT_SOURCES.length - 2);
     expect(h.lines[0]).toBe('bid inbox: 3 emails waiting, 1 unparsed');
     expect(h.lines).toContain('webhook failures in the last day: 3 (refused signature 2, body not fetched 1)');
   });
@@ -142,7 +142,7 @@ describe('the owner health e-mail', () => {
 
   it('prints every bid inbox line, in plain text and HTML, and puts a failure in the subject', () => {
     const r = report();
-    r.bidInbox = planBidInboxHealth(base({ waiting: 4, unparsed: 1, failures24h: 2, failureKinds: { bad_signature: 2 }, lastAny: ago(1), firstActivity: ago(40), lastBySource: { 'marietta-ga': ago(1) } }));
+    r.bidInbox = planBidInboxHealth(base({ waiting: 4, unparsed: 1, failures24h: 2, failureKinds: { db_failed: 2 }, lastAny: ago(1), firstActivity: ago(40), lastBySource: { 'marietta-ga': ago(1) } }));
     const mail = renderHealthEmail(r);
     for (const line of r.bidInbox.lines) {
       expect(mail.text).toContain(`- ${line}`);
@@ -158,7 +158,7 @@ describe('the owner health e-mail', () => {
     r.problemCount = 60;
     r.bidInbox = planBidInboxHealth(base({ waiting: 1, firstActivity: ago(60), lastAny: ago(1), lastBySource: { 'marietta-ga': ago(1) } }));
     const mail = renderHealthEmail(r, 5);
-    expect(r.bidInbox.quiet).toHaveLength(74);
+    expect(r.bidInbox.quiet).toHaveLength(ALERT_SOURCES.length - 1);
     for (const q of r.bidInbox.quiet) expect(mail.text).toContain(q.name);
     expect(mail.text).toContain('webhook failures in the last day: 0');
   });
