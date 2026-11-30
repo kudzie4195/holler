@@ -26,10 +26,10 @@ export function memoryLimit(ip: string, nowMs: number, max = MEMORY_PER_MINUTE):
   return b.n <= max;
 }
 
-/** The body of a received e-mail from Resend's receiving API (needs RESEND_API_KEY with full access). Images stay as cid references (small). */
+/** The body of a received e-mail from Resend's receiving API (needs HOLLER_BID_INBOX_RESEND_KEY, a Resend key with full access; falls back to the sending key, which Resend refuses with restricted_api_key). Images stay as cid references (small). */
 async function fetchFromResend(emailId: string): Promise<ReceivedBody | null> {
-  const key = process.env.RESEND_API_KEY ?? process.env.resend_api_key_holler;
-  if (!key) throw new Error('RESEND_API_KEY is not set');
+  const key = process.env.HOLLER_BID_INBOX_RESEND_KEY || process.env.RESEND_API_KEY || process.env.resend_api_key_holler;
+  if (!key) throw new Error('HOLLER_BID_INBOX_RESEND_KEY is not set');
   const resend = new Resend(key);
   const { data, error } = await resend.emails.receiving.get(emailId, { html_format: 'cid' });
   if (error || !data) throw new Error(`Resend receiving API: ${error?.name ?? 'no data'}`);

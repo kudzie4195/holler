@@ -70,6 +70,7 @@ export const ENV_KEYS = [
   'HOLLER_BID_INBOX_ADDRESS',
   'HOLLER_BID_INBOX_WEBHOOK_SECRET',
   'HOLLER_BID_INBOX_SIGNUP_DATE',
+  'HOLLER_BID_INBOX_RESEND_KEY',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -180,6 +181,8 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_BID_INBOX_WEBHOOK_SECRET: process.env.HOLLER_BID_INBOX_WEBHOOK_SECRET,
   // Optional YYYY-MM-DD: the day the alert sign-ups were made; starts the 21 day quiet clock for a source that has never sent anything.
   HOLLER_BID_INBOX_SIGNUP_DATE: process.env.HOLLER_BID_INBOX_SIGNUP_DATE,
+  // A Resend key with full access, used only to read received bid alert e-mails (lib/signals/bid-inbox/deps.ts). Sending keeps its own sending-only key. A secret: never logged.
+  HOLLER_BID_INBOX_RESEND_KEY: process.env.HOLLER_BID_INBOX_RESEND_KEY,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {
