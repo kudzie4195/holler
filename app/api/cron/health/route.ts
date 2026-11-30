@@ -10,6 +10,8 @@ import { readStateRuns, withProbationSetup } from '@/lib/signals/source-state-lo
 import { runMonitor, type MonitorResult } from '@/lib/monitor/run';
 import { countShortTrials, loadTrialDbCheck } from '@/lib/auth/trial-check';
 import { loadHeldPermitReport } from '@/lib/admin/held-permits';
+import { bidInboxEnabled } from '@/lib/signals/bid-inbox/flag';
+import { loadBidInboxHealth } from '@/lib/signals/bid-inbox/health';
 
 export const maxDuration = 60;
 
@@ -156,6 +158,10 @@ export async function GET(req: Request) {
   report.trialCheck = await loadTrialDbCheck(admin);
   // Review 3 D4: when the database is not at the advertised length, state the real number of members still on a shorter trial.
   if (report.trialCheck.status === 'not_applied' || report.trialCheck.status === 'mismatch') report.trialCheck.shortTrials = await countShortTrials(admin, now);
+
+  // Round 37 bid inbox (lib/signals/bid-inbox/health.ts): emails waiting, sources quiet for 21+ days, webhook failures in the last day. Only while
+  // HOLLER_BID_INBOX_ENABLED is on (off: null, no read). A read error becomes the report's own line and subject, never a thrown error.
+  report.bidInbox = bidInboxEnabled() ? await loadBidInboxHealth(admin, now) : null;
 
   // Round 18 business lookups (lib/enrich/business-lookup.ts): the daily circuit breaker (the first 5 answers of a UTC day held no usable
   // match) and the outage stop (3 calls in a row with no answer: login, balance or the service). This email goes out once a day (13:03 UTC),
