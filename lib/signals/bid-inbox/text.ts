@@ -190,6 +190,8 @@ const INTL_PHONE_RE = /(?<![\w-])\+\d{1,3}(?:[\s.‐-―()-]{0,3}\d){7,13}(?![\w
 const NB = String.raw`(?<![\p{L}\p{N}])`;
 const NAME = String.raw`\p{Lu}[\p{L}'.-]{0,39}`;
 const GAP = String.raw`\s{1,3}`;
+// Inside a line only: the two title rules must never join a title to the next line ("Construction Manager\nBid Number").
+const LGAP = String.raw`[^\S\n]{1,3}`;
 const TITLE_WORD = String.raw`(?:Specialist|Officer|Manager|Coordinator|Director|Administrator|Analyst|Supervisor|Clerk|Representative|Buyer|Agent)`;
 const CAP_WORD = String.raw`\p{Lu}\p{L}{1,39}`;
 // A person's name right after a contact word: "Contact Mary Jones", "Questions? Call Jane Smith", "Attn: R. Brown", "c/o J. Doe",
@@ -200,7 +202,7 @@ const NAME_AFTER_RE = new RegExp(
 );
 // A name after a job title: "Procurement Specialist Robert Brown", "Senior Buyer Mary Jones".
 const NAME_AFTER_TITLE_RE = new RegExp(
-  String.raw`${NB}((?:${CAP_WORD}${GAP}){0,2}${TITLE_WORD})${GAP}((?:${NAME}${GAP}){1,2}${NAME})`,
+  String.raw`${NB}((?:${CAP_WORD}${LGAP}){0,2}${TITLE_WORD})${LGAP}((?:${NAME}${LGAP}){1,2}${NAME})`,
   'gu',
 );
 // A name before a job title, set off by a comma or dash: "Maria O'Brien, Senior Buyer", "Jane Q. Smith - Purchasing Manager".
@@ -208,6 +210,23 @@ const NAME_BEFORE_TITLE_RE = new RegExp(
   String.raw`${NB}(${NAME}(?:${GAP}${NAME}){1,2})([ \t]{0,2}[,–—-][ \t]{0,2}(?:${CAP_WORD}${GAP}){0,2}${TITLE_WORD})(?=[^\S\n]{0,3}(?:$|[,;.|)]))`,
   'gmu',
 );
+// Words of a bid title or an agency name. A "name" that holds one of them is not a person ("Tree Trimming Services - Parks Supervisor",
+// "Marietta Housing Authority, Procurement Officer"), so the two title rules keep it. Kept short on purpose: no surnames.
+const NOT_A_NAME = new Set(
+  (
+    'services service system systems replacement renovation remodel maintenance repair repairs construction project projects bid bids rfp rfq rfi ' +
+    'ifb itb request proposal proposals quote quotes qualifications contract contracts procurement purchasing authority county city town village ' +
+    'state department dept division office board commission commissioners district schools school public hall station plant center centre park parks ' +
+    'fire police library housing water sewer resources fleet building buildings facility facilities road roads street streets bridge bridges ' +
+    'program improvement improvements capital upgrade upgrades installation install supply supplies equipment vehicle vehicles software ' +
+    'management manager director officer coordinator administrator analyst supervisor clerk representative buyer agent specialist assistant ' +
+    'owner risk generator emergency janitorial landscaping paving roofing hvac electrical plumbing demolition design engineering inspection ' +
+    'tree trimming cleaning security transit airport county\'s county of the and for at new annual on-call'
+  ).split(' '),
+);
+const looksLikeName = (words: string): boolean =>
+  words.split(/[^\S\n]+/).every((w) => !NOT_A_NAME.has(w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').toLowerCase()));
+
 // A greeting that names someone: "Dear Kudzi Moyo," / "Hello Mary," (not "Dear Vendor," or "Hello all,").
 const GENERIC_ADDRESSEE = /^(?:all|everyone|everybody|team|vendors?|bidders?|suppliers?|contractors?|subscribers?|sir|madam|sirs|colleagues?|customers?|friends?|businesses|business|registered|valued|interested|there|procurement|purchasing|city|county|town|village|bid|bids|bidder)$/i;
 const GREETING_RE = new RegExp(String.raw`^([^\S\n]{0,8}(?:Dear|Hello|Hi|Hey|Greetings)[^\S\n]{1,3})((?:${NAME}[^\S\n]{1,3}){0,2}${NAME})([^\S\n]{0,3}[,:])`, 'gmu');
@@ -241,7 +260,8 @@ function redactSignatures(text: string): string {
  * signature ("Sincerely," then the name). Used on every stored text. Over-removal is the safe side: the text is only for the owner to
  * read, and nothing parses the redacted copy.
  */
-export function redactContacts(text: string): string {
+export function redactContacts(text: string, opts: { beforeTitle?: boolean } = {}): string {
+  const beforeTitle = opts.beforeTitle !== false;
   return redactSignatures(
     text
       .replace(URL_RE, (u) => (isPersonalLink(u) ? '[link removed]' : u))
@@ -249,8 +269,8 @@ export function redactContacts(text: string): string {
       .replace(PHONE_RE, '[phone removed]')
       .replace(INTL_PHONE_RE, '[phone removed]')
       .replace(NAME_AFTER_RE, (_m, word: string, gap: string) => `${word}${gap}[name removed]`)
-      .replace(NAME_AFTER_TITLE_RE, (_m, title: string) => `${title} [name removed]`)
-      .replace(NAME_BEFORE_TITLE_RE, (_m, _name: string, tail: string) => `[name removed]${tail}`)
+      .replace(NAME_AFTER_TITLE_RE, (m, title: string, name: string) => (looksLikeName(name) ? `${title} [name removed]` : m))
+      .replace(NAME_BEFORE_TITLE_RE, (m, name: string, tail: string) => (beforeTitle && looksLikeName(name) ? `[name removed]${tail}` : m))
       .replace(GREETING_RE, (m, lead: string, name: string, end: string) => (GENERIC_ADDRESSEE.test(name.trim().split(/\s+/)[0]) ? m : `${lead}[name removed]${end}`)),
   );
 }
@@ -275,7 +295,7 @@ export function storedText(text: string, max: number): string {
 export function oneLineText(text: string, max: number): string {
   const one = stripControl(text).replace(/\s+/g, ' ').trim();
   const wasCut = one.length > max + REDACT_SLACK;
-  const t = redactContacts(wasCut ? clip(one, max + REDACT_SLACK) : one);
+  const t = redactContacts(wasCut ? clip(one, max + REDACT_SLACK) : one, { beforeTitle: false });
   return !wasCut && t.length <= max ? t : `${clip(t, max - 3).trimEnd()}...`;
 }
 

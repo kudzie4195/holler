@@ -432,6 +432,57 @@ Pre-Bid Meeting, Manager Review of Plans`);
   });
 });
 
+describe('final review: the title rules keep real bid titles and agency names (15 reviewer cases)', () => {
+  const TITLES = [
+    'Construction Manager at Risk Services for Fire Station 3',
+    'City Hall Renovation - Construction Manager',
+    'Fire Station 3 Roof Replacement, Project Manager',
+    'Owner Representative Services for New Library',
+    'Program Manager - Capital Improvement Plan',
+    'Water Treatment Plant Upgrade - Construction Manager at Risk',
+    'Request for Qualifications: Construction Manager',
+    'Housing Authority Office Remodel, Owner Representative',
+    'Records Management System, Software Administrator',
+    'RFP 26-014 Janitorial Services - Facilities Manager',
+    'Police Department HVAC Replacement',
+    'Marietta Square Parking Deck Lighting',
+    'Emergency Generator Maintenance, Fleet Manager',
+    'Elevator Modernization at Justice Center, Building Official',
+    'Tree Trimming Services - Parks Supervisor',
+  ];
+  it.each(TITLES)('title, stored subject and stored text all survive: %s', async (t) => {
+    const { db, deps } = setup();
+    await ingestEmail(deps, mail({ subject: `Bid Postings: ${t}`, text: `Bid Postings\n\nBid Title: ${t}\nBid Number: 26-014\nClosing Date: 12/10/2026 2:00 PM\n\nView this bid: https://www.mariettaga.gov/Bids.aspx?bidID=412\n` }));
+    const r = rows(db)[0] as Record<string, string>;
+    expect(r.draft_title).toBe(t);
+    expect(r.subject).toBe(`Bid Postings: ${t}`);
+    expect(r.raw_text.split('\n')).toContain(`Bid Title: ${t}`);
+    expect(r.raw_text).toContain('Bid Number: 26-014');
+  });
+  it.each([
+    'Marietta Housing Authority',
+    'Cobb County Board of Commissioners',
+    'Atlanta Public Schools',
+    'DeKalb County Purchasing Agent',
+    'Gwinnett County Water Resources Director',
+  ])('an agency name before a title is kept: %s', (a) => {
+    expect(redactContacts(`Agency: ${a}\nIssued by ${a}, Procurement Officer`)).toBe(`Agency: ${a}\nIssued by ${a}, Procurement Officer`);
+  });
+  it('a title word at the end of a line never joins the next line', () => {
+    expect(redactContacts('Request for Qualifications: Construction Manager\nBid Number: 26-014')).toBe('Request for Qualifications: Construction Manager\nBid Number: 26-014');
+  });
+  it('real names are still removed, before and after a title', () => {
+    const out = redactContacts("María O'Brien, Senior Buyer\nJane Q. Smith - Purchasing Manager\nProcurement Specialist Robert Brown\nTom Lee, Buyer");
+    for (const needle of ['María', "O'Brien", 'Jane Q. Smith', 'Robert Brown', 'Tom Lee']) expect(out).not.toContain(needle);
+    expect(out).toContain('Senior Buyer');
+    expect(out).toContain('Purchasing Manager');
+  });
+  it('the subject never gets the before-title rule (the body does)', () => {
+    expect(redactContacts('Jane Smith, Buyer', {})).toContain('[name removed]');
+    expect(redactContacts('Jane Smith, Buyer', { beforeTitle: false })).toBe('Jane Smith, Buyer');
+  });
+});
+
 describe('P2: exact recipient', () => {
   it('addressesOf reads display names, brackets and lists', () => {
     expect(addressesOf(['Bids <BIDS@in.localholler.com>', 'a@x.com, b@y.com'])).toEqual(['bids@in.localholler.com', 'a@x.com', 'b@y.com']);
