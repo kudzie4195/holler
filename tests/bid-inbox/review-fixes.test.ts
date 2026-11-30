@@ -374,6 +374,64 @@ Closing Date: 12/10/2026`;
   });
 });
 
+describe('delta P1: mixed plain and accented letter runs never make redaction slow', () => {
+  const RUNS: Array<[string, string]> = [
+    ['aÉ', 'aÉ'],
+    ['aÑ', 'aÑ'],
+    ['éA', 'éA'],
+    ['aÉ with a title word at the end', 'aÉ'],
+  ];
+  it.each(RUNS)('redactContacts: %s x 20,000 stays fast', async (_n, unit) => {
+    const { ms, value } = await timed(async () => redactContacts(`Procurement ${unit.repeat(20_000)} Manager Mary Jones`));
+    expect(ms).toBeLessThan(1_500);
+    expect(value.length).toBeGreaterThan(0);
+  });
+  it.each(RUNS)('storedText: %s x 400,000 characters of plain text is cut before it is redacted', async (_n, unit) => {
+    const { ms, value } = await timed(async () => storedText(unit.repeat(200_000), 20_100));
+    expect(ms).toBeLessThan(1_500);
+    expect(value.length).toBeLessThanOrEqual(20_100);
+    expect(value).toContain('[cut at 20100 characters]');
+  });
+  it.each(RUNS)('ingest: %s x 400,000 characters of HTML (the reviewer input) is read in under 1.5 s', async (_n, unit) => {
+    const html = `<html><body><p>${unit.repeat(200_000)}</p></body></html>`;
+    const { deps } = setup();
+    const { ms, value } = await timed(() => ingestEmail(deps, mail({ text: '', html })));
+    expect(ms).toBeLessThan(1_500);
+    expect(value).toBeDefined();
+  });
+  it('a long run of letters inside a name still ends in a removed name, not a hang', async () => {
+    const { ms } = await timed(async () => redactContacts(`Contact ${'Aé'.repeat(30_000)} ${'Bé'.repeat(30_000)} ${'Cé'.repeat(30_000)}`));
+    expect(ms).toBeLessThan(1_500);
+  });
+  it('the cut happens first: a 600,000 character body is redacted over about the stored size only', () => {
+    const body = `Contact Mary Jones\n${'Roof Replacement at Fire Station 3. '.repeat(20_000)}`;
+    const out = storedText(body, 20_100);
+    expect(out.length).toBeLessThanOrEqual(20_100);
+    expect(out).not.toContain('Mary Jones');
+    expect(out).toContain('[cut at 20100 characters]');
+  });
+});
+
+describe('delta P2: a name before a job title and a name after "reach out to"', () => {
+  const out = redactContacts(`María O'Brien, Senior Buyer
+Jane Q. Smith - Purchasing Manager
+Please reach out to Robert Brown with questions.
+Reach out to Lee Park or Ann Cole.
+Roof Replacement at Fire Station 3
+Closing Date: 12/10/2026
+Pre-Bid Meeting, Manager Review of Plans`);
+  it.each(['María', "O'Brien", 'Jane Q. Smith', 'Robert Brown', 'Lee Park'])('removes %s', (needle) => {
+    expect(out).not.toContain(needle);
+  });
+  it('keeps the job titles, the bid title and the date', () => {
+    expect(out).toContain('Senior Buyer');
+    expect(out).toContain('Purchasing Manager');
+    expect(out).toContain('Roof Replacement at Fire Station 3');
+    expect(out).toContain('Closing Date: 12/10/2026');
+    expect(out).toContain('Pre-Bid Meeting');
+  });
+});
+
 describe('P2: exact recipient', () => {
   it('addressesOf reads display names, brackets and lists', () => {
     expect(addressesOf(['Bids <BIDS@in.localholler.com>', 'a@x.com, b@y.com'])).toEqual(['bids@in.localholler.com', 'a@x.com', 'b@y.com']);

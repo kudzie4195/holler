@@ -183,23 +183,36 @@ const EMAIL_RE = new RegExp(String.raw`${LOCAL}(?:@|%40|%2540|\s?[\[(]\s?at\s?[\
 const PHONE_RE = /(?<![\w-])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.‐-―-]*\d{3}[\s.‐-―-]*\d{4}(?![\w-])/g;
 const INTL_PHONE_RE = /(?<![\w-])\+\d{1,3}(?:[\s.‐-―()-]{0,3}\d){7,13}(?![\w-])/g;
 
+// Every pattern below starts at a "letter boundary" written as a lookbehind over the SAME class the letters use ((?<![\p{L}\p{N}])).
+// `\b` must not be used here: under the u flag it still sees only ASCII word characters, so in a run like "aÉaÉaÉ" it finds a
+// boundary before every capital and the scan restarts there (quadratic). Every run of letters is bounded too ({n,m}), and the text
+// is cut to its stored size before it gets here, so the worst case is small and linear in the text.
+const NB = String.raw`(?<![\p{L}\p{N}])`;
+const NAME = String.raw`\p{Lu}[\p{L}'.-]{0,39}`;
+const GAP = String.raw`\s{1,3}`;
+const TITLE_WORD = String.raw`(?:Specialist|Officer|Manager|Coordinator|Director|Administrator|Analyst|Supervisor|Clerk|Representative|Buyer|Agent)`;
+const CAP_WORD = String.raw`\p{Lu}\p{L}{1,39}`;
 // A person's name right after a contact word: "Contact Mary Jones", "Questions? Call Jane Smith", "Attn: R. Brown", "c/o J. Doe",
-// "Submitted by John A. Doe", "Please ask for Mary Jones".
-const NAME = String.raw`\p{Lu}[\p{L}'.-]*`;
+// "Submitted by John A. Doe", "Please ask for Mary Jones", "reach out to Mary Jones".
 const NAME_AFTER_RE = new RegExp(
-  String.raw`\b((?:[Cc]ontact(?:\s+[Pp]erson|\s+[Nn]ame)?|CONTACT|[Aa]ttn\.?|ATTN|[Aa]ttention|[Cc]\/[Oo]|POC|[Pp]oint\s+of\s+[Cc]ontact|[Cc]all|[Aa]sk\s+for|[Bb]uyer|[Pp]urchasing\s+[Aa]gent|[Pp]rocurement\s+[Oo]fficer|[Qq]uestions?\s+(?:to|for)|[Dd]irected\s+to|(?:[Ss]ubmitted|[Pp]repared|[Pp]osted|[Ss]ent|[Ss]igned|[Cc]reated|[Aa]pproved)\s+by))\b([\s:.-]{0,6})((?:${NAME}\s+){1,2}${NAME})`,
+  String.raw`${NB}((?:[Cc]ontact(?:\s{1,3}[Pp]erson|\s{1,3}[Nn]ame)?|CONTACT|[Aa]ttn\.?|ATTN|[Aa]ttention|[Cc]\/[Oo]|POC|[Pp]oint\s{1,3}of\s{1,3}[Cc]ontact|[Cc]all|[Aa]sk\s{1,3}for|[Rr]each\s{1,3}out\s{1,3}to|[Bb]uyer|[Pp]urchasing\s{1,3}[Aa]gent|[Pp]rocurement\s{1,3}[Oo]fficer|[Qq]uestions?\s{1,3}(?:to|for)|[Dd]irected\s{1,3}to|(?:[Ss]ubmitted|[Pp]repared|[Pp]osted|[Ss]ent|[Ss]igned|[Cc]reated|[Aa]pproved)\s{1,3}by))(?![\p{L}\p{N}])([\s:.-]{0,6})((?:${NAME}${GAP}){1,2}${NAME})`,
   'gu',
 );
 // A name after a job title: "Procurement Specialist Robert Brown", "Senior Buyer Mary Jones".
 const NAME_AFTER_TITLE_RE = new RegExp(
-  String.raw`\b((?:\p{Lu}[\p{L}]+\s+){0,2}(?:Specialist|Officer|Manager|Coordinator|Director|Administrator|Analyst|Supervisor|Clerk|Representative|Buyer|Agent))\s+((?:${NAME}\s+){1,2}${NAME})`,
+  String.raw`${NB}((?:${CAP_WORD}${GAP}){0,2}${TITLE_WORD})${GAP}((?:${NAME}${GAP}){1,2}${NAME})`,
   'gu',
+);
+// A name before a job title, set off by a comma or dash: "Maria O'Brien, Senior Buyer", "Jane Q. Smith - Purchasing Manager".
+const NAME_BEFORE_TITLE_RE = new RegExp(
+  String.raw`${NB}(${NAME}(?:${GAP}${NAME}){1,2})([ \t]{0,2}[,–—-][ \t]{0,2}(?:${CAP_WORD}${GAP}){0,2}${TITLE_WORD})(?=[^\S\n]{0,3}(?:$|[,;.|)]))`,
+  'gmu',
 );
 // A greeting that names someone: "Dear Kudzi Moyo," / "Hello Mary," (not "Dear Vendor," or "Hello all,").
 const GENERIC_ADDRESSEE = /^(?:all|everyone|everybody|team|vendors?|bidders?|suppliers?|contractors?|subscribers?|sir|madam|sirs|colleagues?|customers?|friends?|businesses|business|registered|valued|interested|there|procurement|purchasing|city|county|town|village|bid|bids|bidder)$/i;
-const GREETING_RE = new RegExp(String.raw`^(\s*(?:Dear|Hello|Hi|Hey|Greetings)\s+)((?:${NAME}\s+){0,2}${NAME})(\s*[,:])`, 'gmu');
+const GREETING_RE = new RegExp(String.raw`^([^\S\n]{0,8}(?:Dear|Hello|Hi|Hey|Greetings)[^\S\n]{1,3})((?:${NAME}[^\S\n]{1,3}){0,2}${NAME})([^\S\n]{0,3}[,:])`, 'gmu');
 const CLOSING_RE = /^\s*(?:sincerely|regards|best\s+regards|kind\s+regards|warm\s+regards|best|thanks|thank\s+you|respectfully|cordially|yours\s+truly|yours\s+sincerely|with\s+thanks)\s*[,.!]?\s*$/i;
-const NAME_LINE_RE = new RegExp(String.raw`^\s*${NAME}(?:\s+\p{Lu}\.)?(?:\s+${NAME}){1,2}\s*$`, 'u');
+const NAME_LINE_RE = new RegExp(String.raw`^\s{0,8}${NAME}(?:\s{1,3}\p{Lu}\.)?(?:\s{1,3}${NAME}){1,2}\s{0,8}$`, 'u');
 const JOB_WORD_RE = /\b(?:specialist|officer|manager|coordinator|director|administrator|analyst|supervisor|clerk|representative|buyer|agent|assistant|purchasing|procurement)\b/i;
 
 /** A signature: the name line after "Sincerely," and a name line that sits right above a job title or a removed phone or address. */
@@ -237,20 +250,33 @@ export function redactContacts(text: string): string {
       .replace(INTL_PHONE_RE, '[phone removed]')
       .replace(NAME_AFTER_RE, (_m, word: string, gap: string) => `${word}${gap}[name removed]`)
       .replace(NAME_AFTER_TITLE_RE, (_m, title: string) => `${title} [name removed]`)
+      .replace(NAME_BEFORE_TITLE_RE, (_m, _name: string, tail: string) => `[name removed]${tail}`)
       .replace(GREETING_RE, (m, lead: string, name: string, end: string) => (GENERIC_ADDRESSEE.test(name.trim().split(/\s+/)[0]) ? m : `${lead}[name removed]${end}`)),
   );
 }
 
-/** The stored raw text: control characters out, contacts redacted, cut to `max` characters with a mark when cut. */
+/** Redaction never sees more than the stored size plus this much (the marks it adds and the cut itself fit inside). */
+const REDACT_SLACK = 2_000;
+
+/**
+ * The stored raw text: control characters out, white space collapsed (linear), then CUT to `max` plus a little slack BEFORE the contacts
+ * are redacted (so redaction only ever scans about `max` characters, however big the mail), cut to `max` with a mark when cut.
+ */
 export function storedText(text: string, max: number): string {
-  const t = redactContacts(tidy(stripControl(text)));
-  return t.length <= max ? t : `${clip(t, max - 20).trimEnd()}\n[cut at ${max} characters]`;
+  const t = tidy(stripControl(text));
+  const wasCut = t.length > max + REDACT_SLACK;
+  const r = redactContacts(wasCut ? clip(t, max + REDACT_SLACK) : t);
+  if (!wasCut && r.length <= max) return r;
+  const mark = `\n[cut at ${max} characters]`;
+  return `${clip(r, max - mark.length).trimEnd()}${mark}`;
 }
 
 /** One line, cut to `max`, contacts redacted. For the subject. */
 export function oneLineText(text: string, max: number): string {
-  const t = redactContacts(stripControl(text).replace(/\s+/g, ' ').trim());
-  return t.length <= max ? t : `${clip(t, max - 3).trimEnd()}...`;
+  const one = stripControl(text).replace(/\s+/g, ' ').trim();
+  const wasCut = one.length > max + REDACT_SLACK;
+  const t = redactContacts(wasCut ? clip(one, max + REDACT_SLACK) : one);
+  return !wasCut && t.length <= max ? t : `${clip(t, max - 3).trimEnd()}...`;
 }
 
 /** The domain of an address or "Name <address>", lower-cased, or null. Only the domain is ever kept (never a name or an address). */
