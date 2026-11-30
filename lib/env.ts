@@ -65,6 +65,7 @@ export const ENV_KEYS = [
   'HOLLER_FOLLOWUP_FILTER_ENABLED',
   'HOLLER_PW_RULES_ENABLED',
   'HOLLER_USASPENDING_WINDOW_ENABLED',
+  'HOLLER_GWINNETT_LONG_TIMEOUT_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -164,6 +165,8 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_PW_RULES_ENABLED: process.env.HOLLER_PW_RULES_ENABLED,
   // Round 37: the USAspending request always covers at least the last 3 days of last_modified_date (lib/signals/usaspending-switch.ts). Server only; read at call time there. Off unless 1, true, on or yes.
   HOLLER_USASPENDING_WINDOW_ENABLED: process.env.HOLLER_USASPENDING_WINDOW_ENABLED,
+  // Round 37: the daily bids-gwinnett run after a timed-out extraction waits up to 34 s (lib/firecrawl/gwinnett-switch.ts). Server only; read at call time there. Off unless 1, true, on or yes.
+  HOLLER_GWINNETT_LONG_TIMEOUT_ENABLED: process.env.HOLLER_GWINNETT_LONG_TIMEOUT_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

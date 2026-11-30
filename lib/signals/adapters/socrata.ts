@@ -884,7 +884,15 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           }
           const url = `https://${ds.domain}/resource/${ds.datasetId}.json?${query.toString()}`;
           const reqTimeout = ds.schemaUnverified && page > 0 ? Math.min(timeoutMs, Math.max(1000, PAGING_BUDGET_MS - (Date.now() - startedMs))) : timeoutMs;
-          const res = await ctx.fetch(url, { headers, signal: AbortSignal.timeout(reqTimeout) });
+          let res: Response;
+          try {
+            res = await ctx.fetch(url, { headers, signal: AbortSignal.timeout(reqTimeout) });
+          } catch (e) {
+            // Round 37 review: a LATER page that times out (or cannot be made) keeps the pages already read and says so; only page 0 is a failure.
+            if (page === 0) throw e;
+            ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}, page ${page + 1} ${e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timed out' : 'could not be read'}); older rows in the window were not read`);
+            break;
+          }
           if (!res.ok) {
             if (ds.schemaUnverified && res.status === 400) {
               // Socrata answers 400 for a column it does not have ($select, $order): that is the schema, said as such (column names only).
@@ -970,12 +978,24 @@ const viewCache = new Map<string, { at: number; names: string[] | null; why?: st
 /** Test hook: forget the cached column lists. */
 export function resetSocrataViewCache(): void {
   viewCache.clear();
+  viewInflight.clear();
 }
 
-export async function datasetColumnNames(ds: Pick<SocrataDataset, 'domain' | 'datasetId'>, doFetch: typeof fetch, headers: Record<string, string>, now: Date = new Date()): Promise<{ names: string[] | null; why?: string }> {
+/** Round 37 review: reads in progress, so two sources on one dataset that run at the same time (tabc Dallas and Houston) make ONE request. */
+const viewInflight = new Map<string, Promise<{ names: string[] | null; why?: string }>>();
+
+export function datasetColumnNames(ds: Pick<SocrataDataset, 'domain' | 'datasetId'>, doFetch: typeof fetch, headers: Record<string, string>, now: Date = new Date()): Promise<{ names: string[] | null; why?: string }> {
   const key = `${ds.domain}/${ds.datasetId}`;
   const hit = viewCache.get(key);
-  if (hit && now.getTime() - hit.at < VIEW_CACHE_MS) return { names: hit.names, ...(hit.why ? { why: hit.why } : {}) };
+  if (hit && now.getTime() - hit.at < VIEW_CACHE_MS) return Promise.resolve({ names: hit.names, ...(hit.why ? { why: hit.why } : {}) });
+  const running = viewInflight.get(key);
+  if (running) return running;
+  const p = readDatasetColumnNames(ds, doFetch, headers, now, key).finally(() => viewInflight.delete(key));
+  viewInflight.set(key, p);
+  return p;
+}
+
+async function readDatasetColumnNames(ds: Pick<SocrataDataset, 'domain' | 'datasetId'>, doFetch: typeof fetch, headers: Record<string, string>, now: Date, key: string): Promise<{ names: string[] | null; why?: string }> {
   let names: string[] | null = null;
   let why: string | undefined;
   try {
@@ -1010,7 +1030,18 @@ export function socrataRefusedLine(ds: Pick<SocrataDataset, 'id'>, columns: { na
   const missing = columns.names ? asked.filter((c) => c && !c.startsWith(':') && !columns.names!.includes(c)) : [];
   const parts = ['the portal refused the column list'];
   if (columns.names) {
-    if (missing.length) parts.push(`expected ${[...new Set(missing)].join(', ')}`);
+    if (missing.length) {
+      // The config's own names, capped by count and length too, so the closing "(source-id: ...)" always fits the stored limit.
+      const want = [...new Set(missing)];
+      const shown: string[] = [];
+      let chars = 0;
+      for (const w of want) {
+        if (shown.length >= 20 || (shown.length > 0 && chars + w.length + 2 > 400)) break;
+        shown.push(w);
+        chars += w.length + 2;
+      }
+      parts.push(`expected ${shown.join(', ')}${want.length > shown.length ? `, and ${want.length - shown.length} more` : ''}`);
+    }
     const has = actualNamesPhrase('dataset', columns.names, missing);
     if (has) parts.push(has);
   }

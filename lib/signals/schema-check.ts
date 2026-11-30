@@ -46,7 +46,14 @@ export function schemaProblem(rows: readonly unknown[], exp: SchemaExpectation):
 /** The log line: column names and counts only (no row value, no URL). At most SCHEMA_NAMES_CAP (60) column names are listed. */
 export function schemaMismatchLog(sourceId: string, problem: string, rows: readonly unknown[]): string {
   const cols = columnsSeen(rows);
-  const shown = cols.slice(0, SCHEMA_NAMES_CAP).join(', ') + (cols.length > SCHEMA_NAMES_CAP ? `, and ${cols.length - SCHEMA_NAMES_CAP} more` : '');
+  const list: string[] = [];
+  let chars = 0;
+  for (const c of cols) {
+    if (list.length >= SCHEMA_NAMES_CAP || (list.length > 0 && chars + c.length + 2 > SCHEMA_NAMES_CHARS)) break;
+    list.push(c);
+    chars += c.length + 2;
+  }
+  const shown = list.join(', ') + (cols.length > list.length ? `, and ${cols.length - list.length} more` : '');
   return `error: ${SCHEMA_MISMATCH}: ${problem} (${sourceId}: 0 of ${rows.length} rows parsed; columns seen: ${shown || 'none'})`;
 }
 
@@ -56,8 +63,19 @@ export const SCHEMA_NAMES_CAP = 60;
 /** Longest a stored error that lists column names may be (run.ts, health.ts and the owner email keep these lines whole up to this). */
 export const SCHEMA_ERROR_MAX = 1600;
 
+/**
+ * Most characters of column names one phrase lists (round 37 review). 60 names of 64 characters would be 3,900 characters and push the
+ * closing "(source-id: ...)" past SCHEMA_ERROR_MAX, so the list also stops by length; the rest is counted ("and N more").
+ */
+export const SCHEMA_NAMES_CHARS = 800;
+
 /** A column name is an identifier: letters, digits, underscore, dot, colon (system columns), hyphen, space. Anything else is dropped, so a value can never ride along. */
 const NAME_OK = /^[A-Za-z_:][\w .:-]{0,63}$/;
+
+/** The plain names among `names` (an upstream key that is not an identifier is dropped), at most `cap`. For any name that reaches an error line. */
+export function plainNames(names: Iterable<string>, cap = 8): string[] {
+  return [...names].map((n) => String(n ?? '').trim()).filter((n) => NAME_OK.test(n)).slice(0, cap);
+}
 
 /**
  * "the layer now has: A, B, C" / "the dataset now has: ...": the ACTUAL column names (names only, never a value), those that look like a missing column first, then sorted, at most
@@ -71,8 +89,14 @@ export function actualNamesPhrase(kind: string, names: Iterable<string> | null |
   const tokens = [...new Set(like.flatMap((c) => c.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3)))];
   const near = (n: string) => tokens.length > 0 && tokens.some((t) => n.toLowerCase().includes(t));
   clean.sort((a, b) => Number(near(b)) - Number(near(a)) || a.localeCompare(b));
-  const shown = clean.slice(0, SCHEMA_NAMES_CAP).join(', ');
-  return `the ${kind} now has: ${shown}${clean.length > SCHEMA_NAMES_CAP ? `, and ${clean.length - SCHEMA_NAMES_CAP} more` : ''}`;
+  const list: string[] = [];
+  let chars = 0;
+  for (const n of clean) {
+    if (list.length >= SCHEMA_NAMES_CAP || (list.length > 0 && chars + n.length + 2 > SCHEMA_NAMES_CHARS)) break;
+    list.push(n);
+    chars += n.length + 2;
+  }
+  return `the ${kind} now has: ${list.join(', ')}${clean.length > list.length ? `, and ${clean.length - list.length} more` : ''}`;
 }
 
 /** Is this error line one that lists column names (kept whole by the scan log, the health table and the owner email)? */

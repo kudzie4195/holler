@@ -44,6 +44,9 @@ export const JOIN_WAVE = 8;
 export const SALE_BUDGET_MS = 10_000;
 /** A second page is read only with this much budget left, so the join still has time (review P3). */
 export const PAGE2_MIN_LEFT_MS = 6_500;
+/** Round 37 review: what one join wave is assumed to take at least, and the margin kept after the last one, when a further page is considered. */
+export const JOIN_WAVE_MIN_MS = 1_000;
+export const JOIN_MARGIN_MS = 500;
 
 /**
  * A column that could hold a party to a sale. A request naming one is refused before it is sent. `name` alone is not here: street_name and
@@ -448,6 +451,8 @@ export interface SaleFetch {
   capped: boolean;
   /** Rows of the main query (before the join adds one row per lot). */
   mainRead?: number;
+  /** Round 37 review: keys whose join request did not finish; their rows are not stored this run. */
+  joinShort?: number;
 }
 
 interface FetchOpts {
@@ -534,11 +539,31 @@ async function staleLine(ds: SaleDataset, doFetch: typeof fetch, timeoutMs: numb
 async function fetchSocrata(ds: SaleDataset, doFetch: typeof fetch, now: Date, o: Required<FetchOpts>, deadline: number, out: SaleFetch): Promise<void> {
   const left = () => deadline - Date.now();
   const main: Row[] = [];
+  let lastPageMs = 0;
   for (let page = 0; page < o.pages; page++) {
-    if (page > 0 && left() < PAGE2_MIN_LEFT_MS) break;
+    if (page > 0) {
+      if (left() < PAGE2_MIN_LEFT_MS) break;
+      // Round 37 review: time is kept for the joins. The next page is read only if, after it, the join waves for every key read so far
+      // (JOIN_BATCH keys per request, JOIN_WAVE requests at once, each about as slow as a page) still fit in what is left.
+      if (ds.join) {
+        const waves = Math.ceil(Math.ceil((main.length + o.limit) / JOIN_BATCH) / JOIN_WAVE);
+        const perWave = Math.max(lastPageMs, JOIN_WAVE_MIN_MS);
+        if (left() < lastPageMs + waves * perWave + JOIN_MARGIN_MS) {
+          out.capped = true;
+          break;
+        }
+      }
+    }
+    const t0 = Date.now();
     const g = await getJson(doFetch, socrataUrl(ds.domain!, ds.datasetId!, buildSocrataSaleQuery(ds, now, page, o.limit)), Math.min(UNVERIFIED_REQUEST_TIMEOUT_MS, left()));
+    lastPageMs = Date.now() - t0;
     if (!g.ok) {
       out.httpStatus = g.status;
+      // A later page that fails keeps the pages already read (a cap, said as one); only the first page is a failure.
+      if (page > 0 && g.status === null) {
+        out.capped = true;
+        break;
+      }
       out.logs.push(await socrataFailLine(ds, g, doFetch, { domain: ds.domain!, datasetId: ds.datasetId! }, ds.columns));
       if (page === 0) return;
       break;
@@ -565,8 +590,13 @@ async function fetchSocrata(ds: SaleDataset, doFetch: typeof fetch, now: Date, o
   const keys = [...new Set(main.map((r) => str(r[j.mainKeyField])).filter((k) => KEY_RE.test(k)))];
   const batches: string[][] = [];
   for (let i = 0; i < keys.length; i += JOIN_BATCH) batches.push(keys.slice(i, i + JOIN_BATCH));
-  const answers: Got[] = [];
+  const answers: (Got | null)[] = [];
   for (let i = 0; i < batches.length; i += JOIN_WAVE) {
+    // Round 37 review: with no time left a wave is not sent; its keys are counted as not joined (below) instead of waiting out a timeout.
+    if (i > 0 && left() <= 0) {
+      for (let k = i; k < batches.length; k++) answers.push(null);
+      break;
+    }
     const wave = await Promise.all(
       batches.slice(i, i + JOIN_WAVE).map((b) => {
         const q = buildSocrataJoinQuery(ds, b);
@@ -578,14 +608,18 @@ async function fetchSocrata(ds: SaleDataset, doFetch: typeof fetch, now: Date, o
   // With orderField (Cook County, newest tax year first) one row per key is kept; without it (NYC: one deed, several lots) every row is
   // kept, sorted by sortFields, and the parser keeps one record per deed (first residential lot, else the first lot).
   const byKey = new Map<string, Row[]>();
-  for (const g of answers) {
-    if (!g.ok) {
-      out.logs.push(await socrataFailLine(ds, g, doFetch, { domain: ds.domain!, datasetId: j.datasetId }, j.columns, `join ${j.datasetId}:`));
-      return;
-    }
-    if (!Array.isArray(g.body)) {
-      out.logs.push(`error: ${ds.id}: join ${j.datasetId} returned a non-array response, shape may have changed`);
-      return;
+  // Round 37 review: a join request that fails keeps the joined part. Its keys are dropped (not stored without a lot), the failure is said
+  // once, and the run is capped. Only when no request worked is it the error it always was, with no rows.
+  const notJoined = new Set<string>();
+  let firstFailure: Extract<Got, { ok: false }> | null = null;
+  let badShape = false;
+  for (let b = 0; b < answers.length; b++) {
+    const g = answers[b];
+    if (!g || !g.ok || !Array.isArray(g.body)) {
+      for (const k of batches[b]) notJoined.add(k);
+      if (g && !g.ok && !firstFailure) firstFailure = g;
+      if (g && g.ok) badShape = true;
+      continue;
     }
     for (const r of g.body) {
       const p = pick(r, j.columns);
@@ -596,12 +630,23 @@ async function fetchSocrata(ds: SaleDataset, doFetch: typeof fetch, now: Date, o
       else if (!j.orderField) list.push(p);
     }
   }
+  if (notJoined.size > 0) {
+    if (notJoined.size >= keys.length) {
+      if (firstFailure) out.logs.push(await socrataFailLine(ds, firstFailure, doFetch, { domain: ds.domain!, datasetId: j.datasetId }, j.columns, `join ${j.datasetId}:`));
+      else out.logs.push(badShape ? `error: ${ds.id}: join ${j.datasetId} returned a non-array response, shape may have changed` : `error: ${ds.id}: join ${j.datasetId}: no time left for the join`);
+      return;
+    }
+    out.capped = true;
+    out.joinShort = notJoined.size;
+  }
   if (!keys.some((k) => byKey.has(k))) {
     out.logs.push(`error: schema mismatch: join ${j.datasetId} matched none of ${keys.length} keys on ${j.keyField} (${ds.id})`);
     return;
   }
   if (j.sortFields?.length) for (const list of byKey.values()) list.sort((a, b) => compareBy(a, b, j.sortFields!));
-  out.rows = main.flatMap((r) => (byKey.get(str(r[j.mainKeyField])) ?? [{}]).map((jr) => ({ ...jr, ...r })));
+  out.rows = main
+    .filter((r) => !notJoined.has(str(r[j.mainKeyField])))
+    .flatMap((r) => (byKey.get(str(r[j.mainKeyField])) ?? [{}]).map((jr) => ({ ...jr, ...r })));
 }
 
 /** ArcGIS: the layer's field list, then the query. Returns the names present (null when the list could not be read). */
@@ -692,7 +737,7 @@ export async function fetchSaleRows(ds: SaleDataset, doFetch: typeof fetch, now:
     else await fetchCarto(ds, doFetch, now, o, deadline, out);
     const failed = out.logs.some((l) => l.startsWith('error'));
     if (!failed && out.rows.length === 0 && deadline - Date.now() > 1000) out.logs.push(await staleLine(ds, doFetch, Math.min(UNVERIFIED_REQUEST_TIMEOUT_MS, deadline - Date.now())));
-    if (!failed && out.capped) out.logs.push(`${PROBATION_NOTE_PREFIX} row cap reached: ${out.mainRead ?? out.rows.length} rows read (limit ${o.limit * o.pages}); older rows in the window were not read`);
+    if (!failed && out.capped) out.logs.push(`${PROBATION_NOTE_PREFIX} row cap reached: ${out.mainRead ?? out.rows.length} rows read (limit ${o.limit * o.pages}${out.joinShort ? `, ${out.joinShort} keys not joined in time` : ''}); ${out.joinShort ? 'those rows were not stored and older rows' : 'older rows'} in the window were not read`);
   } catch (e) {
     out.logs.push(`error: ${ds.id}: ${e instanceof Error ? e.message.slice(0, 120) : 'failed'}`);
   }

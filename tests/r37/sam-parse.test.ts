@@ -65,13 +65,13 @@ describe('SAM: a changed shape is still an error, and says what changed', () => 
   it('placeOfPerformance gone from every notice of a large page is named', async () => {
     const rows = Array.from({ length: 40 }, (_, i) => ({ noticeId: `n${i}`, title: 'Roof repair', type: 'Solicitation', naicsCode: '238160', postedDate: '2026-11-28', officeAddress: { state: 'TX' } }));
     const r = await runSam(rows);
-    expect(r.logs[0]).toMatch(/^error: parsed 0 of 40 rows, shape may have changed: no notice has placeOfPerformance; the first notice now has: naicsCode, noticeId, officeAddress/);
+    expect(r.logs[0]).toMatch(/^error: parsed 0 of 40 rows, shape may have changed: 40 of 40 in-trade notices have no state in placeOfPerformance; the first notice now has: naicsCode, noticeId, officeAddress/);
   });
 
   it('in-trade notices that all lack a state in placeOfPerformance are named (the state key moved)', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ noticeId: `n${i}`, title: 'Roof repair', type: 'Solicitation', naicsCode: '238160', postedDate: '2026-11-28', placeOfPerformance: { stateCode: 'TX' } }));
     const r = await runSam(rows);
-    expect(r.logs[0]).toMatch(/^error: parsed 0 of 30 rows, shape may have changed: 30 in-trade notices have no state in placeOfPerformance/);
+    expect(r.logs[0]).toMatch(/^error: parsed 0 of 30 rows, shape may have changed: 30 of 30 in-trade notices have no state in placeOfPerformance/);
   });
 
   it('foreign or military places of performance are quiet, not a shape change', () => {
@@ -79,6 +79,7 @@ describe('SAM: a changed shape is still an error, and says what changed', () => 
     const rep = parseSamReport({ opportunitiesData: rows });
     expect(rep.items).toEqual([]);
     expect(rep.dropped.noPlace).toBe(30);
+    expect(rep.inTrade).toBe(30);
     expect(rep.inTradeNoPlace).toBe(0);
     expect(samShapeProblem(rep)).toBeNull();
   });
@@ -96,15 +97,63 @@ describe('SAM: a changed shape is still an error, and says what changed', () => 
   });
 });
 
-describe('SAM: the stored line keeps the key names (run.ts, health row, owner email)', () => {
-  it('a shape line is kept past 300 and 500 characters by every cut', async () => {
+describe('SAM: the share rule (round 37 review): one odd notice or a null cannot hide a moved field', () => {
+  const renamedPlace = (i: number) => {
+    const { placeOfPerformance, ...rest } = good(i);
+    return { ...rest, placeOfPerformanceAddress: placeOfPerformance };
+  };
+  it('A1: placeOfPerformance renamed on 95 in-trade notices plus ONE military-mail notice is still an error', async () => {
+    const rows = [...Array.from({ length: 95 }, (_, i) => renamedPlace(i)), ...Array.from({ length: 94 }, (_, i) => supply(i)), { ...good(999), placeOfPerformance: { state: { code: 'AE' } } }];
+    const rep = parseSamReport({ opportunitiesData: rows });
+    expect(rep.items).toHaveLength(0);
+    expect(samShapeProblem(rep)).toBe('95 of 96 in-trade notices have no state in placeOfPerformance');
+    const r = await runSam(rows);
+    expect(r.logs[0]).toMatch(/^error: parsed 0 of 190 rows, shape may have changed: 95 of 96 in-trade notices have no state in placeOfPerformance; the first notice now has: /);
+  });
+  it('A2: naicsCode renamed on half of the notices (titles the classifier cannot place) is an error', async () => {
+    const renamed = Array.from({ length: 95 }, (_, i) => {
+      const { naicsCode, ...rest } = { ...good(i), title: `Z2AA--Bldg ${i} task order` };
+      return { ...rest, naics: naicsCode };
+    });
+    const rep = parseSamReport({ opportunitiesData: [...renamed, ...Array.from({ length: 95 }, (_, i) => supply(i))] });
+    expect(rep.items).toHaveLength(0);
+    expect(samShapeProblem(rep)).toBe('naicsCode is missing or null on 95 of 190 notices');
+  });
+  it('A3: placeOfPerformance null on 4 in-trade notices (key present) is an error; a null counts as missing', () => {
+    const rows = [...Array.from({ length: 4 }, (_, i) => ({ ...good(i), placeOfPerformance: null })), ...Array.from({ length: 186 }, (_, i) => supply(i))];
+    const rep = parseSamReport({ opportunitiesData: rows });
+    expect(rep.seen.placeOfPerformance).toBe(186);
+    expect(samShapeProblem(rep)).toBe('4 of 4 in-trade notices have no state in placeOfPerformance');
+  });
+  it('a null type or postedDate on 30% or more of the notices is named; under 30% is quiet', () => {
+    const nullType = (n: number) => [...Array.from({ length: n }, (_, i) => ({ ...offTrade(i), type: null })), ...Array.from({ length: 190 - n }, (_, i) => supply(i))];
+    expect(samShapeProblem(parseSamReport({ opportunitiesData: nullType(60) }))).toBe('type is missing or null on 60 of 190 notices');
+    expect(samShapeProblem(parseSamReport({ opportunitiesData: nullType(40) }))).toBeNull();
+    const noDate = [...Array.from({ length: 190 }, (_, i) => ({ ...supply(i), postedDate: '' }))];
+    expect(samShapeProblem(parseSamReport({ opportunitiesData: noDate }))).toBe('no notice has postedDate');
+  });
+  it('the weekend page of the live run (no in-trade notice at all) stays quiet', () => {
+    const rep = parseSamReport({ opportunitiesData: [...Array.from({ length: 120 }, (_, i) => supply(i)), ...Array.from({ length: 40 }, (_, i) => award(i)), ...Array.from({ length: 30 }, (_, i) => offTrade(i))] });
+    expect(samShapeProblem(rep)).toBeNull();
+  });
+  it('two in-trade notices without a place on a weekend page are too few to call a shape change', () => {
+    const rows = [...Array.from({ length: 2 }, (_, i) => ({ ...good(i), placeOfPerformance: null })), ...Array.from({ length: 188 }, (_, i) => supply(i))];
+    expect(samShapeProblem(parseSamReport({ opportunitiesData: rows }))).toBeNull();
+  });
+});
+
+describe('SAM: the stored line keeps the key names (run.ts) and the health row stays within its 300-character CHECK', () => {
+  it('a shape line is kept whole by the run log and the run error, and cut to 300 for holler_source_health.last_error', async () => {
     const { isSchemaLine, SCHEMA_ERROR_MAX } = await import('@/lib/signals/schema-check');
-    const { sanitizeHealthError } = await import('@/lib/signals/health');
+    const { sanitizeHealthError, HEALTH_ERROR_MAX } = await import('@/lib/signals/health');
     const names = Array.from({ length: 40 }, (_, i) => `field${i}Name`);
     const line = `error: parsed 0 of 190 rows, shape may have changed: no notice has both noticeId and title; the first notice now has: ${names.join(', ')}`;
     expect(line.length).toBeGreaterThan(500);
     expect(isSchemaLine(line)).toBe(true);
-    expect(sanitizeHealthError(line)!.length).toBe(line.length);
     expect(SCHEMA_ERROR_MAX).toBeGreaterThanOrEqual(line.length);
+    // holler_source_health.last_error: CHECK (char_length(last_error) <= 300). The full line is in holler_scan_runs.error.
+    expect(HEALTH_ERROR_MAX).toBe(300);
+    expect(sanitizeHealthError(line)!.length).toBeLessThanOrEqual(300);
+    expect(sanitizeHealthError(line)!.startsWith('error: parsed 0 of 190 rows, shape may have changed: no notice has both noticeId and title')).toBe(true);
   });
 });

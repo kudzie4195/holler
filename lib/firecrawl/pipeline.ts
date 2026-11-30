@@ -4,6 +4,7 @@ import { bidsEnabled, BIDS_FLAG, localBidsEnabled, LOCAL_BIDS_FLAG } from '@/lib
 import { createFirecrawlClient, firecrawlApiKey, FirecrawlError, type FirecrawlClient, type ScrapeResult } from './client';
 import { checkBudget, readBudgetConfig, runSpendFor, type BudgetSnapshot } from './budget';
 import { checkRobots, crawlDelayWaitMs, noteFetch } from './robots';
+import { GWINNETT_LONG_TIMEOUT_FLAG, GWINNETT_SOURCE_ID, gwinnettLongTimeoutEnabled } from './gwinnett-switch';
 import { lastScanRun, PROBE_PREFIX, readLedger, rowsWereStored, writeLedger, type LedgerState, type LedgerSummary } from './ledger';
 import { changeTag, EXTRACT_SCHEMA, extractionPrompt, rowsFromJson, validateRows, type DroppedRow } from './extract';
 import type { LocalBidSource } from './local-sources';
@@ -70,14 +71,17 @@ const errInfo = (e: unknown): { code: string; status: number | null } => (e inst
 export const EXTRACT_TIMEOUT_MS = 30_000;
 export const SOURCE_BUDGET_MS = 36_000;
 /**
- * Round 37: the retry after a timed-out extraction. bids-gwinnett's JSON extraction ran past 28 s (Firecrawl answered 408, recorded as
- * "extract_failed (timeout 408)") on 2026-11-29 after succeeding on 11-26. The next daily run, which already extracts again because the
- * ledger says "pending", is given a longer limit: 38 s for the call inside a 38.5 s source budget, still under the scan's 40 s. It is the
- * SAME one extraction a day, not an extra call, so it costs no more than before; if it times out too, the next day tries the same again.
- * A same-run second attempt was not built: the scan's 40 s cannot hold a second, longer attempt after a first one that ran to 30 s.
+ * Round 37 (switch HOLLER_GWINNETT_LONG_TIMEOUT_ENABLED, gwinnett-switch.ts, default off): the retry after a timed-out extraction.
+ * bids-gwinnett's JSON extraction ran past 28 s (Firecrawl answered 408, recorded as "extract_failed (timeout 408)") on 5 of 7 days. With
+ * the switch on, the next daily run, which already extracts again because the ledger says "pending", waits up to 34 s for the call inside a
+ * 37 s source budget. The scan's adapter limit is 40 s from the adapter's start, so LEDGER_WRITE_RESERVE_MS (3 s) is left after the call
+ * for the ledger write; the extraction can never use it. It is the SAME one extraction a day, not an extra call; if it times out too, the
+ * next day tries the same again. A same-run second attempt was not built: the scan's 40 s cannot hold it.
  */
-export const EXTRACT_RETRY_TIMEOUT_MS = 38_000;
-export const RETRY_BUDGET_MS = 38_500;
+export const EXTRACT_RETRY_TIMEOUT_MS = 34_000;
+export const LEDGER_WRITE_RESERVE_MS = 3_000;
+export const SCAN_ADAPTER_LIMIT_MS = 40_000;
+export const RETRY_BUDGET_MS = SCAN_ADAPTER_LIMIT_MS - LEDGER_WRITE_RESERVE_MS;
 
 /** Did the source's last scan row fail with a timeout (Firecrawl 408 or our own abort)? The words come from bids-local.ts logLine. */
 export function lastRunTimedOut(run: { error: string | null } | null): boolean {
@@ -139,9 +143,9 @@ export async function runLocalBidSource(src: LocalBidSource, deps: PipelineDeps)
       const mine = ledger.bySource[src.id];
       if (mine?.lastState === 'pending') {
         needExtract = true;
-        // Round 37: a pending extraction whose last scan row says "timeout" is retried with the longer limit (one call, same as every day).
+        // Round 37 (switch off by default): a pending extraction whose last scan row says "timeout" is retried with the longer limit (one call, same as every day).
         try {
-          if (lastRunTimedOut(await lastScanRun(deps.db, src.id))) {
+          if (src.id === GWINNETT_SOURCE_ID && gwinnettLongTimeoutEnabled(deps.env[GWINNETT_LONG_TIMEOUT_FLAG]) && lastRunTimedOut(await lastScanRun(deps.db, src.id))) {
             longTimeout = true;
             if (deps.budgetMs === undefined) deadline = startedMs + RETRY_BUDGET_MS;
             rep.notes.push(`the last extraction timed out; this one may take up to ${EXTRACT_RETRY_TIMEOUT_MS / 1000} s`);

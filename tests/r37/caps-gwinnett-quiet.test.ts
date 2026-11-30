@@ -8,10 +8,11 @@ import { fetchSaleRows, JOIN_WAVE, SALE_PAGE } from '@/lib/signals/adapters/sale
 import { SALES_DATASETS } from '@/lib/signals/adapters/sales-datasets';
 import { logLine } from '@/lib/signals/adapters/bids-local';
 import { localSourceById } from '@/lib/firecrawl/local-sources';
-import { EXTRACT_RETRY_TIMEOUT_MS, EXTRACT_TIMEOUT_MS, lastRunTimedOut, runLocalBidSource, type PipelineDeps, type PipelineReport } from '@/lib/firecrawl/pipeline';
+import { EXTRACT_RETRY_TIMEOUT_MS, EXTRACT_TIMEOUT_MS, LEDGER_WRITE_RESERVE_MS, RETRY_BUDGET_MS, SCAN_ADAPTER_LIMIT_MS, lastRunTimedOut, runLocalBidSource, type PipelineDeps, type PipelineReport } from '@/lib/firecrawl/pipeline';
 import { resetRunSpend } from '@/lib/firecrawl/budget';
 import { resetRobotsCache } from '@/lib/firecrawl/robots';
 import { FirecrawlError } from '@/lib/firecrawl/client';
+import { GWINNETT_LONG_TIMEOUT_FLAG, gwinnettLongTimeoutEnabled } from '@/lib/firecrawl/gwinnett-switch';
 import { buildUsaSpendingBody } from '@/lib/signals/adapters/usaspending';
 import { USASPENDING_MIN_WINDOW_DAYS, usaspendingWindowEnabled } from '@/lib/signals/usaspending-switch';
 import { isProbationNote, isRunNote } from '@/lib/signals/probation-note';
@@ -119,14 +120,28 @@ describe('row cap: socrata-nyc-acris-sales reads up to four pages and joins in w
   });
 });
 
-describe('bids-gwinnett: a timed-out extraction is retried with a longer limit on the next daily run (one call, no extra)', () => {
+describe('bids-gwinnett: a timed-out extraction is retried with a longer limit on the next daily run (one call, no extra), behind HOLLER_GWINNETT_LONG_TIMEOUT_ENABLED', () => {
   const GW = localSourceById('bids-gwinnett')!;
   const BOTH = { HOLLER_BIDS_ENABLED: '1', HOLLER_LOCAL_BIDS_ENABLED: '1', FIRECRAWL_API_KEY: 'fc-test-key-0000000000' };
+  const ON = { ...BOTH, [GWINNETT_LONG_TIMEOUT_FLAG]: '1' };
   const deps = (client: ReturnType<typeof mockClient>, db: FakeDb, over: Partial<PipelineDeps> = {}): PipelineDeps => ({ fetch: okRobots(), env: { ...BOTH }, now: NOW_LIVE, log: () => undefined, db: db as never, makeClient: () => client.client, ...over });
-  const timeoutThenOk = (db: FakeDb) => {
+  const pending = (db: FakeDb, error = 'error: bids-gwinnett: extract_failed (timeout 408)') => {
     db.rows.push({ id: 1, source: '_fc:bids-gwinnett', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:00.000Z', fetched: 1, inserted: 0, matched: 0, error: 'pending' });
+    db.rows.push({ id: 2, source: 'bids-gwinnett', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:30.000Z', fetched: 0, inserted: 0, matched: 0, error });
     return db;
   };
+
+  it('the switch is off unless 1, true, on or yes', () => {
+    for (const v of [undefined, '', '0', 'false', 'off', 'no', 'enabled']) expect(gwinnettLongTimeoutEnabled(v), String(v)).toBe(false);
+    for (const v of ['1', 'true', 'TRUE', 'on', 'Yes', ' 1 ']) expect(gwinnettLongTimeoutEnabled(v), v).toBe(true);
+  });
+
+  it('the limits keep 3 s of the scan\'s 40 s for the ledger write', () => {
+    expect(LEDGER_WRITE_RESERVE_MS).toBe(3_000);
+    expect(RETRY_BUDGET_MS + LEDGER_WRITE_RESERVE_MS).toBe(SCAN_ADAPTER_LIMIT_MS);
+    expect(EXTRACT_RETRY_TIMEOUT_MS).toBeLessThanOrEqual(RETRY_BUDGET_MS - 2_000);
+    expect(EXTRACT_RETRY_TIMEOUT_MS).toBeGreaterThan(EXTRACT_TIMEOUT_MS);
+  });
 
   it('lastRunTimedOut reads the scan error words', () => {
     expect(lastRunTimedOut({ error: 'error: bids-gwinnett: extract_failed (timeout 408)' })).toBe(true);
@@ -136,37 +151,67 @@ describe('bids-gwinnett: a timed-out extraction is retried with a longer limit o
     expect(lastRunTimedOut(null)).toBe(false);
   });
 
-  it('pending plus a timeout on the last scan row: the extraction gets the longer limit and a note', async () => {
-    const db = timeoutThenOk(new FakeDb());
-    db.rows.push({ id: 2, source: 'bids-gwinnett', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:30.000Z', fetched: 0, inserted: 0, matched: 0, error: 'error: bids-gwinnett: extract_failed (timeout 408)' });
+  it('SWITCH OFF (production today): pending after a timeout keeps the old limit, no note, no ledger or scan-row read for it', async () => {
     const c = mockClient(fixtureScript('bids-gwinnett', 'same'));
-    const r = await runLocalBidSource(GW, deps(c, db));
+    const r = await runLocalBidSource(GW, deps(c, pending(new FakeDb())));
+    expect(r.status).toBe('ok');
+    expect(c.calls).toHaveLength(1);
+    expect(c.calls[0].timeoutMs).toBe(EXTRACT_TIMEOUT_MS);
+    expect(r.notes.some((n) => /timed out/.test(n))).toBe(false);
+  });
+
+  it('SWITCH ON: pending plus a timeout on the last scan row gives the longer limit and a note; still one call', async () => {
+    const c = mockClient(fixtureScript('bids-gwinnett', 'same'));
+    const r = await runLocalBidSource(GW, deps(c, pending(new FakeDb()), { env: { ...ON } }));
     expect(r.status).toBe('ok');
     expect(c.calls).toHaveLength(1); // the extraction only, never an extra call
     expect(c.calls[0].timeoutMs).toBe(EXTRACT_RETRY_TIMEOUT_MS);
-    expect(r.notes.some((n) => /the last extraction timed out; this one may take up to 38 s/.test(n))).toBe(true);
+    expect(r.notes.some((n) => /the last extraction timed out; this one may take up to 34 s/.test(n))).toBe(true);
   });
 
-  it('pending after any other failure keeps the normal limit', async () => {
-    const db = timeoutThenOk(new FakeDb());
-    db.rows.push({ id: 2, source: 'bids-gwinnett', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:30.000Z', fetched: 0, inserted: 0, matched: 0, error: 'error: bids-gwinnett: extract_failed (server_error 503)' });
+  it('SWITCH ON: the extraction can never run into the last 3 s (deadline = start + 37 s, the call limited to what is left)', async () => {
+    const start = 1_000_000;
+    let now = start;
     const c = mockClient(fixtureScript('bids-gwinnett', 'same'));
-    await runLocalBidSource(GW, deps(c, db));
-    expect(c.calls[0].timeoutMs).toBe(EXTRACT_TIMEOUT_MS);
-    expect(EXTRACT_RETRY_TIMEOUT_MS).toBeGreaterThan(EXTRACT_TIMEOUT_MS);
+    const r = await runLocalBidSource(GW, deps(c, pending(new FakeDb()), { env: { ...ON }, clock: () => now }));
+    expect(r.status).toBe('ok');
+    expect(c.calls[0].deadlineMs).toBe(start + RETRY_BUDGET_MS);
+    expect(c.calls[0].timeoutMs).toBe(EXTRACT_RETRY_TIMEOUT_MS);
+    // 10 s of the budget are gone before the extraction starts: the call gets 27 s, so it still ends 3 s before the scan's 40 s.
+    now = start;
+    const late = mockClient(fixtureScript('bids-gwinnett', 'same'));
+    let calls = 0;
+    const r2 = await runLocalBidSource(GW, deps(late, pending(new FakeDb()), { env: { ...ON }, clock: () => (calls++ === 0 ? start : start + 10_000) }));
+    expect(r2.status).toBe('ok');
+    expect(late.calls[0].timeoutMs ?? 0).toBeLessThanOrEqual(RETRY_BUDGET_MS - 10_000);
   });
 
-  it('a first run (no pending) keeps the normal limit, and a source that is not pending never gets the longer one', async () => {
+  it('SWITCH ON: pending after any other failure keeps the normal limit', async () => {
+    const c = mockClient(fixtureScript('bids-gwinnett', 'same'));
+    await runLocalBidSource(GW, deps(c, pending(new FakeDb(), 'error: bids-gwinnett: extract_failed (server_error 503)'), { env: { ...ON } }));
+    expect(c.calls[0].timeoutMs).toBe(EXTRACT_TIMEOUT_MS);
+  });
+
+  it('SWITCH ON: only bids-gwinnett gets it (bids-rockdale keeps the normal limit)', async () => {
+    const RK = localSourceById('bids-rockdale')!;
+    const db = new FakeDb();
+    db.rows.push({ id: 1, source: '_fc:bids-rockdale', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:00.000Z', fetched: 1, inserted: 0, matched: 0, error: 'pending' });
+    db.rows.push({ id: 2, source: 'bids-rockdale', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:30.000Z', fetched: 0, inserted: 0, matched: 0, error: 'error: bids-rockdale: extract_failed (timeout 408)' });
+    const c = mockClient(fixtureScript('bids-rockdale', 'same'));
+    await runLocalBidSource(RK, deps(c, db, { env: { ...ON } }));
+    expect(c.calls[0].timeoutMs).toBe(EXTRACT_TIMEOUT_MS);
+  });
+
+  it('a first run (no pending) keeps the normal limit with the switch on too', async () => {
     const c = mockClient(fixtureScript('bids-gwinnett', 'new'));
-    await runLocalBidSource(GW, deps(c, new FakeDb()));
+    await runLocalBidSource(GW, deps(c, new FakeDb(), { env: { ...ON } }));
     for (const call of c.calls) expect(call.timeoutMs ?? 0).toBeLessThanOrEqual(EXTRACT_TIMEOUT_MS);
   });
 
-  it('a retry that times out again is recorded as pending, so tomorrow tries the same once more', async () => {
-    const db = timeoutThenOk(new FakeDb());
-    db.rows.push({ id: 2, source: 'bids-gwinnett', started_at: '2026-11-28T10:00:00.000Z', finished_at: '2026-11-28T10:00:30.000Z', fetched: 0, inserted: 0, matched: 0, error: 'error: bids-gwinnett: extract_failed (timeout 408)' });
+  it('SWITCH ON: a retry that times out again is recorded as pending, so tomorrow tries the same once more', async () => {
+    const db = pending(new FakeDb());
     const c = mockClient({ remaining: 900, scrape: () => new FirecrawlError('timeout', 408, 'timeout', true, 1) });
-    const r = await runLocalBidSource(GW, deps(c, db));
+    const r = await runLocalBidSource(GW, deps(c, db, { env: { ...ON } }));
     expect(r).toMatchObject({ status: 'error', reason: 'extract_failed' });
     expect(c.calls).toHaveLength(1);
     expect(db.inserts.at(-1)).toMatchObject({ error: 'pending' });

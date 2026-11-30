@@ -7,7 +7,7 @@ import { permitStageOf } from '@/lib/signals/stage';
 import { CAT_V } from '@/lib/signals/mapping/version';
 import { INSPECTION_ID_RE, categorize, classifyPermitRow, inspectionPublicText, inspectionTitle, printableValues, privatePosition, publicAddress, strictSiteAddress } from './socrata';
 import { ARCGIS_DATASETS, arcgisLookbackDays, arcgisPageUrl, type ArcgisDataset } from './arcgis-datasets';
-import { actualNamesPhrase, readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
+import { actualNamesPhrase, plainNames, readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
 import { PROBATION_NOTE_PREFIX } from '@/lib/signals/probation-note';
 import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-record';
 import { site311Contact } from '@/lib/signals/site-311';
@@ -425,7 +425,7 @@ export async function layerFields(ds: ArcgisDataset, ctx: AdapterContext, now: D
       } else if (body && typeof body === 'object') {
         // HTTP 200 with {error:{code:499,...}} is how ArcGIS says "token required" or "service not started".
         const code = body.error && typeof body.error === 'object' ? Number((body.error as { code?: unknown }).code) : NaN;
-        why = Number.isFinite(code) ? `an ArcGIS error (code ${code})` : `no field list in the answer (top-level keys: ${Object.keys(body).slice(0, 8).join(', ') || 'none'})`;
+        why = Number.isFinite(code) ? `an ArcGIS error (code ${code})` : `no field list in the answer (top-level keys: ${plainNames(Object.keys(body)).join(', ') || 'none'})`;
       }
     } else why = `HTTP ${res.status}`;
   } catch (e) {

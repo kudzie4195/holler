@@ -4,7 +4,7 @@ import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
 import { buildSocrataAdapter, datasetColumnNames, resetSocrataViewCache, socrataRefusedLine } from '@/lib/signals/adapters/socrata';
 import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
 import { actualNamesPhrase, isSchemaLine, SCHEMA_ERROR_MAX, SCHEMA_NAMES_CAP } from '@/lib/signals/schema-check';
-import { sanitizeHealthError } from '@/lib/signals/health';
+import { nextHealthRow, sanitizeHealthError } from '@/lib/signals/health';
 import { classifyProblem, condenseProblems, planHealth, renderHealthEmail } from '@/lib/email/health';
 import type { AdapterContext } from '@/lib/signals/types';
 
@@ -197,19 +197,23 @@ describe('Socrata: a 400 on the column list reads the dataset own column list on
 });
 
 describe('the same line survives the scan log, the health row and the owner email whole', () => {
-  const names = Array.from({ length: 60 }, (_, i) => `COLUMN_NAME_${String(i).padStart(2, '0')}`);
+  const names = Array.from({ length: 45 }, (_, i) => `COLUMN_NAME_${String(i).padStart(2, '0')}`);
   const line = `error: schema mismatch: expected ID, ISSUDATE; ${actualNamesPhrase('layer', names)} (arcgis-miamidade-permits: from the layer's field list; no query sent)`;
 
   it('fits in the stored limit and is recognised as a names line', () => {
-    expect(line.length).toBeGreaterThan(900);
+    expect(line.length).toBeGreaterThan(750);
     expect(line.length).toBeLessThan(SCHEMA_ERROR_MAX);
     expect(isSchemaLine(line)).toBe(true);
     expect(isSchemaLine('error: usaspending HTTP 500')).toBe(false);
   });
 
-  it('sanitizeHealthError keeps it (300 characters for every other message)', () => {
-    expect(sanitizeHealthError(line)).toBe(line.replace(/\s+/g, ' '));
+  it('the health row is cut to 300 (holler_source_health_error_len CHECK) and keeps the closing source name; the full line stays in the scan run error', () => {
+    const cut = sanitizeHealthError(line)!;
+    expect(cut.length).toBeLessThanOrEqual(300);
+    expect(cut.startsWith('error: schema mismatch: expected ID, ISSUDATE; the layer now has: COLUMN_NAME_00')).toBe(true);
+    expect(cut.endsWith("(arcgis-miamidade-permits: from the layer's field list; no query sent)")).toBe(true);
     expect(sanitizeHealthError(`error: ${'x'.repeat(500)}`)!.length).toBe(300);
+    expect(nextHealthRow(undefined, { source: 'arcgis-miamidade-permits', ok: false, error: line, rowsSeen: 0, rowsNew: 0, latestRecordAt: null }, NOW).last_error!.length).toBeLessThanOrEqual(300);
   });
 
   it('planHealth keeps the whole line for the owner, not 140 characters', () => {
@@ -223,8 +227,8 @@ describe('the same line survives the scan log, the health row and the owner emai
     expect(classifyProblem(report.problems[0])).toMatchObject({ kind: 'errored', id: 'arcgis-miamidade-permits' });
     const mail = renderHealthEmail(report);
     expect(mail.text).toContain('expected ID, ISSUDATE; the layer now has: COLUMN_NAME_00');
-    expect(mail.text).toContain('COLUMN_NAME_59');
-    expect(mail.html).toContain('COLUMN_NAME_59');
+    expect(mail.text).toContain('COLUMN_NAME_44');
+    expect(mail.html).toContain('COLUMN_NAME_44');
   });
 
   it('two sources with the same cause group into one line that keeps the names; different layers stay on their own lines; nothing is cut without a name', () => {
