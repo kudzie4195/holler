@@ -4,6 +4,8 @@ import { categoryById, classifyText } from '@/lib/signals/categories';
 import type { Adapter, AdapterContext, Severity, SignalInput } from '@/lib/signals/types';
 import { CITIES } from '@/lib/geo';
 import { sanitizeContacts } from '@/lib/contacts/sanitize';
+import { env } from '@/lib/env';
+import { USASPENDING_MIN_WINDOW_DAYS, usaspendingWindowEnabled } from '@/lib/signals/usaspending-switch';
 
 /**
  * USAspending.gov API v2, no key. POST /api/v2/search/spending_by_award/
@@ -223,10 +225,15 @@ export function parseUsaSpending(raw: unknown): SignalInput[] {
   }
 }
 
-export function buildUsaSpendingBody(since: Date, now: Date = new Date()) {
+export function buildUsaSpendingBody(since: Date, now: Date = new Date(), wide = false) {
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const earliest = new Date(now.getTime() - 30 * 86_400_000);
-  const start = since < earliest ? earliest : since;
+  let start = since < earliest ? earliest : since;
+  // Round 37 (switch HOLLER_USASPENDING_WINDOW_ENABLED, usaspending-switch.ts): never a window shorter than USASPENDING_MIN_WINDOW_DAYS.
+  if (wide) {
+    const floor = new Date(now.getTime() - USASPENDING_MIN_WINDOW_DAYS * 86_400_000);
+    if (start > floor) start = floor;
+  }
   return {
     filters: {
       award_type_codes: ['A', 'B', 'C', 'D'],
@@ -278,7 +285,7 @@ const usaspending: Adapter = {
       const res = await ctx.fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA },
-        body: JSON.stringify(buildUsaSpendingBody(ctx.since)),
+        body: JSON.stringify(buildUsaSpendingBody(ctx.since, ctx.now ?? new Date(), usaspendingWindowEnabled(ctx.env.HOLLER_USASPENDING_WINDOW_ENABLED ?? env.HOLLER_USASPENDING_WINDOW_ENABLED))),
         signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) {

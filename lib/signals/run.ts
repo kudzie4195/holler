@@ -12,6 +12,7 @@ import { isStageTrade, MAX_STAGE_UPDATES_PER_MEMBER_PER_DAY, STAGE_NOTE_PREFIX, 
 import { isPwMember, PW_PARTS, PW_TRADE } from './pw-switch';
 import { loadPwHistory } from './pw-history';
 import { isProbationNote } from './probation-note';
+import { isSchemaLine, SCHEMA_ERROR_MAX } from './schema-check';
 import { PROBATION_FETCH_FLAG, probationFetchOn } from './probation-fetch';
 import {
   getLastRunTimes,
@@ -204,6 +205,12 @@ export function placeSlugFor(s: SignalInput): string | null {
   return null;
 }
 
+/**
+ * Round 37: a schema mismatch line lists the dataset's or layer's real column names (schema-check.ts actualNamesPhrase), so it is kept up
+ * to SCHEMA_ERROR_MAX instead of the usual 300 (one log line) and 500 (the run's error). Every other line is cut as before.
+ */
+const capLog = (m: string): string => (isSchemaLine(m) ? m.slice(0, SCHEMA_ERROR_MAX) : m.slice(0, 300));
+const capError = (e: string): string => (isSchemaLine(e) ? e.slice(0, SCHEMA_ERROR_MAX + 400) : e.slice(0, 500));
 const ERROR_LOG = /\b(error|failed|failure|timeout|timed out|http\s?[45]\d\d|status\s?[45]\d\d)\b/i;
 
 class TimeoutError extends Error {
@@ -236,7 +243,7 @@ async function fetchOne(adapter: Adapter, since: Date, now: Date, timeoutMs: num
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const raw = await Promise.race([
-      adapter.fetch({ since, now, fetch: fetchImpl, env, log: (m) => logs.push(String(m).slice(0, 300)), db: extra.db ?? null, dry: !!extra.dry, stageTracking: !!extra.stageTracking, stageOutcome: (o) => { stageOutcome = o; } }),
+      adapter.fetch({ since, now, fetch: fetchImpl, env, log: (m) => logs.push(capLog(String(m))), db: extra.db ?? null, dry: !!extra.dry, stageTracking: !!extra.stageTracking, stageOutcome: (o) => { stageOutcome = o; } }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           logs.push(`adapter timeout after ${timeoutMs} ms`);
@@ -260,7 +267,7 @@ async function fetchOne(adapter: Adapter, since: Date, now: Date, timeoutMs: num
     // Adapters swallow errors and return []: an empty result with an error-looking log is a broken source, not a quiet day.
     if (real.length === 0 && logs.some((l) => ERROR_LOG.test(l))) {
       result.status = 'error';
-      result.error = logs.filter((l) => ERROR_LOG.test(l)).join(' | ').slice(0, 500);
+      result.error = capError(logs.filter((l) => ERROR_LOG.test(l)).join(' | '));
     }
     // A probation source that worked but left a note (row cap reached): kept for its scan_runs row and the owner's sources report.
     if (adapter.probation && result.status !== 'error') {

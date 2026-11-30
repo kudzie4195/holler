@@ -269,7 +269,7 @@ describe('review P3: ids, error text, time budget', () => {
     const doFetch = (async () => Response.json({ message: 'JOHN Q SMITHERSON is not a column' }, { status: 400 })) as unknown as typeof fetch;
     const got = await fetchSaleRows(ds('socrata-cook-sales'), doFetch, NOW);
     expect(got.logs.join(' ')).not.toMatch(/SMITHERSON/);
-    expect(got.logs[0]).toBe('error: schema mismatch: the portal refused the column list (socrata-cook-sales: HTTP 400)');
+    expect(got.logs[0]).toBe('error: schema mismatch: the portal refused the column list (socrata-cook-sales: HTTP 400; column list not readable: HTTP 400)');
   });
 
   it('a second page starts only with 6.5 s of the 10 s budget left', () => {

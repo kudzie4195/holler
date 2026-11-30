@@ -66,11 +66,31 @@ function emptyReport(source: string): PipelineReport {
 
 const errInfo = (e: unknown): { code: string; status: number | null } => (e instanceof FirecrawlError ? { code: e.code, status: e.status } : { code: 'unexpected', status: null });
 
+/** One extraction call's own time limit, and the whole source's budget (the scan gives an adapter 40 s, run.ts DEFAULT_ADAPTER_TIMEOUT_MS). */
+export const EXTRACT_TIMEOUT_MS = 30_000;
+export const SOURCE_BUDGET_MS = 36_000;
+/**
+ * Round 37: the retry after a timed-out extraction. bids-gwinnett's JSON extraction ran past 28 s (Firecrawl answered 408, recorded as
+ * "extract_failed (timeout 408)") on 2026-11-29 after succeeding on 11-26. The next daily run, which already extracts again because the
+ * ledger says "pending", is given a longer limit: 38 s for the call inside a 38.5 s source budget, still under the scan's 40 s. It is the
+ * SAME one extraction a day, not an extra call, so it costs no more than before; if it times out too, the next day tries the same again.
+ * A same-run second attempt was not built: the scan's 40 s cannot hold a second, longer attempt after a first one that ran to 30 s.
+ */
+export const EXTRACT_RETRY_TIMEOUT_MS = 38_000;
+export const RETRY_BUDGET_MS = 38_500;
+
+/** Did the source's last scan row fail with a timeout (Firecrawl 408 or our own abort)? The words come from bids-local.ts logLine. */
+export function lastRunTimedOut(run: { error: string | null } | null): boolean {
+  return !!run?.error && /\btimeout\b/i.test(run.error) && /extract_failed|timeout/i.test(run.error);
+}
+
 export async function runLocalBidSource(src: LocalBidSource, deps: PipelineDeps): Promise<PipelineReport> {
   const rep = emptyReport(src.id);
   const clock = deps.clock ?? Date.now;
   const startedMs = clock();
-  const deadline = startedMs + (deps.budgetMs ?? 36_000);
+  let deadline = startedMs + (deps.budgetMs ?? SOURCE_BUDGET_MS);
+  /** Set when the last extraction timed out: this run's extraction gets EXTRACT_RETRY_TIMEOUT_MS. */
+  let longTimeout = false;
 
   // 1. gates: zero calls of any kind when either is missing.
   if (!deps.ignoreBidsFlag) {
@@ -117,8 +137,19 @@ export async function runLocalBidSource(src: LocalBidSource, deps: PipelineDeps)
       const usage = await usageOnce();
       ledger = await readLedger(deps.db, deps.now, usage?.billingPeriodStart ?? null);
       const mine = ledger.bySource[src.id];
-      if (mine?.lastState === 'pending') needExtract = true;
-      else if (mine?.lastState === 'extracted' && mine.lastAt) {
+      if (mine?.lastState === 'pending') {
+        needExtract = true;
+        // Round 37: a pending extraction whose last scan row says "timeout" is retried with the longer limit (one call, same as every day).
+        try {
+          if (lastRunTimedOut(await lastScanRun(deps.db, src.id))) {
+            longTimeout = true;
+            if (deps.budgetMs === undefined) deadline = startedMs + RETRY_BUDGET_MS;
+            rep.notes.push(`the last extraction timed out; this one may take up to ${EXTRACT_RETRY_TIMEOUT_MS / 1000} s`);
+          }
+        } catch {
+          /* the scan row could not be read: the normal limit applies */
+        }
+      } else if (mine?.lastState === 'extracted' && mine.lastAt) {
         // The rows were handed to the scan, which stores them AFTER the adapter returns. They count as stored only when the scan's own log
         // row for this source is newer than the extraction, has no error (a timeout, a failed insert and a failed match all write one) and
         // saw at least as many rows as the extraction kept. Otherwise extract again rather than wait for the page to change.
@@ -231,7 +262,7 @@ export async function runLocalBidSource(src: LocalBidSource, deps: PipelineDeps)
     x = await client.scrape({
       url: src.listUrl,
       formats: ['markdown', { type: 'json', schema: EXTRACT_SCHEMA as unknown as Record<string, unknown>, prompt: extractionPrompt(src) }],
-      timeoutMs: Math.min(30_000, left),
+      timeoutMs: Math.min(longTimeout ? EXTRACT_RETRY_TIMEOUT_MS : EXTRACT_TIMEOUT_MS, left),
       // the check call just fetched the page; reuse it for a few minutes instead of asking the agency's site a second time
       maxAgeMs: needExtract ? 0 : 600_000,
       deadlineMs: deadline,

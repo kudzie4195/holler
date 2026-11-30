@@ -10,8 +10,9 @@ import { CAT_V } from '@/lib/signals/mapping/version';
 import { businessTagFixEnabled, businessTradesForText, hasBusinessTypeList, trustedPoint, zipVerdict } from '@/lib/signals/mapping/business';
 import { isTriggerStage, permitStageOf, STAGE_STATUS_FRAGMENTS } from '@/lib/signals/stage';
 import { haversineMi, lookupZip } from '@/lib/geo';
-import { readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
+import { actualNamesPhrase, readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
 import { PROBATION_NOTE_PREFIX } from '@/lib/signals/probation-note';
+import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-record';
 import { cleanAddress } from '@/lib/contacts/sanitize';
 import { nycBlockAddress, nycBuildingAddress, nameBeforeStreet } from './nyc-address';
 import { createHash, randomUUID } from 'node:crypto';
@@ -803,6 +804,31 @@ export async function runStageQuery(ds: SocrataDataset, doFetch: typeof fetch, h
   }
 }
 
+/**
+ * Round 37: the newest date in a dataset (one row, one column), 'none' when it holds no row, null when it could not be read. Only after a
+ * probation dataset's own query returned no rows (newest-record.ts). Never throws.
+ */
+export async function newestSocrataRecord(ds: SocrataDataset, doFetch: typeof fetch, headers: Record<string, string>): Promise<string | null | 'none'> {
+  try {
+    const col = ds.queryDateField ?? ds.dateField;
+    const p = new URLSearchParams({ $select: col, $order: `${col} DESC`, $limit: '1' });
+    const res = await doFetch(`https://${ds.domain}/resource/${ds.datasetId}.json?${p.toString()}`, { headers, signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as unknown;
+    if (!Array.isArray(rows)) return null;
+    if (rows.length === 0) return 'none';
+    const v = (rows[0] as Record<string, unknown> | null)?.[col];
+    return typeof v === 'string' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Round 37: a probation source's whole paging loop (the scan stops it at 12 s). */
+export const PAGING_BUDGET_MS = 10_000;
+/** A further page is started only with this much of PAGING_BUDGET_MS left. */
+export const PAGE_START_LEFT_MS = 3_000;
+
 function pages(ds: Pick<SocrataDataset, 'maxPages'>): number {
   return Math.max(1, Math.min(ds.maxPages ?? 1, 6));
 }
@@ -844,10 +870,21 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
         const token = ctx.env.SOCRATA_APP_TOKEN ?? env.SOCRATA_APP_TOKEN;
         if (token) headers['X-App-Token'] = token;
         const body: unknown[] = [];
+        const startedMs = Date.now();
         for (let page = 0; page < pages(ds); page++) {
-          if (page > 0) query.set('$offset', String(page * LIMIT));
+          if (page > 0) {
+            // Round 37: a probation source gets the scan's 12 s (run.ts PROBATION_TIMEOUT_MS), and an adapter that runs over loses every row it
+            // read. So a further page starts only while at least PAGE_START_LEFT_MS of PAGING_BUDGET_MS is left, and each request is cut to
+            // what is left. Said as a row cap when it stops early, never silently.
+            if (ds.schemaUnverified && PAGING_BUDGET_MS - (Date.now() - startedMs) < PAGE_START_LEFT_MS) {
+              ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}, stopped at the time budget); older rows in the window were not read`);
+              break;
+            }
+            query.set('$offset', String(page * LIMIT));
+          }
           const url = `https://${ds.domain}/resource/${ds.datasetId}.json?${query.toString()}`;
-          const res = await ctx.fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+          const reqTimeout = ds.schemaUnverified && page > 0 ? Math.min(timeoutMs, Math.max(1000, PAGING_BUDGET_MS - (Date.now() - startedMs))) : timeoutMs;
+          const res = await ctx.fetch(url, { headers, signal: AbortSignal.timeout(reqTimeout) });
           if (!res.ok) {
             if (ds.schemaUnverified && res.status === 400) {
               // Socrata answers 400 for a column it does not have ($select, $order): that is the schema, said as such (column names only).
@@ -858,7 +895,8 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
               } catch {
                 /* the status is enough */
               }
-              ctx.log(`error: schema mismatch: the portal refused the column list (${ds.id}: HTTP 400${msg ? `; ${msg}` : ''})`);
+              const columns = await datasetColumnNames(ds, ctx.fetch, headers, ctx.now ?? new Date());
+              ctx.log(socrataRefusedLine(ds, columns, [...socrataSelectColumns(ds), ds.dateField], msg));
             } else ctx.log(`${ds.id}: HTTP ${res.status}`);
             if (page === 0) return [];
             break; // keep the pages already read
@@ -892,14 +930,17 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
             ctx.log(`error: parsed 0 of ${report.rows} rows, shape may have changed (${ds.id})`);
           } else if (report.keptOut && report.keptOut === report.shapeOk) {
             // Review fix P1-1: every row was dropped by the keep rule (organisation type, NAICS, new-business flag): said as such.
-            ctx.log(`${ds.id}: ${report.rows} rows read, all dropped by the keep rule`);
+            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, all dropped by the keep rule`) : `${ds.id}: ${report.rows} rows read, all dropped by the keep rule`);
           } else if (report.tooOld && report.tooOld === report.shapeOk) {
             // Review P2-D: every row is older than the age limit (a republished dataset, or a feed that stopped): broken, not quiet.
             ctx.log(`error: ${ds.id}: no rows in the last ${ds.maxRecordAgeDays} days: newest is ${(report.newestTooOld ?? '').slice(0, 10)} (${report.rows} rows read)`);
           } else {
             // Rows look right but none map to a trade (or none failed): a quiet window, not a broken source.
-            ctx.log(`${ds.id}: ${report.rows} rows, 0 matched a trade`);
+            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, none kept (${report.shapeOk} readable, 0 matched a trade or the keep rule)`) : `${ds.id}: ${report.rows} rows, 0 matched a trade`);
           }
+        } else if (ds.probation && body.length === 0 && Date.now() - startedMs < 12_000 - NEWEST_MIN_LEFT_MS - 3000) {
+          // Round 37: no row at all in the window. One tiny read of the newest date tells a quiet window from a feed that stopped.
+          ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', await newestSocrataRecord(ds, ctx.fetch, headers)));
         }
         if (ctx.stageTracking && ds.stageQuery) {
           const extra = await fetchStageRows(ds, ctx, headers);
@@ -914,6 +955,67 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
       }
     },
   };
+}
+
+
+/**
+ * Round 37: what a Socrata dataset really has. One GET of the dataset's own metadata (https://<host>/api/views/<id>.json, the open-data
+ * platform's documented endpoint on the host the data query already goes to), made ONLY after the portal refused a column list with a 400,
+ * so a working source never makes it. Column names (fieldName) only, system columns skipped. Cached 6 hours per dataset, failures too,
+ * so a broken source costs at most one extra request per 6 hours however many of its ids share the dataset.
+ */
+const VIEW_CACHE_MS = 6 * 3_600_000;
+const viewCache = new Map<string, { at: number; names: string[] | null; why?: string }>();
+
+/** Test hook: forget the cached column lists. */
+export function resetSocrataViewCache(): void {
+  viewCache.clear();
+}
+
+export async function datasetColumnNames(ds: Pick<SocrataDataset, 'domain' | 'datasetId'>, doFetch: typeof fetch, headers: Record<string, string>, now: Date = new Date()): Promise<{ names: string[] | null; why?: string }> {
+  const key = `${ds.domain}/${ds.datasetId}`;
+  const hit = viewCache.get(key);
+  if (hit && now.getTime() - hit.at < VIEW_CACHE_MS) return { names: hit.names, ...(hit.why ? { why: hit.why } : {}) };
+  let names: string[] | null = null;
+  let why: string | undefined;
+  try {
+    const res = await doFetch(`https://${ds.domain}/api/views/${ds.datasetId}.json`, { headers, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) why = `HTTP ${res.status}`;
+    else {
+      const body = (await res.json()) as { columns?: { fieldName?: unknown }[] } | null;
+      const cols = body && Array.isArray(body.columns) ? body.columns : null;
+      if (!cols) why = 'no column list in the answer';
+      else {
+        names = cols.map((c) => (typeof c?.fieldName === 'string' ? c.fieldName : '')).filter((n) => n && !n.startsWith(':') && !n.startsWith('@'));
+        if (names.length === 0) {
+          names = null;
+          why = 'no column list in the answer';
+        }
+      }
+    }
+  } catch (e) {
+    why = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timed out' : 'the request could not be made';
+  }
+  viewCache.set(key, { at: now.getTime(), names, ...(why ? { why } : {}) });
+  return { names, ...(why ? { why } : {}) };
+}
+
+/**
+ * Round 37: the self-describing 400 line. With the dataset's real columns: "error: schema mismatch: the portal refused the column list;
+ * expected a, b; the dataset now has: x, y, z (id: HTTP 400; <portal message>)". Without them the line is the one it always was, plus the
+ * reason the list could not be read inside the parenthesis. The names come before the parenthesis that names the source (the owner email
+ * cuts that parenthesis). Names only: the portal's message is already reduced to words.
+ */
+export function socrataRefusedLine(ds: Pick<SocrataDataset, 'id'>, columns: { names: string[] | null; why?: string }, asked: readonly string[], portalMsg: string, what = ''): string {
+  const missing = columns.names ? asked.filter((c) => c && !c.startsWith(':') && !columns.names!.includes(c)) : [];
+  const parts = ['the portal refused the column list'];
+  if (columns.names) {
+    if (missing.length) parts.push(`expected ${[...new Set(missing)].join(', ')}`);
+    const has = actualNamesPhrase('dataset', columns.names, missing);
+    if (has) parts.push(has);
+  }
+  const tail = [`HTTP 400`, portalMsg, columns.names ? '' : `column list not readable: ${columns.why ?? 'no answer'}`].filter(Boolean).join('; ');
+  return `error: schema mismatch: ${parts.join('; ')} (${ds.id}${what ? ` ${what}` : ''}: ${tail})`;
 }
 
 /** The columns a dataset reads (id, date, title, text, summary, address, zip, coordinates, status, contacts, value), for $select. */

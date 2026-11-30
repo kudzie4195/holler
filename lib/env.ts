@@ -64,6 +64,7 @@ export const ENV_KEYS = [
   'HOLLER_STALE_SOURCE_RULE_ENABLED',
   'HOLLER_FOLLOWUP_FILTER_ENABLED',
   'HOLLER_PW_RULES_ENABLED',
+  'HOLLER_USASPENDING_WINDOW_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -161,6 +162,8 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_FOLLOWUP_FILTER_ENABLED: process.env.HOLLER_FOLLOWUP_FILTER_ENABLED,
   // Round 35: the pressure-washing rule set for a member with House cleaning AND Siding and gutters (lib/signals/lead-rules.ts pwRuleOf). Inlined at build (lib/build-switches.ts).
   HOLLER_PW_RULES_ENABLED: process.env.HOLLER_PW_RULES_ENABLED,
+  // Round 37: the USAspending request always covers at least the last 3 days of last_modified_date (lib/signals/usaspending-switch.ts). Server only; read at call time there. Off unless 1, true, on or yes.
+  HOLLER_USASPENDING_WINDOW_ENABLED: process.env.HOLLER_USASPENDING_WINDOW_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

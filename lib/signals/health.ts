@@ -1,4 +1,5 @@
 import type { Db } from './store';
+import { isSchemaLine, SCHEMA_ERROR_MAX } from './schema-check';
 
 /**
  * Per-source delivery health. Pure rules (computeStatus) plus the small amount of glue the scan and the admin routes share.
@@ -196,7 +197,8 @@ export function sanitizeHealthError(err: unknown): string | null {
   s = s.replace(/\+?\d[\d\s().-]{6,}\d/g, '[redacted]');
   s = s.replace(/\s+/g, ' ').trim();
   if (!s) return 'error';
-  return s.slice(0, HEALTH_ERROR_MAX);
+  // Round 37: a schema mismatch line lists the real column names (names only), so it keeps its longer cap.
+  return s.slice(0, isSchemaLine(s) ? SCHEMA_ERROR_MAX : HEALTH_ERROR_MAX);
 }
 
 export interface RunOutcome {

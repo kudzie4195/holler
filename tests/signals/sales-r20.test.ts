@@ -377,7 +377,7 @@ describe('fail safe: each failure is its own check state, never "ok"', () => {
   it('schema mismatch: the portal refuses the column list (Socrata 400)', async () => {
     const { src, health } = await runOnce('socrata-cook-sales', (u) => (u.includes('wvhk-k5uv') ? { status: 400, body: { message: 'No such column: sale_price' } } : undefined));
     expect(src.status).toBe('error');
-    expect(src.error).toMatch(/^error: schema mismatch: the portal refused the column list \(socrata-cook-sales: HTTP 400\)/);
+    expect(src.error).toMatch(/^error: schema mismatch: the portal refused the column list \(socrata-cook-sales: HTTP 400; column list not readable: HTTP 400\)/);
     expect(probationCheck(health)).toBe('schema_mismatch');
   });
 
