@@ -64,6 +64,10 @@ export const ENV_KEYS = [
   'HOLLER_STALE_SOURCE_RULE_ENABLED',
   'HOLLER_FOLLOWUP_FILTER_ENABLED',
   'HOLLER_PW_RULES_ENABLED',
+  'HOLLER_BID_INBOX_ENABLED',
+  'HOLLER_BID_INBOX_ADDRESS',
+  'HOLLER_BID_INBOX_WEBHOOK_SECRET',
+  'HOLLER_BID_INBOX_SIGNUP_DATE',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -161,6 +165,15 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_FOLLOWUP_FILTER_ENABLED: process.env.HOLLER_FOLLOWUP_FILTER_ENABLED,
   // Round 35: the pressure-washing rule set for a member with House cleaning AND Siding and gutters (lib/signals/lead-rules.ts pwRuleOf). Inlined at build (lib/build-switches.ts).
   HOLLER_PW_RULES_ENABLED: process.env.HOLLER_PW_RULES_ENABLED,
+  // Round 37: the bid inbox (lib/signals/bid-inbox). The four below are read again from process.env at call time there (flag.ts, deps.ts); server code only.
+  // The switch: off unless 1, true, on or yes. Off: POST /api/inbound/bids and /app/owner/bids/inbox answer 404 and nothing is stored.
+  HOLLER_BID_INBOX_ENABLED: process.env.HOLLER_BID_INBOX_ENABLED,
+  // The address the alerts are sent to (planned: bids@in.localholler.com, a subdomain, so the main domain's mail is untouched).
+  HOLLER_BID_INBOX_ADDRESS: process.env.HOLLER_BID_INBOX_ADDRESS,
+  // The signing secret of the inbound webhook (Resend's whsec_... secret, or the secret a forwarder signs with). A secret: never logged.
+  HOLLER_BID_INBOX_WEBHOOK_SECRET: process.env.HOLLER_BID_INBOX_WEBHOOK_SECRET,
+  // Optional YYYY-MM-DD: the day the alert sign-ups were made; starts the 21 day quiet clock for a source that has never sent anything.
+  HOLLER_BID_INBOX_SIGNUP_DATE: process.env.HOLLER_BID_INBOX_SIGNUP_DATE,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

@@ -6,6 +6,7 @@ import { Input } from '@/components/input';
 import { Notice } from '@/components/notice';
 import { Select } from '@/components/select';
 import { addManualBidAction, type QuickAddState } from './actions';
+import { inboxDraftAction } from './inbox/actions';
 
 const FIELD_OF: Record<string, string> = {
   bad_url: 'url',
@@ -27,22 +28,36 @@ const FIELD_OF: Record<string, string> = {
   no_trade: 'trade',
 };
 
-export function QuickAddForm({ trades }: { trades: Array<{ id: string; label: string }> }) {
-  const [state, action, pending] = useActionState<QuickAddState, FormData>(addManualBidAction, null);
+/**
+ * The quick-add form. Round 37: the bid inbox shows one per draft (`inboxId`, `initial` = the draft's fields): the same fields, the same
+ * preview and the same publish, posted to the inbox action, which publishes through quick add and then marks the draft published.
+ */
+export function QuickAddForm({ trades, inboxId, initial }: { trades: Array<{ id: string; label: string }>; inboxId?: number; initial?: Record<string, string> }) {
+  const [state, action, pending] = useActionState<QuickAddState, FormData>(inboxId ? inboxDraftAction : addManualBidAction, null);
   const errField = state && !state.ok && state.field ? FIELD_OF[state.field] : undefined;
   const err = (name: string) => (state && !state.ok && errField === name ? state.error : null);
   const today = new Date().toISOString().slice(0, 10);
   // After a refusal or a preview the form is remounted (key) with what was typed, so nothing has to be entered again.
-  const v = (state && (!state.ok || state.step === 'preview') ? state.values : undefined) ?? {};
+  const v = (state && (!state.ok || state.step === 'preview') ? state.values : undefined) ?? initial ?? {};
   const preview = state && state.ok && state.step === 'preview' ? state : null;
   const done = state && state.ok && state.step === 'done' ? state : null;
+  if (inboxId && done) {
+    return (
+      <Notice tone="success" role="status">
+        Published &ldquo;{done.title}&rdquo; from {done.agency} ({done.trades.join(', ')}), linking to {done.host}. Matched to {done.matched} member
+        {done.matched === 1 ? '' : 's'}. Added by mistake? Retire it on the Quick add page.
+        {done.note ? ` ${done.note}` : ''}
+      </Notice>
+    );
+  }
   return (
-    <form key={state?.n ?? 0} action={action} className="mt-8 flex flex-col gap-5" noValidate>
+    <form key={state?.n ?? 0} action={action} className={inboxId ? 'mt-3 flex flex-col gap-5' : 'mt-8 flex flex-col gap-5'} noValidate>
+      {inboxId ? <input type="hidden" name="inboxId" value={inboxId} /> : null}
       <Input label="Link to the bid (https only)" name="url" defaultValue={v.url} type="url" inputMode="url" required placeholder="https://mariettaga.gov/Bids.aspx?bidID=123" error={err('url')} hint="The bid's own page if it has one; the agency's list page otherwise (then add the solicitation number)." />
       <Input label="Title" name="title" defaultValue={v.title} required maxLength={300} error={err('title')} />
       <Input label="Agency" name="agency" defaultValue={v.agency} required maxLength={200} placeholder="City of Marietta" error={err('agency')} />
       <Input label="Solicitation number (optional)" name="solicitationId" defaultValue={v.solicitationId} maxLength={80} placeholder="RFP 26-014" error={err('solicitationId')} hint="Used to catch the same bid added twice." />
-      <Input label="Due date" name="dueDate" defaultValue={v.dueDate} type="date" required min={today} error={err('dueDate')} hint="A date in the past is refused. A date alone closes at 11:59 PM in the agency's state." />
+      <Input label="Due date" name="dueDate" defaultValue={v.dueDate} type={inboxId ? 'text' : 'date'} required min={inboxId ? undefined : today} placeholder={inboxId ? '2026-12-10 14:00' : undefined} error={err('dueDate')} hint="A date in the past is refused. A date alone closes at 11:59 PM in the agency's state." />
       <Input label="Place: ZIP or City, ST" name="place" defaultValue={v.place} required maxLength={80} placeholder="30060 or Marietta, GA" error={err('place')} hint="Placed at the ZIP or city centre (block level), never a street address." />
       <Select label="Trade (optional)" name="trade" defaultValue={v.trade ?? ''} error={err('trade')} hint="Leave on automatic to let the title decide, as for every bid.">
         <option value="">Automatic (from the title)</option>
