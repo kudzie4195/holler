@@ -51,6 +51,8 @@ export interface SaleJoin {
 export interface SaleDataset {
   /** Adapter id and signal `source`. The prefix says the platform (socrata-, arcgis-, carto-). */
   id: string;
+  /** Round 37: pages of SALE_PAGE rows read per run (default SALE_MAX_PAGES). A further page is read only while the time budget has room. */
+  maxPages?: number;
   platform: SalePlatform;
   metro: SaleMetro;
   /** Where the source lives, for the metro scorecard (lib/admin/metros.ts sourcePlaces). */
@@ -235,7 +237,8 @@ export const SALES_DATASETS: SaleDataset[] = [
       sortFields: ['borough', 'block', 'lot'],
       verifiedUrl: `https://data.cityofnewyork.us/api/views/${NYC_ACRIS_LEGALS}.json`,
     },
-    lookbackDays: 45, classOf: nycClassOf, cadenceMinutes: 720,
+    // Round 37: 2 pages (1,000 deeds) were full every run ("row cap reached: 1106 rows read (limit 1000)"). Four pages, stopped early by the time budget.
+    lookbackDays: 45, maxPages: 4, classOf: nycClassOf, cadenceMinutes: 720,
     verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: `https://data.cityofnewyork.us/api/views/${NYC_ACRIS_MASTER}.json`,
     sourceUrl: 'https://data.cityofnewyork.us/d/bnx9-e6tj', checkedOn: CHECKED, fieldSource: 'assumed',

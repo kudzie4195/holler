@@ -4,6 +4,7 @@ import type { Adapter, AdapterContext, SignalInput } from '@/lib/signals/types';
 import { env } from '@/lib/env';
 import { findCity, naicsToCategories, normalizeState } from './usaspending';
 import { storedSetAside } from '@/lib/signals/sam-notice';
+import { actualNamesPhrase } from '@/lib/signals/schema-check';
 
 /**
  * SAM.gov Get Opportunities Public API v2.
@@ -56,35 +57,107 @@ function isoFromPosted(v: unknown, bareAt: '00:00:00' | '12:00:00' = '00:00:00')
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-/** Pure parser for a SAM opportunities response. Drops award notices and anything outside our trades. */
-export function parseSam(raw: unknown): SignalInput[] {
+/**
+ * What happened to every notice of one response (round 37). `rows` is the notices in the response; `usable` those with an id and a title;
+ * the `dropped` counts say why the rest were left out by Holler's own rules, so a response that parses to nothing can be told apart:
+ *  - a QUIET window: every notice was dropped by a rule that is Holler's own choice (an award, a goods purchase, a NAICS outside the trades),
+ *    which is what a weekend of automated supply buys looks like;
+ *  - a CHANGED SHAPE: a field the parser needs is missing, null or empty on SAM_SHAPE_SHARE (30%) or more of the notices (no id or title,
+ *    no type, naicsCode or postedDate, or in-trade notices with no state of performance). One odd notice (a military mail code, say) cannot
+ *    hide it: the share is of the notices that could have carried the field, not "all of them".
+ * `seen` counts the notices that carry each key WITH a value (a key set to null or "" counts as missing).
+ */
+export interface SamParseReport {
+  items: SignalInput[];
+  rows: number;
+  usable: number;
+  dropped: { noIdTitle: number; notice: number; supply: number; offTrade: number; noPlace: number; error: number };
+  /** notices that passed the id, type, supply and trade rules (they would be stored if the place of performance reads) */
+  inTrade: number;
+  /** of those, the notices with no state of performance at all (key gone, null, or no state in it) */
+  inTradeNoPlace: number;
+  seen: { type: number; naicsCode: number; placeOfPerformance: number; postedDate: number };
+  /** key names of the first notice (names only, at most 40) */
+  firstKeys: string[];
+}
+
+/** A key that carries something: not missing, not null, not an empty string, not an empty object. */
+function hasValue(v: unknown): boolean {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'string') return v.trim() !== '';
+  if (isObj(v)) return Object.keys(v).length > 0;
+  return true;
+}
+
+function samKeyNames(v: unknown, cap = 40): string[] {
+  return isObj(v) ? Object.keys(v).filter((k) => /^[A-Za-z_][\w.-]{0,40}$/.test(k)).slice(0, cap) : [];
+}
+
+/** Pure parser for a SAM opportunities response, with the reasons. Drops award notices and anything outside our trades. Never throws. */
+export function parseSamReport(raw: unknown): SamParseReport {
+  const rep: SamParseReport = {
+    items: [],
+    rows: 0,
+    usable: 0,
+    dropped: { noIdTitle: 0, notice: 0, supply: 0, offTrade: 0, noPlace: 0, error: 0 },
+    inTrade: 0,
+    inTradeNoPlace: 0,
+    seen: { type: 0, naicsCode: 0, placeOfPerformance: 0, postedDate: 0 },
+    firstKeys: [],
+  };
   try {
     const data = isObj(raw) ? raw.opportunitiesData : null;
-    if (!Array.isArray(data)) return [];
-    const out: SignalInput[] = [];
+    if (!Array.isArray(data)) return rep;
+    rep.rows = data.length;
+    rep.firstKeys = samKeyNames(data.find(isObj));
+    const out = rep.items;
     for (const item of data) {
       try {
-        if (!isObj(item)) continue;
+        if (!isObj(item)) {
+          rep.dropped.noIdTitle++;
+          continue;
+        }
+        if (hasValue(item.type)) rep.seen.type++;
+        if (hasValue(item.naicsCode)) rep.seen.naicsCode++;
+        if (hasValue(item.placeOfPerformance)) rep.seen.placeOfPerformance++;
+        if (hasValue(item.postedDate)) rep.seen.postedDate++;
         const noticeId = str(item.noticeId);
         const title = str(item.title);
-        if (!noticeId || !title) continue;
+        if (!noticeId || !title) {
+          rep.dropped.noIdTitle++;
+          continue;
+        }
+        rep.usable++;
         const type = str(item.type);
-        if (/award|justification|special notice|sale of surplus/i.test(type)) continue;
+        if (/award|justification|special notice|sale of surplus/i.test(type)) {
+          rep.dropped.notice++;
+          continue;
+        }
 
         const naics = str(item.naicsCode);
         // Supply buys are not jobs for a local trade: goods NAICS (manufacturing 31-33, wholesale 42, retail 44-45)
         // or a numeric federal supply class prefix in the title ("36--GENERATOR", "49--REPAIR KIT"). Service codes are letters.
-        if (isSupplyBuy(naics, title)) continue;
+        if (isSupplyBuy(naics, title)) {
+          rep.dropped.supply++;
+          continue;
+        }
         let categories = naicsToCategories(naics);
         // A NAICS outside Holler's trades (equipment rental 5324, elevator 238290, ...) is not a local-trade job: no title guessing.
-        if (naics && categories.length === 0) continue;
+        if (naics && categories.length === 0) {
+          rep.dropped.offTrade++;
+          continue;
+        }
         // Federal custodial contracts are commercial janitorial work, never a house cleaner's job.
         categories = categories.filter((c) => c !== 'cleaning');
         // NAICS 561730 (landscaping services) also covers snow removal contracts: the title decides.
         if (/\bsnow\b/i.test(title)) categories = ['snow-removal'];
         if (categories.length === 0) categories = classifyText(title);
-        if (categories.length === 0) continue;
+        if (categories.length === 0) {
+          rep.dropped.offTrade++;
+          continue;
+        }
 
+        rep.inTrade++;
         const pop = isObj(item.placeOfPerformance) ? item.placeOfPerformance : {};
         // Place of performance only. The contracting office is often in another state (a Mobile, AL office buying for Tyndall AFB,
         // FL), so its city never stands in for where the work is. No state of performance: the work cannot be placed, skip it.
@@ -92,7 +165,12 @@ export function parseSam(raw: unknown): SignalInput[] {
         const cityN = /[A-Za-z]/.test(rawCity) ? rawCity : ''; // "0" and other codes are not a city
         const stateN = nameOrCode(pop.state);
         const stateCode = normalizeState(stateN.code) ?? normalizeState(stateN.name);
-        if (!stateCode || !US_STATES.has(stateCode)) continue; // AE/AP/AA military mail codes and abroad are not local work
+        if (!stateCode || !US_STATES.has(stateCode)) {
+          // AE/AP/AA military mail codes and abroad are not local work. Only "no state at all" counts toward a possible shape change.
+          rep.dropped.noPlace++;
+          if (!stateN.code && !stateN.name) rep.inTradeNoPlace++;
+          continue;
+        }
         const city = findCity(cityN, stateCode);
         const zip = str(pop.zip).slice(0, 5) || null;
         const posted = isoFromPosted(item.postedDate);
@@ -132,12 +210,68 @@ export function parseSam(raw: unknown): SignalInput[] {
         });
       } catch {
         // skip malformed notice
+        rep.dropped.error++;
       }
     }
-    return out;
+    return rep;
   } catch {
-    return [];
+    return rep;
   }
+}
+
+/** Pure parser for a SAM opportunities response. Drops award notices and anything outside our trades. */
+export function parseSam(raw: unknown): SignalInput[] {
+  return parseSamReport(raw).items;
+}
+
+/** Fewest in-trade notices that can show the place of performance moved (a quiet weekend has two or three in-trade notices at most). */
+export const SAM_PLACE_SHAPE_MIN = 3;
+/** Fewest usable notices before the share of a missing key means anything. */
+export const SAM_SHAPE_MIN_NOTICES = 10;
+/** A key missing or null on this share of the notices that could carry it is a changed shape (not only when it is missing on all of them). */
+export const SAM_SHAPE_SHARE = 0.3;
+/** A response this large that parses to nothing is checked for a changed shape (a small one may simply hold nothing for us). */
+export const SAM_LARGE_PAGE = 25;
+
+/**
+ * Is a response that parsed to nothing a CHANGED SHAPE (returns what is wrong, in words and names only) or a QUIET window (null)?
+ * Called only when rows came back and none parsed. A quiet window is the common case at a weekend: the notices are mostly automated goods
+ * purchases and awards, all of which Holler drops on purpose. Round 37 review: the test is a share (30%) of the notices that could carry a
+ * field, so one notice that is genuinely outside the US, or a few notices that still have the field, cannot mask a field that moved.
+ */
+export function samShapeProblem(rep: SamParseReport): string | null {
+  if (rep.rows === 0 || rep.items.length > 0) return null;
+  if (rep.usable === 0) return 'no notice has both noticeId and title';
+  if (rep.rows >= SAM_LARGE_PAGE) {
+    const bad: string[] = [];
+    if (rep.usable >= SAM_SHAPE_MIN_NOTICES) {
+      for (const k of ['type', 'naicsCode', 'postedDate'] as const) {
+        const missing = rep.usable - rep.seen[k];
+        if (missing === rep.usable) bad.push(`no notice has ${k}`);
+        else if (missing / rep.usable >= SAM_SHAPE_SHARE) bad.push(`${k} is missing or null on ${missing} of ${rep.usable} notices`);
+      }
+    }
+    if (rep.inTrade >= SAM_PLACE_SHAPE_MIN && rep.inTradeNoPlace / rep.inTrade >= SAM_SHAPE_SHARE) {
+      bad.push(`${rep.inTradeNoPlace} of ${rep.inTrade} in-trade notices have no state in placeOfPerformance`);
+    }
+    if (bad.length) return bad.join('; ');
+  }
+  return null;
+}
+
+/** "none for our trades (120 goods purchases, 30 awards or special notices, 38 outside our trades, 2 outside the US)": the quiet-window line's reasons. */
+export function samQuietReasons(rep: SamParseReport): string {
+  const d = rep.dropped;
+  return [
+    d.supply && `${d.supply} goods purchases`,
+    d.notice && `${d.notice} awards or special notices`,
+    d.offTrade && `${d.offTrade} outside our trades`,
+    d.noPlace && `${d.noPlace} with no US place of performance`,
+    d.noIdTitle && `${d.noIdTitle} without an id or title`,
+    d.error && `${d.error} unreadable`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 function mdY(d: Date): string {
@@ -210,10 +344,18 @@ const sam: Adapter = {
           ctx.log(`error: sam-gov response has no opportunitiesData array, wrapper may have changed (top-level keys: ${keys})`);
           break;
         }
-        const parsed = parseSam(json);
-        // Most notices are outside our trades, so a small page may legitimately parse to nothing; a large page cannot.
-        if (stats.rows > 0 && (stats.usable === 0 || (stats.rows >= 25 && parsed.length === 0))) {
-          ctx.log(`error: parsed 0 of ${stats.rows} rows, shape may have changed`);
+        const rep = parseSamReport(json);
+        const parsed = rep.items;
+        // Most notices are outside our trades, so a page may legitimately parse to nothing. It is a changed shape only when a field the parser
+        // needs is gone (samShapeProblem); otherwise it is a quiet window and says so without the word "error" (a weekend of goods purchases).
+        if (stats.rows > 0 && parsed.length === 0 && (stats.usable === 0 || stats.rows >= SAM_LARGE_PAGE)) {
+          const problem = samShapeProblem(rep);
+          if (problem) {
+            const keys = actualNamesPhrase('first notice', rep.firstKeys);
+            ctx.log(`error: parsed 0 of ${stats.rows} rows, shape may have changed: ${problem}${keys ? `; ${keys}` : ''}`);
+          } else {
+            ctx.log(`sam-gov: ${stats.rows} notices read, none for our trades (${samQuietReasons(rep)})`);
+          }
         }
         all.push(...parsed);
         const total = Number(json?.totalRecords);

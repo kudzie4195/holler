@@ -226,12 +226,14 @@ describe('SAM failure modes and paging', () => {
   });
   it('rows with no noticeId/title log the silent-empty error', async () => {
     const r = await run(samAdapters[0], () => new Response(JSON.stringify({ totalRecords: 2, opportunitiesData: [{ id: 'a' }, { id: 'b' }] }), { status: 200 }), env);
-    expect(r.logs).toContain('error: parsed 0 of 2 rows, shape may have changed');
+    expect(r.logs).toHaveLength(1);
+    expect(r.logs[0]).toMatch(/^error: parsed 0 of 2 rows, shape may have changed: no notice has both noticeId and title; the first notice now has: id$/);
   });
-  it('25 or more well-formed notices that all fall outside our trades is an error; a handful is quiet', async () => {
+  it('25 or more well-formed notices that all fall outside our trades is a quiet window (round 37), not a changed shape; a handful logs nothing', async () => {
     const mk = (n: number) => Array.from({ length: n }, (_, i) => ({ noticeId: `n${i}`, title: 'Software license renewal', type: 'Solicitation', naicsCode: '511210', postedDate: '2026-11-14', placeOfPerformance: { state: { code: 'VA' } } }));
     const big = await run(samAdapters[0], () => new Response(JSON.stringify({ totalRecords: 30, opportunitiesData: mk(30) }), { status: 200 }), env);
-    expect(big.logs.some((l) => /parsed 0 of 30 rows/.test(l))).toBe(true);
+    expect(big.logs).toEqual(['sam-gov: 30 notices read, none for our trades (30 outside our trades)']);
+    expect(big.logs.some((l) => ERROR_LIKE.test(l))).toBe(false);
     const small = await run(samAdapters[0], () => new Response(JSON.stringify({ totalRecords: 3, opportunitiesData: mk(3) }), { status: 200 }), env);
     expect(small.logs).toEqual([]);
   });

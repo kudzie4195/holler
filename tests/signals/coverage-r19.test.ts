@@ -356,7 +356,8 @@ describe('Dallas permits (e7gq-4sah): issued_date is TEXT (MM/DD/YY)', () => {
   it('the query never compares issued_date: it filters and orders on the system column :updated_at', () => {
     const q = buildSocrataQuery(dallas, NOW);
     expect(q.get('$where')).toBe(":updated_at > '2026-11-15T12:00:00'");
-    expect(q.get('$order')).toBe(':updated_at DESC');
+    // Round 37: Dallas reads up to six pages, so the order carries the id as a tiebreak (the shared multi-page rule), still never issued_date.
+    expect(q.get('$order')).toBe(':updated_at DESC, permit_number');
     expect(`${q.get('$where')} ${q.get('$order')}`).not.toMatch(/issued_date/);
   });
 
@@ -813,7 +814,7 @@ describe('review P2-D: Dallas rows that are all older than the window', () => {
     const f = new FakeDb({ holler_profiles: PROFILES });
     const r = await runScan({ now: NOW, adapters: [adapterOf('socrata-dallas-permits')], fetchImpl: doFetch }, asDb(f));
     expect(r.sources[0].status).toBe('error');
-    expect(r.sources[0].error).toContain('socrata-dallas-permits: no rows in the last 30 days: newest is 2018-03-15 (500 rows read)');
+    expect(r.sources[0].error).toContain('socrata-dallas-permits: no rows in the last 30 days: newest is 2018-03-15 (3000 rows read)');
     expect(r.sources[0].logs.join(' ')).not.toMatch(/0 matched a trade/);
     expect(f.tables.holler_source_samples ?? []).toEqual([]);
     const h = f.tables.holler_source_health.find((x) => x.source === 'socrata-dallas-permits')!;
@@ -850,18 +851,18 @@ describe('review P2-F: a full page is reported (row cap), never silent', () => {
     }
   });
 
-  it('Dallas: a full page of 500 is noted too', async () => {
+  it('Dallas: a full run of six pages (3000 rows, round 37) is noted too', async () => {
     const rows = Array.from({ length: 500 }, (_, i) => ({ ...DALLAS_ROW, permit_number: `N-${i}` }));
     const { fetch: doFetch } = portal({}, rows);
     const f = new FakeDb({ holler_profiles: PROFILES });
     const r = await runScan({ now: NOW, adapters: [adapterOf('socrata-dallas-permits')], fetchImpl: doFetch }, asDb(f));
-    expect(r.sources[0].note).toMatch(/row cap reached: 500 rows read \(limit 500\)/);
+    expect(r.sources[0].note).toMatch(/row cap reached: 3000 rows read \(limit 3000\)/);
   });
 
   it('the probe counts the window against the row cap; the sources report shows the note', async () => {
     const { fetch: doFetch } = portal({ 'arcgis-tempe-permits': { count: 1200 } }, [DALLAS_ROW], 1500);
     expect(await runCoverageProbe('arcgis-tempe-permits', doFetch, NOW)).toMatchObject({ windowCount: 1200, rowCap: 500, rowCapNote: 'row cap reached: 1200 rows in the window, 700 would not be read per run' });
-    expect(await runCoverageProbe('socrata-dallas-permits', doFetch, NOW)).toMatchObject({ windowCount: 1500, rowCap: 500 });
+    expect(await runCoverageProbe('socrata-dallas-permits', doFetch, NOW)).toMatchObject({ windowCount: 1500, rowCap: 3000 });
     const rows = probationOverview(
       [{ id: 'arcgis-tempe-permits', probation: true }],
       [{ source: 'arcgis-tempe-permits', last_run_at: NOW.toISOString(), last_success_at: NOW.toISOString(), last_error: null, last_record_at: NOW.toISOString() }],
@@ -956,7 +957,8 @@ describe('review P3 items', () => {
     const bad = portal({}, 'error');
     const x = ctx(bad.fetch);
     expect(await buildSocrataAdapter(dallas).fetch(x.c)).toEqual([]);
-    expect(x.logs.join(' ')).toMatch(/^error: schema mismatch: the portal refused the column list \(socrata-dallas-permits: HTTP 400; No such column: issued_date\)/);
+    // Round 37: the 400 is followed by one read of the dataset's own column list, so the line says what the dataset has.
+    expect(x.logs.join(' ')).toMatch(/^error: schema mismatch: the portal refused the column list; the dataset now has: .*issued_date.* \(socrata-dallas-permits: HTTP 400; No such column: issued_date\)/);
   });
 });
 

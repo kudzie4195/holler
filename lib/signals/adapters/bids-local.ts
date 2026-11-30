@@ -15,6 +15,11 @@ import { runLocalBidSource, type PipelineDeps, type PipelineReport } from '@/lib
 export const LOCAL_BIDS_CADENCE_MINUTES = 1440;
 
 export function logLine(src: LocalBidSource, r: PipelineReport): string {
+  // Round 37: robots.txt that disallows the page, or cannot be read, stops the source for good and writes no ledger row, so a plain
+  // "skipped" line left bids-dunwoody silent from 2026-11-24 on. It is said as the error it is (page-watch.ts does the same).
+  if (r.status === 'skipped' && (r.reason === 'robots_disallowed' || r.reason === 'robots_unreachable')) {
+    return `error: ${src.id}: ${r.reason} (${r.reason === 'robots_disallowed' ? 'the agency robots.txt disallows the page' : 'the agency robots.txt could not be read, so the page is not fetched'})`;
+  }
   if (r.status === 'skipped') return `${src.id}: skipped, ${r.reason ?? 'not run'}${r.notes.length ? ` (${r.notes[0]})` : ''}`;
   if (r.status === 'unchanged') return `${src.id}: page unchanged, ${r.creditsEstimated} credit${r.creditsEstimated === 1 ? '' : 's'}`;
   if (r.status === 'error') return `error: ${src.id}: ${r.reason ?? 'failed'}${r.error ? ` (${r.error.code}${r.error.status ? ` ${r.error.status}` : ''})` : ''}`;

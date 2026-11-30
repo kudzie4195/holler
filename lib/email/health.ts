@@ -9,6 +9,8 @@ import { isProbationNote } from '../signals/probation-note';
 import { agePhrase, STATE_LABEL, type SourceStateSummary } from '../signals/source-state';
 import { firecrawlLines, type FirecrawlHealth } from '../firecrawl/health';
 import { trialCheckLine, type TrialDbCheck } from '../auth/trial-check';
+import { isSchemaLine, SCHEMA_ERROR_MAX } from '../signals/schema-check';
+import type { BidInboxHealth } from '../signals/bid-inbox/health';
 
 export interface HealthAdapter {
   id: string;
@@ -81,6 +83,12 @@ export interface HealthReport {
    * subject (review r2 R6).
    */
   trialCheck?: TrialDbCheck | null;
+  /**
+   * The bid inbox (round 37, lib/signals/bid-inbox/health.ts): e-mails waiting, sources quiet for 21+ days, webhook failures in the last day.
+   * Attached by the route only while HOLLER_BID_INBOX_ENABLED is on; absent (null) otherwise. When present its lines are ALWAYS printed
+   * (a count of zero is a line too), and a read error, a webhook failure or a silent inbox is added to the subject.
+   */
+  bidInbox?: BidInboxHealth | null;
 }
 
 const MIN = 60_000;
@@ -127,6 +135,9 @@ function formatCadence(minutes: number): string {
 
 function oneLine(s: string, max = 140): string {
   const t = s.replace(/\s+/g, ' ').replace(/\u2014/g, '-').trim();
+  // Round 37: a schema mismatch line carries the real column names ("expected X; the layer now has: A, B, C"): the owner needs all of it
+  // to make the next fix without opening anything, so it is cut only at the stored limit, never at 140.
+  if (isSchemaLine(t)) return t.length > SCHEMA_ERROR_MAX ? `${t.slice(0, SCHEMA_ERROR_MAX - 3)}...` : t;
   return t.length > max ? `${t.slice(0, max - 3)}...` : t;
 }
 
@@ -472,6 +483,10 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
           ? 'could not check the free trial length'
           : null;
     if (trialPart) subject = report.problemCount === 0 && subject === report.subject ? `Holler health: ${trialPart}` : `${subject}; ${trialPart}`;
+  }
+  if (report.bidInbox) {
+    blocks.push({ title: 'Bid inbox', lines: report.bidInbox.lines });
+    if (report.bidInbox.attention) subject = report.problemCount === 0 && subject === report.subject ? 'Holler health: bid inbox needs attention' : `${subject}; bid inbox needs attention`;
   }
   const c = report.counts;
   blocks.push({

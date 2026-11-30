@@ -1,4 +1,5 @@
 import type { Db } from './store';
+import { isSchemaLine } from './schema-check';
 
 /**
  * Per-source delivery health. Pure rules (computeStatus) plus the small amount of glue the scan and the admin routes share.
@@ -196,6 +197,21 @@ export function sanitizeHealthError(err: unknown): string | null {
   s = s.replace(/\+?\d[\d\s().-]{6,}\d/g, '[redacted]');
   s = s.replace(/\s+/g, ' ').trim();
   if (!s) return 'error';
+  return clampHealthError(s);
+}
+
+/**
+ * holler_source_health.last_error has CHECK (char_length(last_error) <= 300) (migration 0010). A row over it fails the ONE upsert that
+ * carries every source, so no line may pass this cut, whatever it is. Round 37: a schema mismatch line is long (it lists the real column
+ * names); its full text goes to holler_scan_runs.error (no limit) and the owner email, and here the head is kept with the closing
+ * parenthesis that names the source ("... (arcgis-x: from the layer's field list; no query sent)"), so the source is never cut off.
+ */
+export function clampHealthError(s: string): string {
+  if (s.length <= HEALTH_ERROR_MAX) return s;
+  if (isSchemaLine(s)) {
+    const tail = /\([^()]{1,100}\)\s*$/.exec(s)?.[0];
+    if (tail && tail.length <= 110) return `${s.slice(0, HEALTH_ERROR_MAX - tail.length - 4)}... ${tail}`.slice(0, HEALTH_ERROR_MAX);
+  }
   return s.slice(0, HEALTH_ERROR_MAX);
 }
 
@@ -237,7 +253,7 @@ export function nextHealthRow(prev: SourceHealthRow | undefined, o: RunOutcome, 
     source: o.source,
     last_run_at: nowIso,
     last_success_at: lastSuccessAt,
-    last_error: o.ok ? null : sanitizeHealthError(o.error ?? 'error') ?? 'error',
+    last_error: o.ok ? null : clampHealthError(sanitizeHealthError(o.error ?? 'error') ?? 'error'),
     last_record_at: lastRecordAt,
     rows_seen_last_run: o.ok ? o.rowsSeen : 0,
     rows_new_last_run: o.ok ? o.rowsNew : 0,
@@ -301,8 +317,36 @@ async function write(db: Db, outcomes: RunOutcome[], now: Date): Promise<string 
     });
     ({ error } = await db.from('holler_source_health').upsert(base, { onConflict: 'source' }));
   }
+  if (error && rows.length > 1) {
+    // Round 37: one bad row must not fail the rest. The batch is tried again row by row (in chunks, inside the same 3 s limit); the rows
+    // that still fail are counted and named, the others are written.
+    const failed: string[] = [];
+    let lastMessage = error.message;
+    for (let i = 0; i < rows.length; i += SINGLE_WRITE_CHUNK) {
+      await Promise.all(
+        rows.slice(i, i + SINGLE_WRITE_CHUNK).map(async (r) => {
+          const one = { ...r, last_error: r.last_error === null ? null : clampHealthError(r.last_error) };
+          let res = await db.from('holler_source_health').upsert(one, { onConflict: 'source' });
+          if (res.error && STALE_STATUS_ERROR.test(res.error.message) && one.status === 'stale') res = await db.from('holler_source_health').upsert({ ...one, status: 'delayed' }, { onConflict: 'source' });
+          if (res.error && EXTRA_COLUMN_ERROR.test(res.error.message)) {
+            const { last_new_at: _a, last_rows_seen_at: _b, tracked_since: _c, ...rest } = one;
+            void _a; void _b; void _c;
+            res = await db.from('holler_source_health').upsert(rest, { onConflict: 'source' });
+          }
+          if (res.error) {
+            failed.push(r.source);
+            lastMessage = res.error.message;
+          }
+        }),
+      );
+    }
+    error = failed.length ? ({ message: `${failed.length} of ${rows.length} rows failed (${failed.slice(0, 5).join(', ')}${failed.length > 5 ? ', ...' : ''}): ${lastMessage}` } as typeof error) : null;
+  }
   return error ? `source_health write failed: ${sanitizeHealthError(error.message)}` : null;
 }
+
+/** Rows written at once when the batch had to be retried one by one. */
+const SINGLE_WRITE_CHUNK = 10;
 
 /**
  * Record one run's outcomes. Reads the previous rows (to carry the failure count and newest record forward), then upserts all in one

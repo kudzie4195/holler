@@ -7,8 +7,9 @@ import { permitStageOf } from '@/lib/signals/stage';
 import { CAT_V } from '@/lib/signals/mapping/version';
 import { INSPECTION_ID_RE, categorize, classifyPermitRow, inspectionPublicText, inspectionTitle, printableValues, privatePosition, publicAddress, strictSiteAddress } from './socrata';
 import { ARCGIS_DATASETS, arcgisLookbackDays, arcgisPageUrl, type ArcgisDataset } from './arcgis-datasets';
-import { readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
+import { actualNamesPhrase, plainNames, readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
 import { PROBATION_NOTE_PREFIX } from '@/lib/signals/probation-note';
+import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-record';
 import { site311Contact } from '@/lib/signals/site-311';
 import { OCCUPANCY_TRADES, businessSummary, occupancyAddress, occupancyClassOf, occupancyTitle, occupancyTypeText, premisesAddressOf, quadrantAfter } from './next-rules';
 
@@ -113,7 +114,7 @@ function outFields(ds: ArcgisDataset, allowed?: ReadonlySet<string>, present?: R
 
 const FIELD_CACHE_MS = 6 * 3_600_000;
 /** Per dataset: the layer's field names with their Esri types ('' when the type was not given), or null when the list could not be read. */
-const fieldCache = new Map<string, { at: number; names: Set<string> | null; types?: Map<string, string> }>();
+const fieldCache = new Map<string, { at: number; names: Set<string> | null; types?: Map<string, string>; why?: string }>();
 
 /** Test hook: forget the layers' field lists. */
 export function resetArcgisFieldCache(): void {
@@ -359,16 +360,33 @@ export function arcgisExternalId(a: Attrs, ds: Pick<ArcgisDataset, 'idField' | '
 export function layerSchemaCheck(
   ds: ArcgisDataset,
   fields: { names: ReadonlySet<string>; types?: ReadonlyMap<string, string> } | null,
-): { problem: string | null; present: ReadonlySet<string>; dateType: ArcgisDataset['dateType'] } | null {
+): { problem: string | null; present: ReadonlySet<string>; dateType: ArcgisDataset['dateType']; expected?: string[]; dateFields?: string[] } | null {
   if (!fields) return null;
   const { names, types } = fields;
+  const dateFields = types ? [...types].filter(([, ty]) => ty === 'esriFieldTypeDate' || ty === 'esriFieldTypeDateOnly').map(([n]) => n) : [];
   const missing = [...(ds.idFields?.length ? ds.idFields : [ds.idField]), ds.dateField, ...(ds.confidentialField ? [ds.confidentialField] : [])].filter((f) => !names.has(f));
-  if (missing.length) return { problem: `expected ${[...new Set(missing)].join(', ')}`, present: names, dateType: ds.dateType };
+  if (missing.length) {
+    const expected = [...new Set(missing)];
+    return { problem: `expected ${expected.join(', ')}`, present: names, dateType: ds.dateType, expected, dateFields };
+  }
   const t = types?.get(ds.dateField) ?? '';
-  if (t === 'esriFieldTypeString') return { problem: `${ds.dateField} is text, not a date field`, present: names, dateType: ds.dateType };
-  if (!ds.textFields.some((f) => names.has(f))) return { problem: `expected one of ${ds.textFields.join(', ')}`, present: names, dateType: ds.dateType };
+  if (t === 'esriFieldTypeString') return { problem: `${ds.dateField} is text, not a date field`, present: names, dateType: ds.dateType, expected: [ds.dateField], dateFields };
+  if (!ds.textFields.some((f) => names.has(f))) return { problem: `expected one of ${ds.textFields.join(', ')}`, present: names, dateType: ds.dateType, expected: [...ds.textFields], dateFields };
   const dateType: ArcgisDataset['dateType'] = t === 'esriFieldTypeDateOnly' ? 'dateOnly' : t === 'esriFieldTypeDate' ? 'date' : ds.dateType;
   return { problem: null, present: names, dateType };
+}
+
+/**
+ * Round 37: the self-describing mismatch line. "error: schema mismatch: expected ID, ISSUDATE; the layer now has: A, B, C (id: from the
+ * layer's field list; no query sent)". The names come before the parenthesis that names the source, because the owner email cuts a
+ * parenthesis that names the source. A text date column also lists the layer's real date columns. Names only.
+ */
+export function layerMismatchLine(ds: Pick<ArcgisDataset, 'id'>, check: { problem: string | null; present: ReadonlySet<string>; expected?: string[]; dateFields?: string[] }): string {
+  const parts = [check.problem ?? 'mismatch'];
+  if (check.dateFields?.length && /not a date field/.test(check.problem ?? '')) parts.push(`date columns in the layer: ${check.dateFields.slice(0, 12).join(', ')}`);
+  const names = actualNamesPhrase('layer', check.present, check.expected ?? []);
+  if (names) parts.push(names);
+  return `error: schema mismatch: ${parts.join('; ')} (${ds.id}: from the layer's field list; no query sent)`;
 }
 
 /** The cached field list of a layer (read by resolveOptionalFields or layerFields), or undefined when none is cached. */
@@ -378,24 +396,43 @@ function cachedFields(ds: ArcgisDataset, now: Date): { names: Set<string>; types
   return hit.names ? { names: hit.names, types: hit.types } : null;
 }
 
-/** The layer's field list (names and types), read once per 6 hours like resolveOptionalFields; null when it cannot be read. */
+/**
+ * Round 37: why a layer's field list could not be read, in a few words with no value from the layer ("HTTP 499", "timed out", "an ArcGIS
+ * error (code 499)", "no field list in the answer (top-level keys: error)"). Undefined when it was read or never tried.
+ */
+export function fieldReadWhy(ds: Pick<ArcgisDataset, 'id'>): string | undefined {
+  return fieldCache.get(ds.id)?.why;
+}
+
+/** The layer's field list (names and types), read once per 6 hours like resolveOptionalFields; null when it cannot be read (fieldReadWhy says why). */
 export async function layerFields(ds: ArcgisDataset, ctx: AdapterContext, now: Date): Promise<{ names: Set<string>; types?: Map<string, string> } | null> {
   const hit = cachedFields(ds, now);
   if (hit !== undefined) return hit;
   let out: { names: Set<string>; types?: Map<string, string> } | null = null;
+  let why: string | undefined;
   try {
     const res = await ctx.fetch(`${ds.layerUrl}?f=json`, { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(requestTimeoutMs(ds)) });
     if (res.ok) {
-      const body = (await res.json()) as { fields?: { name?: unknown; type?: unknown }[] };
-      if (Array.isArray(body.fields) && body.fields.length > 0) {
+      let body = null as { fields?: { name?: unknown; type?: unknown }[]; error?: { code?: unknown } } | null;
+      try {
+        body = (await res.json()) as { fields?: { name?: unknown; type?: unknown }[]; error?: { code?: unknown } } | null;
+      } catch {
+        why = 'the answer was not JSON';
+      }
+      if (body && Array.isArray(body.fields) && body.fields.length > 0) {
         const pairs = body.fields.map((f) => [String(f?.name ?? ''), typeof f?.type === 'string' ? f.type : ''] as [string, string]).filter(([n]) => Boolean(n));
         out = { names: new Set(pairs.map(([n]) => n)), types: new Map(pairs) };
+      } else if (body && typeof body === 'object') {
+        // HTTP 200 with {error:{code:499,...}} is how ArcGIS says "token required" or "service not started".
+        const code = body.error && typeof body.error === 'object' ? Number((body.error as { code?: unknown }).code) : NaN;
+        why = Number.isFinite(code) ? `an ArcGIS error (code ${code})` : `no field list in the answer (top-level keys: ${plainNames(Object.keys(body)).join(', ') || 'none'})`;
       }
-    }
-  } catch {
+    } else why = `HTTP ${res.status}`;
+  } catch (e) {
     out = null;
+    why = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? `timed out after ${requestTimeoutMs(ds) / 1000} s` : 'the request could not be made';
   }
-  fieldCache.set(ds.id, { at: now.getTime(), names: out?.names ?? null, types: out?.types });
+  fieldCache.set(ds.id, { at: now.getTime(), names: out?.names ?? null, types: out?.types, ...(out ? {} : { why: why ?? 'no field list' }) });
   return out;
 }
 
@@ -414,6 +451,25 @@ export function isConfidential(v: unknown): boolean {
   if (v === true || v === 1) return true;
   if (typeof v !== 'string' && typeof v !== 'number') return false;
   return ['Y', 'YES', 'TRUE', 'T', '1'].includes(String(v).replace(/\s+/g, '').toUpperCase());
+}
+
+/**
+ * Round 37: the newest date in a layer ("2026-09-30"), one row, one column, no geometry; 'none' when the layer has no record, null when it
+ * could not be read. Only after a probation layer's own query returned no rows (see newest-record.ts). Never throws.
+ */
+export async function newestArcgisRecord(ds: ArcgisDataset, ctx: AdapterContext, present?: ReadonlySet<string>): Promise<string | null | 'none'> {
+  try {
+    if (present && !present.has(ds.dateField)) return null;
+    const p = new URLSearchParams({ where: '1=1', outFields: ds.dateField, orderByFields: `${ds.dateField} DESC`, resultRecordCount: '1', returnGeometry: 'false', f: 'json' });
+    const res = await ctx.fetch(`${ds.layerUrl}/query?${p.toString()}`, { headers: { Accept: 'application/json', 'User-Agent': UA }, signal: AbortSignal.timeout(Math.min(4000, requestTimeoutMs(ds))) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { features?: { attributes?: Attrs }[] } | null;
+    if (!body || !Array.isArray(body.features)) return null;
+    if (body.features.length === 0) return 'none';
+    return arcgisDateToIso(body.features[0]?.attributes?.[ds.dateField]);
+  } catch {
+    return null;
+  }
 }
 
 /** Per-request limit: short for a schema-unverified (probation) layer, so an unchecked portal cannot hold the scan (review P2-E). */
@@ -444,6 +500,7 @@ export function buildArcgisAdapter(ds: ArcgisDataset): Adapter {
     apiEndpoint: ds.layerUrl,
     sourceUrl: arcgisPageUrl(ds),
     async fetch(ctx: AdapterContext): Promise<SignalInput[]> {
+      const startedMs = Date.now();
       try {
         const now = ctx.now ?? new Date();
         // Round 19 coverage: a schema-unverified layer is checked against its own field list first (layerSchemaCheck).
@@ -452,11 +509,11 @@ export function buildArcgisAdapter(ds: ArcgisDataset): Adapter {
           schema = layerSchemaCheck(ds, await layerFields(ds, ctx, now));
           if (!schema) {
             // Review P1-A: without the field list no column can be checked (the confidential flag included), so no data query is sent.
-            ctx.log(`error: ${ds.id}: could not read the layer's field list; no query sent this run`);
+            ctx.log(`error: ${ds.id}: could not read the layer's field list; no query sent this run (why: ${fieldReadWhy(ds) ?? 'no field list'})`);
             return [];
           }
           if (schema.problem) {
-            ctx.log(`error: schema mismatch: ${schema.problem} (${ds.id}: from the layer's field list; no query sent)`);
+            ctx.log(layerMismatchLine(ds, schema));
             return [];
           }
         }
@@ -493,8 +550,12 @@ export function buildArcgisAdapter(ds: ArcgisDataset): Adapter {
           } else if (report.shapeOk === 0) {
             ctx.log(`error: parsed 0 of ${report.rows} rows, shape may have changed (${ds.id})`);
           } else {
-            ctx.log(`${ds.id}: ${report.rows} rows, 0 matched a trade`);
+            // Round 37: a probation source says it as a note (shown, never a failure): the rows were read and none was kept.
+            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, none kept (${report.shapeOk} readable, 0 matched a trade or the keep rule)`) : `${ds.id}: ${report.rows} rows, 0 matched a trade`);
           }
+        } else if (ds.probation && report.rows === 0 && Date.now() - startedMs < 12_000 - NEWEST_MIN_LEFT_MS - 3000) {
+          // Round 37: no row at all in the window. One tiny read of the newest date tells a quiet window from a feed that stopped.
+          ctx.log(quietNote(ds.id, arcgisLookbackDays(ds), 'layer', await newestArcgisRecord(ds, ctx, schema?.present)));
         }
         // Review P2-F: a full page (or the server's own flag) means older rows in the window were not read. Paging is a promotion step.
         if (ds.schemaUnverified && (report.rows >= LIMIT || (body as { exceededTransferLimit?: unknown }).exceededTransferLimit === true)) {

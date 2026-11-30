@@ -894,6 +894,8 @@ export const SOCRATA_DATASETS: SocrataDataset[] = [
     // Round 19 coverage: ON PROBATION. issued_date is TEXT (MM/DD/YY), so the window and order use the system column :updated_at and the
     // issue date is parsed in code; a row issued more than 30 days ago is dropped. No coordinates: the ZIP centroid places the row.
     queryDateField: ':updated_at', dateFormat: 'mdy', maxRecordAgeDays: 30, zipCentroid: { near: { lat: 32.7767, lon: -96.797 }, maxMi: 40 }, strictAddress: true, schemaUnverified: true,
+    // Round 37: one page of 500 was full on every run ("row cap reached: 500 rows read"), so older rows in the window were never read. Up to six pages (3,000 rows), stopped early by the time budget.
+    maxPages: 6,
     titleFields: ['work_description', 'permit_type'], textFields: ['work_description', 'permit_type', 'land_use'],
     summaryFields: ['permit_type', 'value'], addressFields: ['street_address'], zipField: 'zip_code', cadenceMinutes: 360,
     verified: true, probation: true, verifiedUrl: D('www.dallasopendata.com', 'e7gq-4sah'), fieldSource: 'sourced',

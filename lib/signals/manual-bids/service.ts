@@ -53,7 +53,7 @@ export interface QuickPreview {
 
 export type QuickAddResult =
   | { ok: true; step: 'preview'; preview: QuickPreview; confirmKey: string; bidsOn: boolean }
-  | { ok: true; step: 'done'; inserted: number; matched: number; title: string; agency: string; trades: CategoryId[]; host: string; note?: string }
+  | { ok: true; step: 'done'; inserted: number; matched: number; title: string; agency: string; trades: CategoryId[]; host: string; externalId: string; note?: string }
   | { ok: false; error: string; field?: ManualBidProblem | 'duplicate' | 'changed' };
 
 export type RetireResult = { ok: true; title: string } | { ok: false; error: string };
@@ -152,6 +152,7 @@ export async function quickAdd(deps: ServiceDeps, fields: ManualBidFields, confi
     agency: built.view.agency,
     host: built.view.host,
     trades: built.view.trades,
+    externalId: built.signal.externalId,
     ...(res.error ? { note: 'Saved, but matching to members failed. It will be retried by the next re-match.' } : {}),
   };
 }

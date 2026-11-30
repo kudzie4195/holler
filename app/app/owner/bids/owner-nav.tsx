@@ -1,11 +1,13 @@
 import Link from 'next/link';
+import { bidInboxEnabled } from '@/lib/signals/bid-inbox/flag';
 
-/** The three owner pages for hand-added bids. Owner only; English only (no member sees these pages). */
-export function OwnerBidsNav({ current }: { current: 'add' | 'import' | 'checklist' }) {
+/** The owner pages for hand-added bids, plus the bid inbox while HOLLER_BID_INBOX_ENABLED is on (round 37). Owner only; English only (no member sees these pages). */
+export function OwnerBidsNav({ current }: { current: 'add' | 'import' | 'checklist' | 'inbox' }) {
   const items = [
     { id: 'add', href: '/app/owner/bids', label: 'Quick add' },
     { id: 'import', href: '/app/owner/bids/import', label: 'CSV import' },
     { id: 'checklist', href: '/app/owner/bids/checklist', label: 'Weekly check list' },
+    ...(bidInboxEnabled() ? ([{ id: 'inbox', href: '/app/owner/bids/inbox', label: 'Bid inbox' }] as const) : []),
   ] as const;
   return (
     <nav aria-label="Hand-added bids" className="mt-4 flex flex-wrap gap-3 text-sm">
