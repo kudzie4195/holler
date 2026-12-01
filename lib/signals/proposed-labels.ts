@@ -511,6 +511,16 @@ export const PROPOSED_LABELS: Readonly<Record<string, ProposedSource>> = {
     labels: {},
     callPath: false,
   },
+  // ==== Round 41: Philadelphia 311 (carto-phl-311, lib/signals/adapters/carto-datasets.ts), probation and behind HOLLER_PHL_311_ENABLED ======
+  'carto-phl-311': {
+    metros: ['philadelphia'],
+    recordKind: '311-request',
+    expectedRowsPerWeekPerMetro: 1000,
+    volumeEvidence: { tag: 'A', note: 'Philly311 requests whose type names rodents, infestation, graffiti, dumping, debris, heat, sewer, mold, vacant property, weeds or trees; request types and counts not read.' },
+    // Illegal dumping, graffiti and vacant-lot requests are city work: context (311 default, line 10), as for arcgis-dc-311. No trade is projected.
+    labels: {},
+    callPath: false,
+  },
   // ==== Round 19 code-violation feeds already on probation (NOT added by VIOL; listed so the scorecard can project them) ===============
   // Their SOURCE_DEFAULTS label is already act_now (carto-phl-violations) or proposed act_now in lib/signals/probation.ts (Miami-Dade).
   // carto-phl-violations: LIVE since 2026-12-01; its label is in lib/signals/lead-rules.ts SOURCE_DEFAULTS.

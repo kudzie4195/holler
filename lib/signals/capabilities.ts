@@ -19,6 +19,8 @@ import {
   type CategoryRule,
 } from './adapters/socrata-datasets';
 import { ARCGIS_DATASETS } from './adapters/arcgis-datasets';
+import { CARTO_DATASETS } from './adapters/carto-datasets';
+import { cartoCoverageEnabled } from './carto-coverage-switch';
 import { DOWNSTREAM } from './permit-routing';
 import { NO_LIVE_SOURCE_TRADES } from './lead-rules';
 import { BUSINESS_FIX_TRADES } from './mapping/business';
@@ -140,9 +142,19 @@ export function placeSlugOfDataset(ds: Pick<Dataset, 'city' | 'state' | 'fallbac
   return null;
 }
 
-/** Enabled datasets (verified: true, not on probation) from both the Socrata and ArcGIS configs. A probation dataset is never advertised as live. */
+/** Enabled datasets (verified: true, not on probation) from the Socrata and ArcGIS configs, and the Carto ones with HOLLER_CARTO_COVERAGE_ENABLED on. A probation dataset is never advertised as live. */
 export function enabledDatasets(): (Dataset & { id: string })[] {
-  return [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.verified && !d.probation).map((d) => ({ ...d, subtype: d.subtype as SignalTypeId }));
+  const out: (Dataset & { id: string })[] = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.verified && !d.probation).map((d) => ({ ...d, subtype: d.subtype as SignalTypeId }));
+  // Round 41: the Philadelphia Carto feeds (permits and violations live since 2026-12-01) counted the same way, while
+  // HOLLER_CARTO_COVERAGE_ENABLED is on. Off, Philadelphia has no local feed here (the area check answers "coming to your area" for its ZIPs
+  // and the city page lists no city records), exactly as before. A Carto dataset on probation is never counted, like any other.
+  if (cartoCoverageEnabled()) {
+    for (const d of CARTO_DATASETS) {
+      if (d.probation) continue;
+      out.push({ id: d.id, city: d.city, state: d.state, subtype: d.subtype as SignalTypeId, verified: true, probation: false });
+    }
+  }
+  return out;
 }
 
 function buildCityFeeds(): { all: Record<string, SignalTypeId[]>; county: Record<string, SignalTypeId[]> } {

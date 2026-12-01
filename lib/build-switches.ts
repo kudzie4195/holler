@@ -23,7 +23,8 @@
  * (never "any name"). They are read by different rules, so each is inlined by ITS rule (see SwitchReading).
  */
 // Round 35: HOLLER_PW_RULES_ENABLED (lib/signals/pw-switch.ts): the pw card reason line (brief.ts) and the sign-up hint (profile-form.tsx) run in the browser.
-export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED'] as const;
+// Round 41: HOLLER_CARTO_COVERAGE_ENABLED (lib/signals/carto-coverage-switch.ts): read when capabilities.ts loads (CITY_FEEDS), a shared module.
+export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED'] as const;
 
 export type InlinedSwitch = (typeof INLINED_SWITCHES)[number];
 

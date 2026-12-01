@@ -133,7 +133,8 @@ describe('1. probation holds for every new id of both round 21 units (NEXT 10, W
     }
     // The union, exactly: round 19's eleven less Philadelphia permits and violations (9), VIOL five, SALES four, NEXT nine (DC
     // occupancy went live 2026-12-01), WATCH twelve.
-    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12);
+    // Round 41 adds carto-phl-311 (on probation behind HOLLER_PHL_311_ENABLED).
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12 + 1);
     // The unregistered page-watch entries (vendor portals) are not in the probation set: they are not registered at all.
     for (const d of PAGE_WATCH_DATASETS.filter((x) => !x.verified)) {
       expect(adapterOf(d.id), d.id).toBeUndefined();

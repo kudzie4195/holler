@@ -11,6 +11,7 @@ import { firecrawlLines, type FirecrawlHealth } from '../firecrawl/health';
 import { trialCheckLine, type TrialDbCheck } from '../auth/trial-check';
 import { isSchemaLine, SCHEMA_ERROR_MAX } from '../signals/schema-check';
 import type { BidInboxHealth } from '../signals/bid-inbox/health';
+import { probationHealthLines, type ProbationHealthBlock } from '../signals/probation-health';
 
 export interface HealthAdapter {
   id: string;
@@ -89,6 +90,12 @@ export interface HealthReport {
    * (a count of zero is a line too), and a read error, a webhook failure or a silent inbox is added to the subject.
    */
   bidInbox?: BidInboxHealth | null;
+  /**
+   * Round 41 (lib/signals/probation-health.ts): the probation sources and the sample rows they wrote in 24 h. Attached by the route only
+   * while HOLLER_PROBATION_HEALTH_SPLIT_ENABLED is on; absent otherwise, and the email is then exactly what it was. Present, the email gets
+   * an "On probation" block and the 24 hour "new" total says how many of its rows were samples, not records.
+   */
+  probation?: ProbationHealthBlock | null;
 }
 
 const MIN = 60_000;
@@ -471,6 +478,7 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
       subject = `Holler health: ${states.behind} ${states.behind === 1 ? 'source is' : 'sources are'} behind on data`;
     }
   }
+  if (report.probation) blocks.push({ title: 'On probation (samples only, reach no member)', lines: probationHealthLines(report.probation) });
   if (report.firecrawl) blocks.push({ title: 'Firecrawl (agency bid pages)', lines: firecrawlLines(report.firecrawl) });
   if (report.trialCheck) {
     blocks.push({ title: 'Free trial length', lines: [trialCheckLine(report.trialCheck)] });
@@ -492,7 +500,7 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
   blocks.push({
     title: 'Last 24 hours',
     lines: [
-      `Scans: ${report.totals24h.runs} runs, ${report.totals24h.fetched} rows fetched, ${report.totals24h.inserted} new`,
+      `Scans: ${report.totals24h.runs} runs, ${report.totals24h.fetched} rows fetched, ${report.totals24h.inserted} new${report.probation ? ` (${report.probation.samples24h} of them probation samples, not records)` : ''}`,
       `New signups: ${n(c.newSignups24h)}`,
       `Active subscribers: ${n(c.activeSubscribers)} (in free trial: ${n(c.trialing)})`,
       `Users emailed: ${n(c.usersEmailed24h)}`,

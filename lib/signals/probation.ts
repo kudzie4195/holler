@@ -137,6 +137,13 @@ export const NEXT_R20_SOURCES: readonly CoverageSource[] = [
 ];
 
 /**
+ * Round 41: Philadelphia 311 (lib/signals/adapters/carto-datasets.ts carto-phl-311), on probation, schema-unverified (Open311 column names
+ * assumed) and fetched only while HOLLER_PHL_311_ENABLED is on. Its proposed label is in lib/signals/proposed-labels.ts (311 city work is
+ * context, like arcgis-dc-311); it gets a SOURCE_DEFAULTS entry only at promotion.
+ */
+export const LAUNCH_R41_SOURCES: readonly string[] = ['carto-phl-311'];
+
+/**
  * Sources that are registered but have no SOURCE_DEFAULTS entry yet, because lib/signals/lead-rules.ts belongs to another unit this round.
  * tests/signals/lead-rules.test.ts lets ONLY these ids, and only while they are on probation, go without an entry (they reach no member,
  * so no label is ever computed for them). At integration: add each id with COVERAGE_R19_SOURCES[].label to SOURCE_DEFAULTS.
@@ -145,6 +152,7 @@ export const LABEL_PENDING_INTEGRATION: readonly string[] = [
   ...COVERAGE_R19_SOURCES.map((s) => s.id),
   ...VIOL_R20_SOURCES.map((s) => s.id),
   ...NEXT_R20_SOURCES.map((s) => s.id),
+  ...LAUNCH_R41_SOURCES,
   // Round 20 page watch: proposed labels in lib/signals/proposed-labels.ts (urgent when due 3+ days out, else heads-up), not yet in lead-rules.ts.
   ...PAGE_WATCH_DATASETS.filter((d) => d.verified && d.probation).map((d) => d.id),
 ];

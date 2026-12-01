@@ -256,16 +256,16 @@ describe('privacy', () => {
 });
 
 describe('adapters', () => {
-  it('three adapters with the expected ids, kinds and cadence; permits and violations live, business on probation', () => {
-    expect(adapters.map((a) => a.id)).toEqual(['carto-phl-permits', 'carto-phl-violations', 'carto-phl-business']);
+  it('four adapters with the expected ids, kinds and cadence; permits and violations live, business and 311 on probation', () => {
+    expect(adapters.map((a) => a.id)).toEqual(['carto-phl-permits', 'carto-phl-violations', 'carto-phl-business', 'carto-phl-311']);
     for (const a of adapters) {
-      expect(a.probation).toBe(a.id === 'carto-phl-business');
-      expect(a.cadenceMinutes).toBe(360);
+      expect(a.probation).toBe(a.id === 'carto-phl-business' || a.id === 'carto-phl-311');
+      expect(a.cadenceMinutes).toBe(a.id === 'carto-phl-311' ? 180 : 360);
       expect(ALL_ADAPTERS.find((x) => x.id === a.id)).toBe(a);
       expect(SOURCE_META[a.id]).toMatchObject({ id: a.id, label: a.label, sourceUrl: a.sourceUrl });
     }
-    expect(adapters.map((a) => a.kind)).toEqual(['permit', 'civic', 'civic']);
-    expect(CARTO_DATASETS.map((d) => [d.id, d.probation])).toEqual([['carto-phl-permits', false], ['carto-phl-violations', false], ['carto-phl-business', true]]);
+    expect(adapters.map((a) => a.kind)).toEqual(['permit', 'civic', 'civic', 'civic']);
+    expect(CARTO_DATASETS.map((d) => [d.id, d.probation])).toEqual([['carto-phl-permits', false], ['carto-phl-violations', false], ['carto-phl-business', true], ['carto-phl-311', true]]);
   });
 
   it('fetch calls the Carto URL with since and returns parsed rows; HTTP errors and bad bodies return []', async () => {

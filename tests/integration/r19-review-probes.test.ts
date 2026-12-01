@@ -109,7 +109,8 @@ describe('FIXED (was FINDING P3, defect 7): samples table missing, probation sou
     db.failOn['holler_source_samples.select'] = message;
     db.failCode['holler_source_samples.select'] = code;
     const list = (await defaultAdapters(db as unknown as Db)).filter((a) => carto.some((c) => c.id === a.id));
-    expect(list.map((a) => a.missingEnv)).toEqual(carto.map(() => [SAMPLES_TABLE_MISSING_ENV]));
+    // Round 41: carto-phl-311 is also behind its own default-off switch (HOLLER_PHL_311_ENABLED), named first.
+    expect(list.map((a) => a.missingEnv)).toEqual(carto.map((c) => [...(c.flag ? [c.flag] : []), SAMPLES_TABLE_MISSING_ENV]));
     const results = computeSourceStates({ adapters: list, health: [], runs: [], now: NOW });
     expect(results.map((r) => r.state)).toEqual(carto.map(() => 'not_set_up'));
     expect(summarizeSourceStates(results).behind).toBe(0);
@@ -121,6 +122,6 @@ describe('FIXED (was FINDING P3, defect 7): samples table missing, probation sou
     const { defaultAdapters } = await import('@/lib/signals/source-state-load');
     const db = new FakeDb({ holler_source_samples: [] });
     const list = (await defaultAdapters(db as unknown as Db)).filter((a) => carto.some((c) => c.id === a.id));
-    expect(list.every((a) => a.missingEnv.length === 0)).toBe(true);
+    expect(list.map((a) => a.missingEnv)).toEqual(carto.map((c) => (c.flag ? [c.flag] : [])));
   });
 });

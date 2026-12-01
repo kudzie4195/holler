@@ -12,6 +12,7 @@ import { countShortTrials, loadTrialDbCheck } from '@/lib/auth/trial-check';
 import { loadHeldPermitReport } from '@/lib/admin/held-permits';
 import { bidInboxEnabled } from '@/lib/signals/bid-inbox/flag';
 import { loadBidInboxHealth } from '@/lib/signals/bid-inbox/health';
+import { probationHealthBlock, probationHealthSplitEnabled } from '@/lib/signals/probation-health';
 import { checkLogEnabled } from '@/lib/check/log-switch';
 import { loadCheckLogReport } from '@/lib/check/log-report';
 
@@ -164,6 +165,12 @@ export async function GET(req: Request) {
   // Round 37 bid inbox (lib/signals/bid-inbox/health.ts): emails waiting, sources quiet for 21+ days, webhook failures in the last day. Only while
   // HOLLER_BID_INBOX_ENABLED is on (off: null, no read). A read error becomes the report's own line and subject, never a thrown error.
   report.bidInbox = bidInboxEnabled() ? await loadBidInboxHealth(admin, now) : null;
+
+  // Round 41 (lib/signals/probation-health.ts): name the probation sources and their 24 h sample rows, so "healthy, N new" on a probation
+  // source is never read as records stored. Only while HOLLER_PROBATION_HEALTH_SPLIT_ENABLED is on; off, nothing is attached. Pure, no read.
+  if (probationHealthSplitEnabled()) {
+    report.probation = probationHealthBlock({ probationIds: ALL_ADAPTERS.filter((a) => a.probation).map((a) => a.id), runs, now });
+  }
 
   // Round 18 business lookups (lib/enrich/business-lookup.ts): the daily circuit breaker (the first 5 answers of a UTC day held no usable
   // match) and the outage stop (3 calls in a row with no answer: login, balance or the service). This email goes out once a day (13:03 UTC),

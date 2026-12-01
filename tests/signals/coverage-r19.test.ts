@@ -169,7 +169,7 @@ describe('the new sources are declared on probation, like Philadelphia', () => {
     }
     // Round 20 VIOL and NEXT add their own probation sources to the same exemption (lib/signals/probation.ts VIOL_R20_SOURCES, NEXT_R20_SOURCES);
     // round 20 page watch adds its own probation ids (tests/signals/page-watch).
-    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_IDS].sort());
+    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_IDS, 'carto-phl-311' /* round 41 */].sort());
   });
 
   it('no Fort Worth source was added; Houston: 311 of round 19, then round 20 NEXT added the permit report page reader and two Texas feeds', () => {

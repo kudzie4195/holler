@@ -58,6 +58,7 @@ export const SOURCE_META: Record<string, SourceMeta> = {
   "carto-phl-permits": { id: "carto-phl-permits", label: "Philadelphia open data: building permits", sourceUrl: "https://opendataphilly.org/datasets/licenses-and-inspections-building-permits/" },
   "carto-phl-violations": { id: "carto-phl-violations", label: "Philadelphia open data: code violations", sourceUrl: "https://opendataphilly.org/datasets/licenses-and-inspections-violations/" },
   "carto-phl-business": { id: "carto-phl-business", label: "Philadelphia open data: new business licenses", sourceUrl: "https://opendataphilly.org/datasets/licenses-and-inspections-business-licenses/" },
+  "carto-phl-311": { id: "carto-phl-311", label: "Philadelphia open data: 311 requests", sourceUrl: "https://opendataphilly.org/datasets/311-service-and-information-requests/" },
   // Round 20 SALES (lib/signals/adapters/sales-datasets.ts), all on probation.
   "socrata-nyc-acris-sales": { id: "socrata-nyc-acris-sales", label: "New York open data: property sales", sourceUrl: "https://data.cityofnewyork.us/d/bnx9-e6tj" },
   "socrata-cook-sales": { id: "socrata-cook-sales", label: "Cook County open data: property sales", sourceUrl: "https://datacatalog.cookcountyil.gov/d/wvhk-k5uv" },

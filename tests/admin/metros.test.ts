@@ -131,6 +131,7 @@ describe('buildMetroReport', () => {
     expect(phl.sources!.total).toBe(2); // permits and violations live since 2026-12-01
     // Round 20 page watch adds Philadelphia bid pages on probation (PW_REGISTERED, exact ids).
     expect(phl.probation.filter((p) => !PW_REGISTERED.has(p.id))).toEqual([
+      { id: 'carto-phl-311', samples: 0, state: null }, // round 41, behind HOLLER_PHL_311_ENABLED
       { id: 'carto-phl-business', samples: 120, state: 'healthy' },
       { id: 'carto-phl-sales', samples: 0, state: null }, // round 20 SALES
     ]);
