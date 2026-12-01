@@ -217,11 +217,14 @@ export const NEXT_ARCGIS_DATASETS: ArcgisDataset[] = [
     summaryFields: ['APPROVED_ZONING_USE'], addressFields: ['ADDRESS'], strictAddress: true,
     // Review fix P2-3: no contact spec at all. The occupant columns (PERMISSION_GRANTED_TO, TRADING_AS) are never requested, and the private
     // site would lose the quadrant (lib/contacts cleanAddress): the public summary carries the address with its quadrant instead.
-    lookbackOverride: 14, windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
+    lookbackOverride: 14, windowForwardDays: 0, cadenceMinutes: 720, verified: true,
     verifiedUrl: M(DC_OCCUPANCY), checkedOn: CHECKED, fieldSource: 'sourced',
-    note: 'ON PROBATION (round 20 NEXT). DC "Certificate of Occupancy" FeatureServer layer 46, catalogue modified 2026-11-17 [3P], max 2,000 rows a page. Fields [O]: ADDRESS, ISSUE_DATE, PERMISSION_GRANTED_TO, TRADING_AS, DESCRIPTION_OF_OCCUPANCY, APPROVED_ZONING_USE, OCCUPANCY_LOAD, PROPERTY_OWNER, OWNER_ADDRESS. OBJECTID as the id is [A]. PROPERTY_OWNER, OWNER_ADDRESS, PERMISSION_GRANTED_TO and TRADING_AS (owner and occupant) are NEVER in outFields. A residential certificate prints its block only, a home occupation nothing; the quadrant (NW, NE, SW, SE) is kept. DESCRIPTION_OF_OCCUPANCY is classified but never printed (free text).',
+    note: 'LIVE since 2026-12-01 (owner read the samples; was round 20 NEXT probation). DC "Certificate of Occupancy" FeatureServer layer 46, catalogue modified 2026-11-17 [3P], max 2,000 rows a page. Fields [O]: ADDRESS, ISSUE_DATE, PERMISSION_GRANTED_TO, TRADING_AS, DESCRIPTION_OF_OCCUPANCY, APPROVED_ZONING_USE, OCCUPANCY_LOAD, PROPERTY_OWNER, OWNER_ADDRESS. OBJECTID as the id is [A]. PROPERTY_OWNER, OWNER_ADDRESS, PERMISSION_GRANTED_TO and TRADING_AS (owner and occupant) are NEVER in outFields. A residential certificate prints its block only, a home occupation nothing; the quadrant (NW, NE, SW, SE) is kept. DESCRIPTION_OF_OCCUPANCY is classified but never printed (free text).',
   },
 ];
 
-/** Every source id this unit added (probation), for the probation list, the probe and the tests. */
-export const NEXT_SOURCE_IDS: readonly string[] = [...NEXT_SOCRATA_DATASETS, ...NEXT_ARCGIS_DATASETS].map((d) => d.id);
+/** Every source id this unit added that is still on probation, for the probation list, the probe and the tests (a promoted one, such as
+ * arcgis-dc-occupancy-permits since 2026-12-01, drops out of this list; NEXT_PROMOTED_IDS lists those). */
+export const NEXT_SOURCE_IDS: readonly string[] = [...NEXT_SOCRATA_DATASETS, ...NEXT_ARCGIS_DATASETS].filter((d) => d.probation).map((d) => d.id);
+/** Sources of this unit that were taken live by the owner. */
+export const NEXT_PROMOTED_IDS: readonly string[] = [...NEXT_SOCRATA_DATASETS, ...NEXT_ARCGIS_DATASETS].filter((d) => !d.probation).map((d) => d.id);

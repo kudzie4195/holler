@@ -44,7 +44,8 @@ const rec = (over: Partial<MatchSignal> = {}): MatchSignal => ({
   data: { subtype: 'permit' },
   ...over,
 });
-const PHL = 'carto-phl-permits';
+// A permit source still on probation (Philadelphia permits went live 2026-12-01, so the fixture uses Dallas permits).
+const PHL = 'socrata-dallas-permits';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -52,9 +53,10 @@ afterEach(() => {
 });
 
 describe('probation set', () => {
-  it('equals the registry: exactly the adapters with probation on, and the three Philadelphia sources are in it', () => {
+  it('equals the registry: exactly the adapters with probation on; Philadelphia business is in it, its permits and violations are live', () => {
     expect([...PROBATION_SOURCE_IDS].sort()).toEqual(ALL_ADAPTERS.filter((a) => a.probation).map((a) => a.id).sort());
-    for (const id of ['carto-phl-permits', 'carto-phl-violations', 'carto-phl-business']) expect(isProbationSource(id), id).toBe(true);
+    expect(isProbationSource('carto-phl-business')).toBe(true);
+    for (const id of ['carto-phl-permits', 'carto-phl-violations']) expect(isProbationSource(id), id).toBe(false);
     expect(isProbationSource('socrata-chicago-permits')).toBe(false);
     expect(isProbationSource(null)).toBe(false);
   });

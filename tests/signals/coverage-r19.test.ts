@@ -329,7 +329,8 @@ describe('owner reports: /api/admin/metros and /api/admin/sources list them as o
       expect(by['arcgis-tempe-permits'].lastError).toMatch(/schema mismatch: expected PermitNum, IssuedDate/);
       expect(by['arcgis-phoenix-permits'].check).toBe('ok');
       expect(by['socrata-dallas-permits'].check).toBe('not_run');
-      expect(by['carto-phl-permits']).toMatchObject({ probation: true, metro: 'philadelphia' }); // the Philadelphia model is listed too
+      expect(by['carto-phl-business']).toMatchObject({ probation: true, metro: 'philadelphia' }); // the Philadelphia model is listed too (its permits and violations are live)
+      expect(by['carto-phl-permits']).toBeUndefined();
     });
   });
 

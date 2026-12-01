@@ -73,7 +73,7 @@ describe('1. probation holds for every new id of every round 20 branch', () => {
     // The union, exactly: round 19's eleven, VIOL's five, SALES' four; round 21 adds NEXT's ten and WATCH's twelve registered pages
     // (tests/integration/r21-int-interactions.test.ts).
     const pw = Object.keys(WATCH_PROPOSED_LABELS);
-    expect(PROBATION_SOURCE_IDS.size).toBe(11 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length + pw.length);
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 /* round 19's 11 less the two Philadelphia feeds live since 2026-12-01 */ + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length + pw.length);
     expect(new Set(LABEL_PENDING_INTEGRATION)).toEqual(new Set([...[...COVERAGE_R19_SOURCES, ...VIOL_R20_SOURCES, ...NEXT_R20_SOURCES].map((s) => s.id), ...pw]));
   });
 
@@ -268,10 +268,10 @@ describe('5. the merged lists are the union of every branch', () => {
 
   it('PROPOSED_LABELS holds every VIOL entry, every round 19 violation projection and both parts of every SALES source', () => {
     for (const s of VIOL_R20_SOURCES) expect(PROPOSED_LABELS[s.id], s.id).toBeDefined();
-    for (const id of ['carto-phl-violations', 'arcgis-miamidade-violations', 'arcgis-miamidade-building-violations']) expect(PROPOSED_LABELS[id], id).toBeDefined();
+    for (const id of ['arcgis-miamidade-violations', 'arcgis-miamidade-building-violations']) expect(PROPOSED_LABELS[id], id).toBeDefined();
     for (const id of SALE_SOURCE_IDS) for (const k of [id, `${id}:commercial`]) expect(PROPOSED_LABELS[k], k).toBeDefined();
     // Round 21: plus NEXT's eleven (its ten sources and the live Chicago address change) and WATCH's twelve registered pages.
-    expect(Object.keys(PROPOSED_LABELS)).toHaveLength(VIOL_R20_SOURCES.length + 3 + 2 * SALE_SOURCE_IDS.length + Object.keys(NEXT_PROPOSED_LABELS).length + Object.keys(WATCH_PROPOSED_LABELS).length);
+    expect(Object.keys(PROPOSED_LABELS)).toHaveLength(VIOL_R20_SOURCES.length + 2 /* carto-phl-violations went live 2026-12-01 */ + 2 * SALE_SOURCE_IDS.length + Object.keys(NEXT_PROPOSED_LABELS).length + Object.keys(WATCH_PROPOSED_LABELS).length);
   });
 
   it('the scorecard reads a sale as property-sale (SALES\' line in SCORE\'s trade-needs table)', async () => {

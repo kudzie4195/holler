@@ -122,7 +122,7 @@ afterEach(() => vi.unstubAllEnvs());
 // ---- 1 ------------------------------------------------------------------------------------------------------------------------------------
 describe('1. probation holds for every new id of both round 21 units (NEXT 10, WATCH 12 registered pages)', () => {
   it('every new id is a registered adapter with probation: true, in PROBATION_SOURCE_IDS and LABEL_PENDING_INTEGRATION, with no SOURCE_DEFAULTS label', () => {
-    expect(NEXT_IDS).toHaveLength(10);
+    expect(NEXT_IDS).toHaveLength(9); // arcgis-dc-occupancy-permits went live 2026-12-01
     expect(PW_IDS).toHaveLength(12);
     for (const id of NEW_IDS) {
       expect(adapterOf(id)?.probation, id).toBe(true);
@@ -131,8 +131,9 @@ describe('1. probation holds for every new id of both round 21 units (NEXT 10, W
       expect(SOURCE_DEFAULTS[id], id).toBeUndefined();
       expect(PROPOSED_LABELS[id], id).toBeDefined();
     }
-    // The union, exactly: round 19's eleven, VIOL five, SALES four, NEXT ten, WATCH twelve.
-    expect(PROBATION_SOURCE_IDS.size).toBe(11 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 10 + 12);
+    // The union, exactly: round 19's eleven less Philadelphia permits and violations (9), VIOL five, SALES four, NEXT nine (DC
+    // occupancy went live 2026-12-01), WATCH twelve.
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12);
     // The unregistered page-watch entries (vendor portals) are not in the probation set: they are not registered at all.
     for (const d of PAGE_WATCH_DATASETS.filter((x) => !x.verified)) {
       expect(adapterOf(d.id), d.id).toBeUndefined();
@@ -486,7 +487,10 @@ describe('final review P1-1: open-data APIs may be fetched on probation; pages w
     const all = countingFetch();
     await runScan({ now: NOW, adapters: ALL_ADAPTERS, fetchImpl: all.f }, asDb(new FakeDb({ holler_profiles: PROFILES, holler_source_samples: [] })));
     expect(all.urls.length).toBeGreaterThan(0);
-    const probeEndpoints = probationAdapters.map((a) => a.apiEndpoint).filter((x): x is string => !!x);
+    // An endpoint a live adapter also calls (phl.carto.com since Philadelphia permits went live) cannot tell the two apart by URL; the
+    // per-source skip is proven above (missingEnv on every probation source).
+    const liveEndpoints = new Set(ALL_ADAPTERS.filter((a) => !a.probation).map((a) => a.apiEndpoint).filter(Boolean));
+    const probeEndpoints = probationAdapters.map((a) => a.apiEndpoint).filter((x): x is string => !!x && !liveEndpoints.has(x));
     for (const u of all.urls) for (const e of probeEndpoints) expect(u.startsWith(e), `${u} ${e}`).toBe(false);
     // Owner probes: no request either.
     for (const id of coverageProbeSourceIds()) {

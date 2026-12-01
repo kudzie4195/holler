@@ -235,15 +235,7 @@ export const NEXT_PROPOSED_LABELS: Readonly<Record<string, ProposedSource>> = {
     // Round 21 integration: say the block tier with the r20-ship field (counted under the owner's block rule, never strict).
     blockPath: true,
   },
-  'arcgis-dc-occupancy-permits': {
-    metros: ['washington-dc'],
-    recordKind: 'certificate-of-occupancy',
-    expectedRowsPerWeekPerMetro: 40,
-    volumeEvidence: { tag: 'A', note: 'no count was read; 40 certificates a week is a guess' },
-    // Review fix P2-3: residential certificates print their block only; NON_RESIDENTIAL is the share that prints an exact address [A].
-    labels: occupancyLabels(ADDRESS_PASS * NON_RESIDENTIAL),
-    callPath: true,
-  },
+  // arcgis-dc-occupancy-permits: LIVE since 2026-12-01; its label is in lib/signals/lead-rules.ts SOURCE_DEFAULTS.
 };
 
 // Round 20 WATCH (page watch, lib/signals/adapters/page-watch-datasets.ts): open public bids, REGISTERED sources only (the four Bonfire
@@ -521,23 +513,7 @@ export const PROPOSED_LABELS: Readonly<Record<string, ProposedSource>> = {
   },
   // ==== Round 19 code-violation feeds already on probation (NOT added by VIOL; listed so the scorecard can project them) ===============
   // Their SOURCE_DEFAULTS label is already act_now (carto-phl-violations) or proposed act_now in lib/signals/probation.ts (Miami-Dade).
-  'carto-phl-violations': {
-    metros: ['philadelphia'],
-    recordKind: 'code-violation',
-    expectedRowsPerWeekPerMetro: 1000,
-    volumeEvidence: { tag: 'A', note: 'Philadelphia L&I open violations by case date (Carto table violations); count not measured.' },
-    labels: {
-      'lawn-care': { label: 'act_now', share: 0.1, why: 'EXTERIOR AREA WEEDS and similar code titles (assumed share)' },
-      landscaping: { label: 'act_now', share: 0.1, why: 'weeds titles (assumed share)' },
-      'junk-removal': { label: 'act_now', share: 0.1, why: 'rubbish and debris titles (assumed share)' },
-      plumbing: { label: 'act_now', share: 0.05, why: 'ALTER EXISTING PLUMBING and similar (assumed share)' },
-      handyman: { label: 'coming_soon', share: 0.15, why: 'exterior walls next to the general contractor, vacant structure titles (assumed share)' },
-      'general-contractor': { label: 'act_now', share: 0.05, why: 'exterior wall and porch titles only; vacant and unsafe titles are feed only (assumed share)' },
-    },
-    // Block-level address only (publicAddress / nycBlockAddress): a place to go under the owner's block rule, not a strict call path.
-    callPath: false,
-    blockPath: true,
-  },
+  // carto-phl-violations: LIVE since 2026-12-01; its label is in lib/signals/lead-rules.ts SOURCE_DEFAULTS.
   'arcgis-miamidade-violations': {
     metros: ['miami'],
     recordKind: 'code-violation',

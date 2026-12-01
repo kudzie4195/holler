@@ -653,10 +653,11 @@ describe('review P2-4 and P2-5: LSR unit, place, AI and the empty answer', () =>
 });
 
 describe('review P1-1: the home page source count does not change while the new switches are off', () => {
-  it('counts 48 sources with every round 33 switch off (main counts 48), and 49 with HOLLER_LSR_ENABLED on', () => {
-    expect(feedCount(ALL_ADAPTERS, {})).toBe(48);
-    vi.stubEnv('HOLLER_LSR_ENABLED', '1');
+  it('counts 49 sources with every round 33 switch off, and 50 with HOLLER_LSR_ENABLED on', () => {
+    // 2026-12-01: 48 became 49 when Philadelphia permits and violations and DC certificates of occupancy went live.
     expect(feedCount(ALL_ADAPTERS, {})).toBe(49);
+    vi.stubEnv('HOLLER_LSR_ENABLED', '1');
+    expect(feedCount(ALL_ADAPTERS, {})).toBe(50);
   });
 });
 

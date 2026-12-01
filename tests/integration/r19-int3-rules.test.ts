@@ -140,7 +140,7 @@ describe('3. probation and the label exemption', () => {
   it('the eight coverage ids have no SOURCE_DEFAULTS entry and are exempt only while on probation; the Philadelphia three have had entries since r19-metros', () => {
     // 11 from round 19, plus round 20 VIOL's probation feeds, the four round 20 property sale sources (proposed labels only) and the 10 of round 20 NEXT;
     // round 20 page watch adds its page-watch pages (PW_REGISTERED, exact ids) (all on probation, labels proposed in proposed-labels.ts).
-    expect([...PROBATION_SOURCE_IDS].filter((id) => !PW_REGISTERED.has(id))).toHaveLength(11 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length);
+    expect([...PROBATION_SOURCE_IDS].filter((id) => !PW_REGISTERED.has(id))).toHaveLength(9 /* round 19's 11 less Philadelphia permits and violations, live since 2026-12-01 */ + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length);
     expect([...PROBATION_SOURCE_IDS].filter((id) => PW_REGISTERED.has(id)).sort()).toEqual([...PW_REGISTERED].sort());
     for (const id of PW_REGISTERED) expect(PAGE_WATCH_IDS).toContain(id);
     for (const id of SALE_SOURCE_IDS) expect(SOURCE_DEFAULTS[id], id).toBeUndefined();
