@@ -462,8 +462,11 @@ describe('every NEXT source is on probation, probed, placed, labelled and exempt
   it('the list matches the configs and the registry', () => {
     expect(NEXT_R20_SOURCES.map((s) => s.id).sort()).toEqual(ids);
     for (const d of [...NEXT_SOCRATA_DATASETS, ...NEXT_ARCGIS_DATASETS]) {
-      expect(d.probation, d.id).toBe(true);
-      expect((d as SocrataDataset | ArcgisDataset).schemaUnverified, d.id).toBe(true);
+      // Promoted 2026-12-01 by the owner: both flags off together, and a SOURCE_DEFAULTS label.
+      const live = d.id === 'arcgis-dc-occupancy-permits';
+      expect(!!d.probation, d.id).toBe(!live);
+      expect(!!(d as SocrataDataset | ArcgisDataset).schemaUnverified, d.id).toBe(!live);
+      if (live) expect(SOURCE_DEFAULTS[d.id]).toBe('coming_soon');
     }
     for (const id of ids) {
       const a = ALL_ADAPTERS.find((x) => x.id === id);

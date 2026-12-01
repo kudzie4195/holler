@@ -437,8 +437,8 @@ describe('mapping to trades and the proposed labels (real parser, real rules)', 
     // HPD heat is a heads-up (one per building per heating season), never urgent; the rodent feed is never urgent.
     expect(proposedLabelOf(PROPOSED_LABELS['socrata-nyc-hpd-violations'].labels.hvac)?.label).toBe('coming_soon');
     expect(proposedLabelOf(PROPOSED_LABELS['socrata-nyc-rodent-violations'].labels['pest-control'])?.label).toBe('coming_soon');
-    // Review P3-4: no Philadelphia security cell.
-    expect(PROPOSED_LABELS['carto-phl-violations'].labels.security).toBeUndefined();
+    // Review P3-4 (no Philadelphia security cell): carto-phl-violations went live 2026-12-01 and left PROPOSED_LABELS.
+    expect(PROPOSED_LABELS['carto-phl-violations']).toBeUndefined();
   });
 
   it('PROPOSED_LABELS lists only labels some case proves, per source', () => {

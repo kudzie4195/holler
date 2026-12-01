@@ -9,7 +9,9 @@ import { securityHeaderRules, TOKEN_PAGE_PATHS } from '@/lib/security-headers';
 import { joinWaitlist } from '@/lib/waitlist/service';
 import { contactsForMember } from '@/lib/contacts/load';
 import { computeSourceStates, summarizeSourceStates } from '@/lib/signals/source-state';
-import { adapters as carto } from '@/lib/signals/adapters/carto';
+import { adapters as cartoAll } from '@/lib/signals/adapters/carto';
+// Only the Carto sources still on probation (Philadelphia permits and violations are live since 2026-12-01).
+const carto = cartoAll.filter((a) => a.probation);
 import type { Db } from '@/lib/signals/store';
 
 vi.mock('server-only', () => ({}));

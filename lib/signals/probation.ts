@@ -133,10 +133,7 @@ export const NEXT_R20_SOURCES: readonly CoverageSource[] = [
     id: 'socrata-nyc-occupancy-permits', metro: 'new-york', platform: 'socrata', endpoint: 'https://data.cityofnewyork.us/resource/pkdm-hqz6.json',
     offers: { contractor: false, value: false, coordinates: 'lat/lon columns', status: false }, schemaTag: '3P', label: 'coming_soon',
   },
-  {
-    id: 'arcgis-dc-occupancy-permits', metro: 'washington-dc', platform: 'arcgis', endpoint: 'https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_DATA/Business_Licensing_and_Grants_WebMercator/FeatureServer/46',
-    offers: { contractor: false, value: false, coordinates: 'geometry', status: false }, schemaTag: 'O', label: 'coming_soon',
-  },
+  // arcgis-dc-occupancy-permits: LIVE since 2026-12-01 (owner read the samples); label in lead-rules.ts SOURCE_DEFAULTS.
 ];
 
 /**

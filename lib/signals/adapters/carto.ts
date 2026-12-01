@@ -7,7 +7,7 @@ import { CARTO_DATASETS, type CartoDataset } from './carto-datasets';
 /**
  * Carto SQL API adapter (Philadelphia). Thin on purpose: it builds the SQL, fetches JSON, normalises Carto's timestamps, and hands the rows
  * to the Socrata parser (parseSocrataReport) with a Socrata-shaped config, so titles, trades, privacy rules and contact extraction are the
- * same code as for every Socrata dataset. Every adapter built here is on probation (Adapter.probation).
+ * same code as for every Socrata dataset. Each dataset sets its own probation flag (Adapter.probation): permits and violations are live since 2026-12-01, business licences stay on probation.
  */
 
 const LIMIT = 1000;
@@ -25,7 +25,7 @@ export function toParseConfig(ds: CartoDataset): SocrataDataset {
   return {
     id: ds.id, city: ds.city, state: ds.state, domain: 'phl.carto.com', tz: 'UTC', datasetId: ds.table,
     kind: ds.kind, subtype: ds.subtype, idField: ds.idField, dateField: ds.dateField, latField: 'lat', lonField: 'lon',
-    ...ds.parse, cadenceMinutes: ds.cadenceMinutes, verified: true, probation: true, verifiedUrl: ds.sourceUrl, fieldSource: ds.fieldSource,
+    ...ds.parse, cadenceMinutes: ds.cadenceMinutes, verified: true, probation: ds.probation, verifiedUrl: ds.sourceUrl, fieldSource: ds.fieldSource,
   };
 }
 
@@ -81,7 +81,7 @@ export function buildCartoAdapter(ds: CartoDataset): Adapter {
     label: `${ds.city} open data: ${LABEL_SUFFIX[ds.subtype]}`,
     kind: ds.kind,
     cadenceMinutes: ds.cadenceMinutes,
-    probation: true,
+    probation: ds.probation,
     access: 'open-data-api',
     apiEndpoint: CARTO_BASE,
     sourceUrl: ds.sourceUrl,

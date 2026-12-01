@@ -39,8 +39,8 @@ export interface CartoDataset {
   cadenceMinutes: number;
   /** Human-readable page of the dataset (ASSUMED slugs, see the run log). */
   sourceUrl: string;
-  /** Always true: Philadelphia stays on probation until someone has read the samples. */
-  probation: true;
+  /** True while on probation (rows go to holler_source_samples only). Owner read the samples 2026-12-01: permits and violations live, business stays on probation (its newest rows are vacant-property licences, not new businesses). */
+  probation: boolean;
   fieldSource: 'sourced' | 'assumed';
   note?: string;
   /** Row clean-up applied before the shared parser reads it (private-person fields blanked). Pure. */
@@ -80,7 +80,7 @@ export const CARTO_DATASETS: CartoDataset[] = [
     idField: 'permitnumber', dateField: 'permitissuedate',
     columns: ['permitnumber', 'permittype', 'typeofwork', 'permitdescription', 'approvedscopeofwork', 'permitissuedate', 'contractorname', 'address', 'zip'],
     extraWhere: undefined, minLookbackDays: 2, cadenceMinutes: 360,
-    sourceUrl: 'https://opendataphilly.org/datasets/licenses-and-inspections-building-permits/', probation: true, fieldSource: 'sourced',
+    sourceUrl: 'https://opendataphilly.org/datasets/licenses-and-inspections-building-permits/', probation: false, fieldSource: 'sourced',
     note: 'L&I permits. Ordering by permitissuedate without IS NOT NULL puts denied permits (null date) first, so the query filters them out (recon). permitdescription is not in the recon row samples (it is in the field list). opa_owner and contractoraddress1 (name + street text) are never selected. The 3 newest rows in the recon were all Zoning permits; contractorname was empty on 2 of 3.',
     parse: {
       titleFields: ['approvedscopeofwork', 'permittype'],
@@ -103,7 +103,7 @@ export const CARTO_DATASETS: CartoDataset[] = [
     idField: 'violationnumber', dateField: 'casecreateddate',
     columns: ['violationnumber', 'casenumber', 'casecreateddate', 'violationcodetitle', 'violationstatus', 'address', 'zip'],
     extraWhere: "violationstatus = 'OPEN'", minLookbackDays: 2, cadenceMinutes: 360,
-    sourceUrl: 'https://opendataphilly.org/datasets/licenses-and-inspections-violations/', probation: true, fieldSource: 'sourced',
+    sourceUrl: 'https://opendataphilly.org/datasets/licenses-and-inspections-violations/', probation: false, fieldSource: 'sourced',
     note: "L&I violations. violationstatus values OPEN and CLOSED seen in the recon. violationcodetitle (e.g. ALTER EXISTING PLUMBING, EXTERIOR AREA WEEDS, VACANT STRUCTURE & LAND) is the code's fixed title. opa_owner, caseresponsibility and violationcode are never selected. No contacts (violations never get any).",
     parse: {
       titleFields: ['violationcodetitle'],

@@ -274,7 +274,7 @@ describe('7. metros and the label exemption', () => {
   it('every probation source of both sides sits under its metro in the scorecard', () => {
     const places = sourcePlaces();
     const want: Record<string, string> = {
-      'carto-phl-permits': 'philadelphia', 'carto-phl-violations': 'philadelphia', 'carto-phl-business': 'philadelphia',
+      'carto-phl-business': 'philadelphia', // Philadelphia permits and violations are live since 2026-12-01
       'socrata-dallas-permits': 'dallas-fort-worth', 'arcgis-arlington-permits': 'dallas-fort-worth', 'arcgis-houston-311': 'houston',
       'arcgis-miamidade-permits': 'miami', 'arcgis-miamidade-violations': 'miami', 'arcgis-miamidade-building-violations': 'miami',
       'arcgis-phoenix-permits': 'phoenix', 'arcgis-tempe-permits': 'phoenix',

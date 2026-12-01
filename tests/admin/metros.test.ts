@@ -47,8 +47,8 @@ const base = (over: Partial<MetroInputs> = {}): MetroInputs => ({
   signals: SIGNALS,
   namedContactIds: new Set([1]),
   adapters: ALL_ADAPTERS.map((a) => ({ id: a.id, probation: a.probation })),
-  states: new Map([['arcgis-atlanta-permits', 'healthy'], ['arcgis-dekalb-permits', 'delayed'], ['carto-phl-permits', 'healthy']] as const),
-  samples: new Map([['carto-phl-permits', 120], ['carto-phl-violations', 0]]),
+  states: new Map([['arcgis-atlanta-permits', 'healthy'], ['arcgis-dekalb-permits', 'delayed'], ['carto-phl-business', 'healthy']] as const),
+  samples: new Map([['carto-phl-business', 120]]),
   areaWaitlistZips: ['30080', '19103', '78701'],
   zipWaitlistZips: ['10001'],
   ...over,
@@ -128,13 +128,11 @@ describe('buildMetroReport', () => {
     expect(atl.sources!.healthy).toBeGreaterThanOrEqual(1);
     expect(atl.sources!.behindIds).toContain('arcgis-dekalb-permits');
     const phl = r.metros.find((m) => m.id === 'philadelphia')!;
-    expect(phl.sources!.total).toBe(0);
+    expect(phl.sources!.total).toBe(2); // permits and violations live since 2026-12-01
     // Round 20 page watch adds Philadelphia bid pages on probation (PW_REGISTERED, exact ids).
     expect(phl.probation.filter((p) => !PW_REGISTERED.has(p.id))).toEqual([
-      { id: 'carto-phl-business', samples: 0, state: null },
-      { id: 'carto-phl-permits', samples: 120, state: 'healthy' },
+      { id: 'carto-phl-business', samples: 120, state: 'healthy' },
       { id: 'carto-phl-sales', samples: 0, state: null }, // round 20 SALES
-      { id: 'carto-phl-violations', samples: 0, state: null },
     ]);
     expect(r.national!.total).toBe(NATIONAL_SOURCES.length);
   });
@@ -168,7 +166,7 @@ describe('buildMetroReport', () => {
     expect(html).not.toMatch(/<script/i);
     for (const m of METROS) expect(html).toContain(`<h2 id="${m.id}">`);
     expect(html).toContain('<th>Act now</th><th>Work may follow</th><th>Market insight</th><th>Context</th>');
-    expect(html).toContain('carto-phl-permits: 120 sample rows');
+    expect(html).toContain('carto-phl-business: 120 sample rows');
     expect(html).not.toMatch(/\bleads?\b(?!-rules)|guaranteed|official record/i);
     expect(html).toContain('Dallas–Fort Worth');
   });
@@ -184,8 +182,8 @@ describe('loadMetroReport (read only, fake database)', () => {
         { id: 2, signal_id: 1, role: 'site', name: '' },
       ],
       holler_source_samples: [
-        { id: 1, source: 'carto-phl-permits', external_id: 'a', fetched_at: ago(10), row: {} },
-        { id: 2, source: 'carto-phl-permits', external_id: 'b', fetched_at: ago(24 * 20), row: {} },
+        { id: 1, source: 'carto-phl-business', external_id: 'a', fetched_at: ago(10), row: {} },
+        { id: 2, source: 'carto-phl-business', external_id: 'b', fetched_at: ago(24 * 20), row: {} },
       ],
       holler_area_waitlist: [{ id: 1, email: 'a@x.test', zip: '30080', trade: 'roofing' }],
       holler_zip_waitlist: [
@@ -205,7 +203,7 @@ describe('loadMetroReport (read only, fake database)', () => {
     const atl = r.metros.find((m) => m.id === 'atlanta')!;
     expect(atl.cards.total).toBe(3);
     expect(atl.cards.withContact).toBe(1);
-    expect(r.metros.find((m) => m.id === 'philadelphia')!.probation.find((p) => p.id === 'carto-phl-permits')!.samples).toBe(1);
+    expect(r.metros.find((m) => m.id === 'philadelphia')!.probation.find((p) => p.id === 'carto-phl-business')!.samples).toBe(1);
     expect(atl.waitlist.area).toBe(1);
     expect(r.metros.find((m) => m.id === 'new-york')!.waitlist.zipConfirmed).toBe(1);
     expect(r.sections).toMatchObject({ cards: 'ok', contacts: 'ok', sources: 'ok', samples: 'ok', areaWaitlist: 'ok', zipWaitlist: 'ok' });
