@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { after } from 'next/server';
 import { AuthCard } from '@/components/auth-card';
 import { ForgotForm, LoginForm, ResetForm, SignupForm } from '@/components/auth-forms';
 import { Button, ButtonLink } from '@/components/button';
@@ -7,6 +8,8 @@ import { cleanCitySlug, safeNext } from '@/lib/auth/redirect';
 import { getUser } from '@/lib/auth/session';
 import { cityBySlug } from '@/lib/geo';
 import { cityOffer } from '@/lib/seo/city-offer';
+import { checkLogEnabled } from '@/lib/check/log-switch';
+import { markSignupStarted } from '@/lib/check/log';
 import { t, type DictKey, type Lang } from '@/lib/i18n';
 import { TRIAL_HEADLINE_KEY, TRIAL_MONTHS, TRIAL_PHRASE } from '@/lib/plan/price-copy';
 
@@ -57,6 +60,11 @@ export function signupWaitShare(wait: { title: string; description: string }, ur
 export async function SignupBody({ searchParams, lang = 'en' }: { searchParams: SP; lang?: Lang }) {
   const w = words(lang);
   const sp = await searchParams;
+  // Round 38 (HOLLER_CHECK_LOG_ENABLED): the /check button carries the opaque id of its answer; stamp that row once, after the response.
+  if (checkLogEnabled() && typeof sp.ck === 'string') {
+    const ck = sp.ck;
+    after(() => markSignupStarted(ck));
+  }
   const citySlug = cleanCitySlug(typeof sp.city === 'string' ? sp.city : null);
   const city = citySlug ? cityBySlug(citySlug) : null;
   const haveAccount = (

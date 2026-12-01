@@ -15,6 +15,7 @@ import { clientIp, hit } from '@/lib/auth/ratelimit';
 import { isServedZip } from '@/lib/check/coverage';
 import { coverageFor } from '@/lib/check/cells';
 import { checkAnswer } from '@/lib/check/answer';
+import { prepareCheckLog } from '@/lib/check/log-request';
 import { gateCheck } from '@/lib/check/limit';
 import { loadCheck } from '@/lib/check/load';
 import { alertTotals, memberItems } from '@/lib/check/delivery';
@@ -183,7 +184,12 @@ async function Check({ searchParams }: { searchParams: PageProps<'/es/check'>['s
   // Round 25: the free city records page next to the trial on a limited cell. R25 check fix (review R25CHECK P2-5): the nearest city within
   // 25 miles whose city page has records (lib/check/city-link.ts), or no link, never a link to an empty page.
   const cityLink = coverageState === 'limited' ? await checkCityLinkWithRecords(place, L) : null;
-  const gate = { coverageState, measured: answer.measured, storm: answer.storm, handRead: answer.handRead, cityLink };
+  // Round 38: the outcome log and the sign-up link's answer id (HOLLER_CHECK_LOG_ENABLED). Null while the switch is off: the prop below is then not passed, and the page is what it was.
+  const checkLog = await prepareCheckLog({ zip: params.zip, trade: params.trade, answer, served, lang: L });
+  const gate = {
+    coverageState, measured: answer.measured, storm: answer.storm, handRead: answer.handRead, cityLink,
+    ...(checkLog?.checkId ? { checkId: checkLog.checkId } : {}),
+  };
   // Round 25: the waitlist takes real trades only (lib/waitlist/trades.ts). For the composite "Pressure washing" answer the card preselects
   // the first of its two trades that the waitlist takes here, or none.
   const cardTrade =
@@ -202,6 +208,7 @@ async function Check({ searchParams }: { searchParams: PageProps<'/es/check'>['s
     ) : null;
 
   if (!scope.covered) {
+    if (checkLog) after(checkLog.run);
     return (
       <>
         <FormBand>
@@ -225,6 +232,8 @@ async function Check({ searchParams }: { searchParams: PageProps<'/es/check'>['s
       </>
     );
   }
+
+  if (checkLog) after(checkLog.run);
 
   // Funnel step: one area check. Path only, never the ZIP or the trade. Round 25: the path is the answer given (lib/check/funnel.ts). Runs after the response; skipped for privacy signals and bots.
   const ctx = await eventContext().catch(() => null);
