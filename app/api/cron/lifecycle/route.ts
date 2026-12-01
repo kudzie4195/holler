@@ -7,6 +7,7 @@ import { rankSignals, scoresFor } from '@/lib/ai';
 import { matchScope } from '@/lib/plan/scope';
 import { repairTrialForCron } from '@/lib/auth/trial';
 import { loadMemberLangs } from '@/lib/auth/member-lang';
+import { pruneCheckLog } from '@/lib/check/log';
 
 export const maxDuration = 60;
 
@@ -50,7 +51,10 @@ export async function GET(req: Request) {
           rankSignals(list.map((x) => ({ id: idOf(x), severity: x.severity ?? null, occurred_at: x.occurredAt, x })), scores).map((r) => r.x);
       },
     });
-    return Response.json({ ...result, ms: Date.now() - started });
+    // Round 38: the /check log keeps 180 days. Deleted once a day in the 04:xx UTC run, whatever HOLLER_CHECK_LOG_ENABLED says (turning the log
+    // off must not keep old rows for ever). Before migration 0043 the delete fails and is ignored. Not in a dry run. The key is absent otherwise.
+    const pruned = !dry && new Date().getUTCHours() === 4 ? await pruneCheckLog({ db: admin }) : null;
+    return Response.json({ ...result, ...(pruned === null ? {} : { checkLogPruned: pruned }), ms: Date.now() - started });
   } catch (e) {
     console.error('[lifecycle] run failed:', e instanceof Error ? e.message : e);
     return Response.json({ error: 'run_failed' }, { status: 500 });

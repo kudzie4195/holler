@@ -12,6 +12,8 @@ import { countShortTrials, loadTrialDbCheck } from '@/lib/auth/trial-check';
 import { loadHeldPermitReport } from '@/lib/admin/held-permits';
 import { bidInboxEnabled } from '@/lib/signals/bid-inbox/flag';
 import { loadBidInboxHealth } from '@/lib/signals/bid-inbox/health';
+import { checkLogEnabled } from '@/lib/check/log-switch';
+import { loadCheckLogReport } from '@/lib/check/log-report';
 
 export const maxDuration = 60;
 
@@ -213,5 +215,9 @@ export async function GET(req: Request) {
   // Read only here: the hourly job (?monitor=1) is the one that sends and records alerts.
   const monitorResult = await monitor(admin, now, true, to);
 
-  return Response.json({ ...report, email, sourceHealth, monitor: monitorResult, lookup, heldPermits }, { headers: { 'Cache-Control': 'no-store' } });
+  // Round 38: the /check outcome log, by verdict (7 and 30 days) and the top 20 trade and ZIP pairs that were not live. Only while
+  // HOLLER_CHECK_LOG_ENABLED is on: off, the key is absent and the body is what it was. Never throws; a failed read is readable: false.
+  const checkLog = checkLogEnabled() ? await loadCheckLogReport(admin, now) : null;
+
+  return Response.json({ ...report, email, sourceHealth, monitor: monitorResult, lookup, heldPermits, ...(checkLog ? { checkLog } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
 }
