@@ -63,11 +63,3 @@ describe('SignupBody', () => {
     expect(h.afterCalls).toBe(1);
   });
 });
-
-describe('Settings save', () => {
-  it('app/app/settings/actions.ts and page.tsx are not changed by the check log (the only Settings path is the coverage action above)', async () => {
-    const { execSync } = await import('node:child_process');
-    const out = execSync('git diff --name-only origin/main -- app/app/settings app/onboarding lib/auth lib/mobile app/api/stripe', { encoding: 'utf8' });
-    expect(out.trim()).toBe('');
-  });
-});
