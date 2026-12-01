@@ -72,6 +72,9 @@ export const ENV_KEYS = [
   'HOLLER_BID_INBOX_SIGNUP_DATE',
   'HOLLER_BID_INBOX_RESEND_KEY',
   'HOLLER_CHECK_LOG_ENABLED',
+  'HOLLER_ALERT_CARDS_V2',
+  'HOLLER_ALERT_PRO_TIMING',
+  'HOLLER_WEEKLY_RECAP',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -186,6 +189,12 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_BID_INBOX_RESEND_KEY: process.env.HOLLER_BID_INBOX_RESEND_KEY,
   // Round 38: log every /check answer (time, trade, ZIP, cell, verdict; no IP, user agent, email or name; the time is rounded to the hour) for the owner's demand view (lib/check/log.ts). Server only; read at call time. Off unless 1, true, on or yes.
   HOLLER_CHECK_LOG_ENABLED: process.env.HOLLER_CHECK_LOG_ENABLED,
+  // Round 40: the alert email switches (lib/email/alert-switches.ts). Each is off unless 1, true, on or yes. Server only; read at call time
+  // by the notify cron and app/api/alerts/recap. HOLLER_ALERT_CARDS_V2: the redesigned alert email. HOLLER_ALERT_PRO_TIMING: Solo alerts
+  // batched at 7am and 4pm local. HOLLER_WEEKLY_RECAP: the Monday recap and the "recap only" preference (needs migration 0045).
+  HOLLER_ALERT_CARDS_V2: process.env.HOLLER_ALERT_CARDS_V2,
+  HOLLER_ALERT_PRO_TIMING: process.env.HOLLER_ALERT_PRO_TIMING,
+  HOLLER_WEEKLY_RECAP: process.env.HOLLER_WEEKLY_RECAP,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {
