@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COMPANY } from '@/lib/legal/company';
+import { COMPANY, SOCIAL } from '@/lib/legal/company';
 import { organizationLd, siteLd } from '@/lib/seo/jsonld';
 import { jsonLdString } from '@/lib/seo/serialize';
 
@@ -24,9 +24,10 @@ describe('siteLd', () => {
     });
     expect(`${COMPANY.addressLines[1]}`).toBe('Marietta, GA 30064');
   });
-  it('has no phone and no sameAs links', () => {
-    const s = JSON.stringify(ld);
-    expect(s).not.toMatch(/telephone|sameAs/);
+  it('has no phone, and sameAs is exactly the verified SOCIAL profiles', () => {
+    expect(JSON.stringify(ld)).not.toMatch(/telephone/);
+    expect(org.sameAs).toEqual(SOCIAL.map((p) => p.href));
+    for (const u of org.sameAs as string[]) expect(u).toMatch(/^https:\/\//);
   });
   it('WebSite points at the Organization', () => {
     expect(site.publisher).toEqual({ '@id': org['@id'] });

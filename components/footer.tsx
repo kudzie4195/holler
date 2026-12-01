@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { COMPANY } from '@/lib/legal/company';
+import { COMPANY, SOCIAL } from '@/lib/legal/company';
 import { contactAddress } from '@/lib/email/templates';
 import { PAGE_BOX } from './grid';
 import { Logo } from './logo';
@@ -56,6 +56,8 @@ function groups(contact: string | null, spanishHref: string): { title: string; l
         { href: '/privacy', label: 'Privacy' },
         { href: '/terms', label: 'Terms' },
         { href: '/delete-account', label: 'Delete account' },
+        // Holler's verified social profiles (lib/legal/company.ts SOCIAL): external, so rendered as plain <a> in a new tab.
+        ...SOCIAL.map((s) => ({ href: s.href, label: s.label })),
       ],
     },
   ];
@@ -82,7 +84,11 @@ export function Footer({ spanishHref = '/es' }: { spanishHref?: string } = {}) {
               <ul className="mt-1 flex flex-col">
                 {g.links.map((l) => (
                   <li key={`${l.href} ${l.label}`}>
-                    {l.href.startsWith('mailto:') ? (
+                    {l.href.startsWith('https://') ? (
+                      <a href={l.href} target="_blank" rel="me noopener" className="h-link text-[0.9375rem] text-on-brand">
+                        {l.label}
+                      </a>
+                    ) : l.href.startsWith('mailto:') ? (
                       <a href={l.href} className="h-link text-[0.9375rem] text-on-brand">
                         {l.label}
                       </a>
