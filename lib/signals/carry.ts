@@ -1,5 +1,6 @@
 import type { CategoryId } from './categories';
 import type { WeatherFacts } from './weather-hazard';
+import { isHpdNote } from './hpd-orders';
 
 /**
  * Record vocabulary shared by the label rules (lib/signals/lead-rules.ts) and the trades a record reaches (lib/signals/permit-routing.ts
@@ -103,7 +104,8 @@ export function cleanOrderText(text: string | null | undefined): string {
 export function stripNotes(summary: string | null | undefined): string | null {
   if (typeof summary !== 'string') return null;
   const parts = summary.split(' | ');
-  const kept = parts.filter((p) => p.trim() !== HEAT_MARK && !p.trim().startsWith(ALSO_CITED_PREFIX));
+  // NYC HPD notes (lib/signals/hpd-orders.ts) are written only at ingest, from the adapter's own code: a source cannot forge them either.
+  const kept = parts.filter((p) => p.trim() !== HEAT_MARK && !p.trim().startsWith(ALSO_CITED_PREFIX) && !isHpdNote(p));
   if (kept.length === parts.length) return summary;
   const out = kept.join(' | ').trim();
   return out || null;

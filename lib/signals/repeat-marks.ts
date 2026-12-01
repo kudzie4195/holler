@@ -9,6 +9,7 @@ import { ruleChoice } from './rule-choices';
 export { HEAT_MARK, hasHeatMark, withHeatMark };
 import type { SignalRowInput } from './store';
 import { BUILDING_REF_RE, HEAT_SOURCE, buildingRefOf, isWholeBuildingHeat, onPrivacyGrid } from './building-ref';
+import { HPD_SEASON_NOTES, HPD_SOURCE, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, seasonStartIso, withHpdNotes, type SeasonRow } from './hpd-orders';
 
 /**
  * Two counts across records that a single record cannot see, decided ONCE when a row is stored (lib/signals/run.ts calls markRepeats right
@@ -35,6 +36,11 @@ import { BUILDING_REF_RE, HEAT_SOURCE, buildingRefOf, isWholeBuildingHeat, onPri
  *    of it. The labels read every order of the card (lib/signals/carry.ts violationOrders), so no trade named by any order is lost. Closed
  *    cases and Austin abatements are left as they are. When a visit's card was stored by an earlier scan, a new order joins it as a
  *    follower only if the card already names its trades; otherwise it stays a card of its own.
+ *
+ * 4. NYC HPD orders (lib/signals/hpd-orders.ts, rule nyc-hpd-per-building). The adapter's fixed code (data.hpd) becomes one summary part;
+ *    a heat or hot water order that is the first at its building (data.bref) in the heating season gets a second part, read from the stored
+ *    rows of the season. If they cannot be read, no row gets the season part: every heat order stays feed only (fails closed). This runs
+ *    before the visit grouping, so orders that mean different things for a trade are never put on one card.
  *
  * The pure parts (heatTriggers, nwsRepeats, violationVisits) are what the replay (scripts/rules-replay.ts) runs over the live export, so the replay and the
  * scan cannot drift apart.
@@ -327,6 +333,8 @@ export interface MarkResult {
   nwsRepeats: number;
   spcRepeats: number;
   violationFollowers: number;
+  /** NYC HPD heat and hot water orders marked as the first at their building this heating season. */
+  hpdSeasonFirsts: number;
   logs: string[];
   /**
    * The heat check's own line in source health (review P2-5): ok when the stored complaints were read, failed when not, so a run of
@@ -378,6 +386,53 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
   let repeats = 0;
   let spcRepeats = 0;
   let visitFollowers = 0;
+
+  // NYC HPD orders (point 4 of the file comment).
+  let hpdSeasonFirsts = 0;
+  if (out.some((r) => r.source === HPD_SOURCE)) {
+    const seasonRows = out.flatMap((r) => {
+      const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+      const building = isSeasonCode(code) ? buildingKeyOf(r) : null;
+      const season = isSeasonCode(code) ? heatingSeasonOf(r.occurredAt) : null;
+      return isSeasonCode(code) && building && season && Number.isFinite(ms(r.occurredAt))
+        ? [{ building, code, season, id: r.externalId, t: ms(r.occurredAt), stored: false } as SeasonRow]
+        : [];
+    });
+    let firsts = new Set<string>();
+    if (seasonRows.length) {
+      try {
+        const from = seasonStartIso([...seasonRows.map((r) => r.season)].sort()[0]);
+        const notes = Object.values(HPD_SEASON_NOTES);
+        const read = await readPages<{ external_id: string; lat: number | null; lon: number | null; occurred_at: string; summary: string | null; bref: string | null; hpd: string | null }>((a, b) =>
+          db
+            .from('holler_signals')
+            .select('external_id, lat, lon, occurred_at, summary, bref:data->>bref, hpd:data->>hpd')
+            .eq('source', HPD_SOURCE)
+            .in('data->>hpd', ['heat', 'hot-water'])
+            .gte('occurred_at', from)
+            .order('occurred_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(a, b),
+        );
+        if (read.capped) logs.push(`hpd heat per building: read cap reached (${read.rows.length} stored orders); older orders were not read`);
+        const stored: SeasonRow[] = read.rows.flatMap((r) => {
+          const building = buildingKeyOf({ lat: r.lat, lon: r.lon, data: { bref: r.bref } });
+          const season = heatingSeasonOf(r.occurred_at);
+          return building && season && isSeasonCode(r.hpd)
+            ? [{ building, code: r.hpd, season, id: r.external_id, t: ms(r.occurred_at), stored: true, marked: notes.some((n) => (r.summary ?? '').split(' | ').some((p) => p.trim() === n)) }]
+            : [];
+        });
+        firsts = seasonFirsts([...stored, ...seasonRows]);
+      } catch (e) {
+        logs.push(`hpd heat per building: stored orders not read (${why(e)}); no heat or hot water order gets a card this scan`);
+      }
+    }
+    hpdSeasonFirsts = firsts.size;
+    out = out.map((r) => {
+      const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+      return isHpdCode(code) ? { ...r, summary: withHpdNotes(r.summary, code, firsts.has(r.externalId)) } : r;
+    });
+  }
 
   // Owner choice 1 "no": no heat note is written at all (review P3 item 17).
   const heatRows = ruleChoice('heatPerBuilding') ? rows.filter((r) => isWholeBuildingHeat(r) && buildingKeyOf(r) && Number.isFinite(ms(r.occurredAt))) : [];
@@ -542,5 +597,5 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
       logs.push(`violation visits: stored rows not read (${why(e)}); orders are stored one card each this scan`);
     }
   }
-  return { rows: out, heatMarked, nwsRepeats: repeats, spcRepeats, violationFollowers: visitFollowers, logs, checks };
+  return { rows: out, heatMarked, nwsRepeats: repeats, spcRepeats, violationFollowers: visitFollowers, hpdSeasonFirsts, logs, checks };
 }

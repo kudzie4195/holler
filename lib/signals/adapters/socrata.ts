@@ -15,6 +15,7 @@ import { PROBATION_NOTE_PREFIX } from '@/lib/signals/probation-note';
 import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-record';
 import { cleanAddress } from '@/lib/contacts/sanitize';
 import { nycBlockAddress, nycBuildingAddress, nameBeforeStreet } from './nyc-address';
+import { hpdCodeOf, isSeasonCode } from '@/lib/signals/hpd-orders';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildingRefOf, isWholeBuildingHeat } from '@/lib/signals/building-ref';
 import { nycWholeBuildingContact, site311Contact } from '@/lib/signals/site-311';
@@ -628,7 +629,10 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
       const exactPos = extractLatLon(row, ds, businessTagFix && ds.subtype === 'business');
       const pos = privatePosition(exactPos, ds.subtype);
       // Final review P2-1: the building of a NYC whole-building heat complaint, as a keyed hash of its exact point (building-ref.ts).
-      const bref = isWholeBuildingHeat({ source: ds.id, title }) ? buildingRefOf(exactPos?.lat, exactPos?.lon) : null;
+      // NYC HPD (lib/signals/hpd-orders.ts): the order's fixed code, read from its class and order text here and nowhere else. A heat or hot
+      // water order also keeps its building (the same keyed ref) for the one-card-per-building-per-season count.
+      const hpd = ds.hpdOrders ? hpdCodeOf(s(row, 'class'), s(row, 'novdescription')) : null;
+      const bref = isWholeBuildingHeat({ source: ds.id, title }) || isSeasonCode(hpd) ? buildingRefOf(exactPos?.lat, exactPos?.lon) : null;
       const zip = s(row, ds.zipField).slice(0, 5) || null;
       // Permits: the project value the city published, as a number (PLAN-2.0 1.3). Public already: the summary prints the same amount.
       const jobValue = ds.subtype === 'permit' ? extractJobValue((f) => s(row, f), ds.valueFields ?? moneyFields(ds.summaryFields)) : null;
@@ -670,6 +674,7 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
           ...(pos?.approx ? { approxLocation: true } : {}),
           ...(jobValue !== null ? { jobValue } : {}),
           ...(bref ? { bref } : {}),
+          ...(hpd ? { hpd } : {}),
         },
         ...(allContacts.length ? { contacts: allContacts } : {}),
         ...(licenseRefs.length ? { licenseRefs } : {}),
