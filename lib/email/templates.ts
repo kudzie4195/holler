@@ -128,7 +128,7 @@ export function escapeHtml(s: string): string {
 }
 
 /** Only http(s) URLs are allowed into href attributes. */
-function safeUrl(u: string | null | undefined): string | null {
+export function safeUrl(u: string | null | undefined): string | null {
   if (!u) return null;
   return /^https?:\/\//i.test(u) ? u : null;
 }
@@ -161,7 +161,7 @@ export function digestBrief(it: DigestItem, base: string = siteUrl, lang: Lang =
  * Text we show must never contain an em dash (house copy rule), including text from sources. Round 24 (review P3): the bidi override and
  * isolate controls (U+202A to U+202E, U+2066 to U+2069) are dropped too, so a source cannot make "evil" render as "live" on the same line.
  */
-function noDash(s: string): string {
+export function noDash(s: string): string {
   return s.replace(/—/g, '-').replace(/[\u202A-\u202E\u2066-\u2069]/g, '');
 }
 
@@ -201,14 +201,14 @@ export function contactAddress(): string | null {
   return /^[^\s<>@]+@[^\s<>@]+$/.test(from) ? from : null;
 }
 
-function contactHtml(lang: Lang = 'en', classed = false): string {
+export function contactHtml(lang: Lang = 'en', classed = false): string {
   const a = contactAddress();
   // `classed` (round 24, the alert digest only): the dark-mode hook, so "Contact us" is not muted grey on the dark card (review P2-6).
   // Every other email passes nothing and keeps its exact bytes.
   return a ? ` ${t(lang, 'email.questions')} <a${classed ? ' class="h-link"' : ''} href="mailto:${escapeHtml(a)}" style="${S.mutedLink}">${t(lang, 'email.contact_us')}</a>.` : '';
 }
 
-function contactText(lang: Lang = 'en'): string {
+export function contactText(lang: Lang = 'en'): string {
   const a = contactAddress();
   return a ? `\n${t(lang, 'email.questions')} ${t(lang, 'email.contact_us')}: ${a}\n` : '';
 }
@@ -314,7 +314,7 @@ function metaTime(it: DigestItem, now: Date, lang: Lang = 'en'): string {
 /** The families that are never, on their own, proof of damage: their action is the storm door hanger (digestAction). */
 const DAMAGE_FAMILIES: readonly BriefFamily[] = ['weather-alert', 'storm-report', 'disaster', 'quake'];
 
-function familyOf(it: DigestItem): BriefFamily {
+export function familyOf(it: DigestItem): BriefFamily {
   return briefFamilyOf({ source: it.source ?? '', kind: it.kind, subtype: it.subtype, title: it.title, summary: it.summary });
 }
 
@@ -387,7 +387,7 @@ function tidyCutTitle(s: string): string {
  * A record's own title as the email prints it, in the member's language: no em dash, no bidi controls, no raw underscore codes
  * ("sewage_back-up_discharge", review P3), a stored cut at a whole word, and (anything but a building permit) no house number.
  */
-function displayTitle(it: DigestItem, lang: Lang): string {
+export function displayTitle(it: DigestItem, lang: Lang): string {
   const named = it.samOpener ? samOpenerTitle(it.title, it.samOpener, lang) : null;
   let title = withoutZeroCity(tidyCutTitle(noDash(named && named !== it.title ? named : localizeTitle(it.title, lang, it.source)).replace(/_+/g, ' ').replace(/ {2,}/g, ' ')));
   const fam = familyOf(it);
@@ -625,7 +625,7 @@ export function digestHonesty(items: readonly DigestItem[], lang: Lang = 'en'): 
 }
 
 /** The contact line of a card, folded into one row: the business, its role, and the phone and site of its own public listing. */
-function contactParts(it: DigestItem, lang: Lang): { text: string; website: ListingForEmail['website'] } | null {
+export function contactParts(it: DigestItem, lang: Lang): { text: string; website: ListingForEmail['website'] } | null {
   if (!it.contact?.name) return null;
   const l = it.contact.listing ?? null;
   const website = l ? httpsSite(l) : null;

@@ -71,7 +71,7 @@ const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
  * A chainable fake of the parts of the Supabase client the notify route uses. `extra` answers reads of other tables (by table name)
  * and of holler_matches with notified = true (the "still open" read of the redesign).
  */
-function adminFake(log: RunLog, matches: FixtureMatch[], profiles: ScenarioProfile[], extra: { notifiedMatches?: FixtureMatch[]; failColumns?: RegExp } = {}) {
+function adminFake(log: RunLog, matches: FixtureMatch[], profiles: ScenarioProfile[], extra: { notifiedMatches?: FixtureMatch[]; recapMatches?: FixtureMatch[]; failColumns?: RegExp } = {}) {
   return {
     from(table: string) {
       const q: Record<string, unknown> = {};
@@ -84,6 +84,8 @@ function adminFake(log: RunLog, matches: FixtureMatch[], profiles: ScenarioProfi
         if (extra.failColumns && extra.failColumns.test(cols)) return { data: null, error: { code: '42703', message: `column does not exist: ${cols}` } };
         if (table === 'holler_matches') {
           if (filters.includes('eq:notified=true')) return { data: clone(extra.notifiedMatches ?? []), error: null };
+          // The Monday recap reads the member's last 7 days without a notified filter.
+          if (!filters.includes('eq:notified=false') && extra.recapMatches) return { data: clone(extra.recapMatches), error: null };
           return { data: clone(matches), error: null };
         }
         if (table === 'holler_profiles') return { data: clone(profiles), error: null };
@@ -134,6 +136,7 @@ export async function runNotify(opts: {
   env?: Record<string, string>;
   contacts?: Fixtures['contacts'];
   notifiedMatches?: FixtureMatch[];
+  recapMatches?: FixtureMatch[];
   failColumns?: RegExp;
 }): Promise<RunLog> {
   const log: RunLog = { reads: [], writes: [], emails: [], json: {} };
@@ -148,7 +151,7 @@ export async function runNotify(opts: {
   vi.stubEnv('HOLLER_LOCAL_BIDS_ENABLED', '1');
   for (const [k, v] of Object.entries(opts.env ?? {})) vi.stubEnv(k, v);
   vi.doMock('server-only', () => ({}));
-  vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => adminFake(log, opts.matches, opts.profiles, { notifiedMatches: opts.notifiedMatches, failColumns: opts.failColumns }) }));
+  vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => adminFake(log, opts.matches, opts.profiles, { notifiedMatches: opts.notifiedMatches, recapMatches: opts.recapMatches, failColumns: opts.failColumns }) }));
   const contacts = opts.contacts ?? [];
   vi.doMock('@/lib/outreach/loader', async (orig) => {
     const real = await orig<typeof import('@/lib/outreach/loader')>();

@@ -38,6 +38,14 @@ import { parseLang, type Lang } from '@/lib/i18n';
 import { holdOf, missingHoldColumn } from '@/lib/signals/alert-gate';
 import { quietWeekEnabled, sendQuietWeek, type QuietWeekCounts } from '@/lib/email/quiet-week';
 import { activeSeasons, centreTimeZone, firstDigestThisWeek, seasonEmailEnabled, seasonLines, type SeasonLine } from '@/lib/season/active';
+import { alertCardsV2Enabled, alertProTimingEnabled, weeklyRecapEnabled } from '@/lib/email/alert-switches';
+import { renderAlertV2, trialDayOf, type AlertV2Item, type StillOpenBid } from '@/lib/email/alert-v2';
+import { homePlaceOf, itemExtras, memberAreaPoints, memberKeywords, readMemberAreas, readRecapOnly, readStillOpen, type MemberArea } from '@/lib/email/alert-v2-data';
+import { soloBatchDecision } from '@/lib/email/alert-timing';
+import { memberTimeZone } from '@/lib/email/member-time';
+import { sendWeeklyRecaps, type RecapCounts } from '@/lib/email/weekly-recap';
+import { effectiveTier } from '@/lib/plan/limits';
+import { TRIAL_DAYS } from '@/lib/auth/membership';
 
 export const maxDuration = 60;
 
@@ -45,6 +53,8 @@ const MAX_USERS_PER_RUN = 150;
 // PostgREST caps a response at 1000 rows, so read in pages of 1000 and stop after MAX_PAGES (newest first).
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 15;
+/** Round 40 (HOLLER_ALERT_CARDS_V2): the most matches one redesigned email is built from (two full cards per kind, the rest as one line). */
+const V2_MAX_ITEMS = 60;
 
 interface SignalRow {
   id?: number;
@@ -95,6 +105,8 @@ interface MatchRow {
   id: number;
   user_id: string;
   created_at: string;
+  /** Round 40: read only while HOLLER_ALERT_CARDS_V2 is on (the card's distance). */
+  distance_mi?: number | null;
   /** Feed-only reason (migration 0027, lib/signals/alert-gate.ts). Absent before 0027. A held match is never emailed. */
   alert_hold?: string | null;
   signal: SignalRow | SignalRow[] | null;
@@ -122,6 +134,11 @@ export async function GET(req: Request) {
     return Response.json({ error: 'not_configured' }, { status: 503 });
   }
 
+  // Round 40: the three alert-email switches (lib/email/alert-switches.ts). All off (the default): every read, write and email below is
+  // exactly what it was before round 40 (tests/email/r40-switches-off.test.ts holds the snapshot).
+  const cardsV2 = alertCardsV2Enabled();
+  const proTiming = alertProTimingEnabled();
+  const recapOn = weeklyRecapEnabled();
   const counts = { users_considered: 0, emailed: 0, matches_marked: 0, matches_skipped_marked: 0, skipped_throttled: 0, skipped_not_entitled: 0, skipped_alerts_off: 0, skipped_unverified: 0, skipped_no_email_provider: 0, failed: 0 };
 
   // Read every page BEFORE writing anything, so marking rows notified cannot shift the offsets.
@@ -131,7 +148,7 @@ export async function GET(req: Request) {
   for (let page = 0; page < MAX_PAGES; page++) {
     const readPage = () => admin
       .from('holler_matches')
-      .select(`id, user_id, created_at, ${holdCol}signal:holler_signals(id, source, external_id, expires_at, kind, title, summary, url, city, state, lat, lon, occurred_at, severity, categories, subtype:data->>subtype, approxLocation:data->>approxLocation, loc:data->>loc, alertId:data->>alertId, ${DEADLINE_SELECT}, ${VALUE_SELECT}, ${STAGE_SELECT}, ${WEATHER_SELECT}, bidBuyer:data->>buyer, ${SAM_SELECT}, ${MANAGER_SELECT})`)
+      .select(`id, user_id, created_at, ${holdCol}${cardsV2 ? 'distance_mi, ' : ''}signal:holler_signals(id, source, external_id, expires_at, kind, title, summary, url, city, state, lat, lon, occurred_at, severity, categories, subtype:data->>subtype, approxLocation:data->>approxLocation, loc:data->>loc, alertId:data->>alertId, ${DEADLINE_SELECT}, ${VALUE_SELECT}, ${STAGE_SELECT}, ${WEATHER_SELECT}, bidBuyer:data->>buyer, ${SAM_SELECT}, ${MANAGER_SELECT})`)
       .eq('notified', false)
       .eq('status', 'new')
       .order('created_at', { ascending: false })
@@ -182,8 +199,30 @@ export async function GET(req: Request) {
       outOfTime: () => Date.now() - started > 50_000,
     });
 
+  // Round 40 (HOLLER_WEEKLY_RECAP): the Monday recap, after the alert emails and the quiet-week step. Off: never called.
+  const weeklyRecap = (): Promise<RecapCounts> =>
+    sendWeeklyRecaps({
+      db: admin,
+      now,
+      siteUrl,
+      secret: env.CRON_SECRET!,
+      emailOf: async (id) => {
+        const { data, error } = await admin.auth.admin.getUserById(id);
+        return error ? null : (data?.user?.email ?? null);
+      },
+      send: (m) => sendEmail(m),
+      cap: MAX_USERS_PER_RUN,
+      outOfTime: () => Date.now() - started > 52_000,
+    });
+
   if (userIds.length === 0) {
     // Nothing to email, but push keeps its own record (holler_matches.pushed_at), so it still runs.
+    if (recapOn) {
+      const quiet = quietWeekEnabled() ? await quietWeek() : null;
+      const recap = await weeklyRecap();
+      const push = await pushNewMatches(admin, { now, deadline: started + 56_000 });
+      return Response.json({ ok: true, ...counts, ...(quiet ? { quiet } : {}), recap, push, ms: Date.now() - started });
+    }
     if (quietWeekEnabled()) {
       const quiet = await quietWeek();
       const push = await pushNewMatches(admin, { now, deadline: started + 56_000 });
@@ -235,6 +274,10 @@ export async function GET(req: Request) {
     }
   }
 
+  // Round 40: the member's area columns, for the redesigned cards (distance, area tag, keyword block), the Solo batch clock and "near
+  // 78701". Read only while one of the switches is on, on its own like the language: a failed read only leaves those parts out.
+  const areaById: Map<string, MemberArea> = cardsV2 || proTiming ? await readMemberAreas(admin, userIds) : new Map();
+
   const plan = planNotify(userIds, profiles, now);
   counts.skipped_throttled = plan.counts.throttled ?? 0;
   counts.skipped_alerts_off = plan.counts.alerts_off ?? 0;
@@ -250,7 +293,37 @@ export async function GET(req: Request) {
   }
 
   const profileById = new Map(profiles.map((p) => [p.user_id, p]));
-  const eligible = plan.send.map((id) => profileById.get(id)).filter((p): p is ProfileRow => !!p);
+  let eligible = plan.send.map((id) => profileById.get(id)).filter((p): p is ProfileRow => !!p);
+
+  // Round 40 (HOLLER_WEEKLY_RECAP): a member who chose "recap only" (holler_profiles.alert_mode, migration 0045) gets no alert email.
+  // Their matches are marked notified without one (they stay in the feed and are counted in Monday's recap). Before 0045: nobody.
+  const recapOnly = { members: 0, matches_marked: 0 };
+  if (recapOn && eligible.length > 0) {
+    const only = await readRecapOnly(admin, eligible.map((p) => p.user_id));
+    if (only.size > 0) {
+      const ids = eligible.filter((p) => only.has(p.user_id)).flatMap((p) => (byUser.get(p.user_id) ?? []).map((m) => m.id));
+      for (const part of chunk(ids)) {
+        const { error: oErr } = await admin.from('holler_matches').update({ notified: true }).in('id', part);
+        if (oErr) counts.failed++;
+        else recapOnly.matches_marked += part.length;
+      }
+      recapOnly.members = only.size;
+      eligible = eligible.filter((p) => !only.has(p.user_id));
+    }
+  }
+
+  // Round 40 (HOLLER_ALERT_PRO_TIMING): a Solo member's alerts wait for 7am or 4pm on the member's clock (lib/email/alert-timing.ts).
+  // Their matches stay un-notified until then. Pro (paid now) is never held here.
+  const batch = { deferred: 0, sent_in_window: 0 };
+  if (proTiming) {
+    eligible = eligible.filter((p) => {
+      const tier = effectiveTier({ plan: p.plan ?? null, subscription_status: p.subscription_status, plan_source: p.plan_source ?? null, store_expires_at: p.store_expires_at ?? null }, now.getTime());
+      const d = soloBatchDecision({ tier, state: areaById.get(p.user_id)?.state ?? null, lastNotifiedAt: p.last_notified_at }, now);
+      if (!d.send) batch.deferred++;
+      else if (tier === 'starter') batch.sent_in_window++;
+      return d.send;
+    });
+  }
 
   // A resident request's filtered description is not in the public record. For the request matches of the members about to be
   // emailed, read it here with the service role by the request's public id (open requests only). A failed read only drops the text.
@@ -367,7 +440,7 @@ export async function GET(req: Request) {
           cardContacts = contacts;
         }
       }
-      const items: DigestItem[] = shown.map(({ m, s }) => ({
+      const toItem = ({ m, s }: { m: MatchRow; s: SignalRow }): DigestItem => ({
         kind: s.kind,
         // Round 23: the card's own action deep-links to this card in the feed (/app#card-<match id>, the anchor the feed renders).
         matchId: typeof m.id === 'number' ? m.id : null,
@@ -397,7 +470,8 @@ export async function GET(req: Request) {
         ...samOpenerField(s),
         managerName: s.managerName ?? null,
         managerRole: s.managerRole ?? null,
-      }));
+      });
+      const items: DigestItem[] = shown.map(toItem);
       const unsubscribeUrl = `${siteUrl}/api/cron/notify/unsubscribe?t=${encodeURIComponent(
         signUnsubscribeToken(p.user_id, env.CRON_SECRET!),
       )}`;
@@ -412,16 +486,58 @@ export async function GET(req: Request) {
       } catch {
         season = [];
       }
-      const mail = renderDigest({
-        businessName: p.business_name,
-        items,
-        totalCount: sendRows.length,
-        appUrl: `${siteUrl}/app`,
-        unsubscribeUrl,
-        now,
-        lang,
-        ...(season.length > 0 ? { season } : {}),
-      });
+      const mail = cardsV2
+        ? await (async () => {
+            // Round 40 (HOLLER_ALERT_CARDS_V2): the redesigned email (lib/email/alert-v2.ts). Built from the same ordered matches; the
+            // business lookup above still ran for the first ten only. Distance, area and keyword come from the match and the member's
+            // area columns; the still-open bids are one read of this member's earlier, already-notified bid matches.
+            const area = areaById.get(p.user_id);
+            const tier = effectiveTier({ plan: p.plan ?? null, subscription_status: p.subscription_status, plan_source: p.plan_source ?? null, store_expires_at: p.store_expires_at ?? null }, now.getTime());
+            const areas = memberAreaPoints(area, tier);
+            const keywords = memberKeywords(area, tier);
+            const lookedUp = new Set(shown.map((r) => r.m.id));
+            const v2Rows = [...shown, ...ordered.filter((r) => !lookedUp.has(r.m.id))].slice(0, V2_MAX_ITEMS);
+            const v2Items: AlertV2Item[] = v2Rows.map((r) => {
+              const base = toItem(r);
+              return {
+                ...base,
+                dueDate: r.s.dueDate ?? null,
+                expiresAt: r.s.expires_at ?? null,
+                ...itemExtras(r.s, r.m.distance_mi, { areas, radiusMi: area?.radius_mi ?? null, tier, keywords, trade: base.trade }),
+              };
+            });
+            const stillOpen: StillOpenBid[] = p.last_notified_at ? await readStillOpen(admin, p.user_id, now) : [];
+            return renderAlertV2({
+              businessName: p.business_name,
+              items: v2Items,
+              totalCount: sendRows.length,
+              appUrl: `${siteUrl}/app`,
+              unsubscribeUrl,
+              now,
+              lang,
+              stage: p.last_notified_at ? 'later' : 'first',
+              lastAlertAt: p.last_notified_at,
+              timeZone: memberTimeZone(area?.state ?? null),
+              trialDay: trialDayOf(p, now, TRIAL_DAYS),
+              trialDays: TRIAL_DAYS,
+              homePlace: homePlaceOf(area),
+              trades,
+              radiusMi: area?.radius_mi ?? null,
+              stillOpen,
+              batched: proTiming && tier === 'starter',
+              recap: recapOn,
+            });
+          })()
+        : renderDigest({
+            businessName: p.business_name,
+            items,
+            totalCount: sendRows.length,
+            appUrl: `${siteUrl}/app`,
+            unsubscribeUrl,
+            now,
+            lang,
+            ...(season.length > 0 ? { season } : {}),
+          });
       const res = await sendEmail({
         to: email,
         subject: mail.subject,
@@ -464,6 +580,7 @@ export async function GET(req: Request) {
   }
 
   const quiet = quietWeekEnabled() ? await quietWeek() : null;
+  const recap = recapOn ? await weeklyRecap() : null;
 
   // Push (migration 0020): independent of the email above. It reads its own never-pushed matches (holler_matches.pushed_at), so a
   // member with email alerts off or an unconfirmed address still gets one, at most one per member per hour, counting only matches
@@ -473,5 +590,7 @@ export async function GET(req: Request) {
   // `refused` counts why answers were not attached (truncated, ambiguous, closed, address_mismatch ...); `breaker` is the owner line when the
   // daily circuit breaker stopped lookups ("Business lookups returned no usable match today (N tried). Run the lookup probe.").
   const lookup = { calls: lookupBudget.calls, found: lookupBudget.found, notFound: lookupBudget.notFound, cacheHits: lookupBudget.cacheHits, timedOut: lookupBudget.timedOut, spentUsd: lookupBudget.spentUsd, msLeft: lookupBudget.msLeft, skipped: lookupBudget.skipped, refused: lookupBudget.refused, breaker: lookupBudget.breaker };
-  return Response.json({ ok: true, ...counts, ...(quiet ? { quiet } : {}), push, lookup, ms: Date.now() - started });
+  // Round 40: the switch blocks appear in the run's JSON only while their switch is on.
+  const r40 = { ...(cardsV2 ? { cards_v2: true } : {}), ...(proTiming ? { batch } : {}), ...(recapOn ? { recap_only: recapOnly } : {}), ...(recap ? { recap } : {}) };
+  return Response.json({ ok: true, ...counts, ...(quiet ? { quiet } : {}), ...r40, push, lookup, ms: Date.now() - started });
 }
