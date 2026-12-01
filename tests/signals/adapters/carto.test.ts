@@ -95,11 +95,29 @@ describe('Carto SQL and URL', () => {
   });
 
   it('keeps rental-type licences out of the business dataset (review r13 P2-4), from a small list; other types and null stay', () => {
-    expect(PHL_BUSINESS_EXCLUDED_LICENSE_TYPES).toEqual(['Rental', 'Limited Lodging Operator']);
-    expect(buildCartoSql(BUSINESS, SINCE, NOW)).toContain("(licensetype IS NULL OR licensetype NOT IN ('Rental', 'Limited Lodging Operator'))");
+    expect(PHL_BUSINESS_EXCLUDED_LICENSE_TYPES.slice(0, 2)).toEqual(['Rental', 'Limited Lodging Operator']);
+    expect(buildCartoSql(BUSINESS, SINCE, NOW)).toContain("(licensetype IS NULL OR licensetype NOT IN ('Rental', 'Limited Lodging Operator', 'Vacant Residential Property / Lot',");
     expect(phlBusinessTypeFilter(["O'Brien Rental"])).toBe("(licensetype IS NULL OR licensetype NOT IN ('O''Brien Rental'))");
     expect(buildCartoSql(PERMITS, SINCE, NOW)).not.toContain('licensetype');
     expect(buildCartoSql(VIOLATIONS, SINCE, NOW)).not.toContain('licensetype');
+  });
+
+  it('drops the non-business licence types seen in the probation samples and keeps the real new businesses', () => {
+    // Licence-type tally of the newest carto-phl-business samples (holler_source_samples, 300 newest read 2026-12-01: 166 rows).
+    const tally: Record<string, number> = {
+      'Vacant Residential Property / Lot': 81, 'Food Establishment, Retail Permanent Location': 13, 'Food Preparing and Serving': 11,
+      'Food Preparing and Serving (30+ SEATS)': 10, 'Motor Vehicle Repair / Fuel Dispensing': 9, 'Food Estab, Retail Non-Permanent Location (Annual)': 8,
+      'Tow Truck': 6, 'Vendor - Sidewalk Sales': 4, 'Special Assembly Occupancy': 4, 'Food Caterer': 3, 'Child Care Facility': 2, 'High Rise': 2,
+      'Annual Small Games Of Chance': 2, 'Tow Company': 2, 'Curb Market': 2, 'Streetery License': 2, 'Food Estab, Retail Non-Permanent Location (Event)': 2,
+      'Dumpster License - Private Property': 1, 'Public Garage / Parking Lot': 1, 'Food Manufacturer / Wholesaler': 1,
+    };
+    const total = Object.values(tally).reduce((a, b) => a + b, 0);
+    const kept = Object.entries(tally).filter(([t]) => !PHL_BUSINESS_EXCLUDED_LICENSE_TYPES.includes(t)).reduce((a, [, n]) => a + n, 0);
+    expect([total, kept]).toEqual([166, 72]);
+    for (const t of ['Food Preparing and Serving', 'Motor Vehicle Repair / Fuel Dispensing', 'Tow Company', 'Child Care Facility', 'Food Caterer']) {
+      expect(PHL_BUSINESS_EXCLUDED_LICENSE_TYPES, t).not.toContain(t);
+    }
+    expect(BUSINESS.probation).toBe(true);
   });
 
   it('uses `since`, but never a window shorter than minLookbackDays (publication lag)', () => {
