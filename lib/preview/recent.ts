@@ -5,7 +5,7 @@ import { intentOf, type Intent } from '@/lib/signals/intent';
 import { matchOne, subtypeOf, type MatchSignal } from '@/lib/signals/match';
 import { expandCategoriesForRouting } from '@/lib/signals/permit-routing';
 import { matchScope, type ScopeInput } from '@/lib/plan';
-import { withoutHiddenBids } from '@/lib/signals/bid-sources';
+import { isBidSignal, withoutHiddenBids } from '@/lib/signals/bid-sources';
 import { HOLLER_REQUEST_SOURCE } from '@/lib/signals/request-visibility';
 import { RETENTION_DAYS } from '@/lib/signals/store';
 import { APPROX_LOCATION_SOURCES, approxReachMi } from '@/lib/signals/approx-location';
@@ -111,6 +111,11 @@ export interface RecentPreview {
   examples: PreviewExample[];
   /** True when a query hit the row cap, so the counts are a floor. */
   capped: boolean;
+  /**
+   * Round 38: how many of the counted records are bids (a city or federal open bid, lib/signals/bid-sources.ts isBidSignal, or a SAM.gov notice).
+   * Present only when the caller asks (opts.countBids): the answer is otherwise exactly what it was.
+   */
+  bids?: number;
 }
 
 /** What the preview needs from a profile. A subset of the Profile row. */
@@ -154,7 +159,7 @@ const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFin
  */
 export async function recentPreviewFor(
   profile: PreviewProfile,
-  opts: { db?: SupabaseClient; now?: Date } = {},
+  opts: { db?: SupabaseClient; now?: Date; /** Round 38: days to look back (default PREVIEW_DAYS, never more than the retention). */ days?: number; /** Round 38: also count the bids. */ countBids?: boolean } = {},
 ): Promise<RecentPreview | null> {
   const radius = isNum(profile.radius_mi) && profile.radius_mi > 0 ? profile.radius_mi : null;
   const scope = matchScope(profile);
@@ -162,7 +167,7 @@ export async function recentPreviewFor(
   if (!radius || located.length === 0 || scope.categories.length === 0) return null;
 
   const now = opts.now ?? new Date();
-  const since = new Date(now.getTime() - Math.min(PREVIEW_DAYS, RETENTION_DAYS) * 86_400_000).toISOString();
+  const since = new Date(now.getTime() - Math.min(opts.days ?? PREVIEW_DAYS, RETENTION_DAYS) * 86_400_000).toISOString();
   const states = [...new Set(scope.areas.map((a) => a.state?.toUpperCase()).filter((s): s is string => !!s))];
 
   try {
@@ -213,6 +218,7 @@ export async function recentPreviewFor(
     };
     const byIntent: Record<Intent, number> = { demand: 0, spending: 0, asking: 0 };
     const types = new Map<string, number>();
+    let bids = 0;
     const hits: Row[] = [];
     const seen = new Set<string>();
     for (const r of withoutHiddenBids([...rowsA, ...rowsB, ...rowsC], now.getTime())) {
@@ -242,6 +248,7 @@ export async function recentPreviewFor(
       byIntent[intentOf({ kind: r.kind, subtype: sub, source: r.source })]++;
       const key = typeKeyOf({ kind: r.kind, subtype: sub, source: r.source });
       types.set(key, (types.get(key) ?? 0) + 1);
+      if (opts.countBids && (key === 'federal-bid' || isBidSignal({ source: r.source, subtype: sub }))) bids++;
       hits.push(r);
     }
 
@@ -260,6 +267,7 @@ export async function recentPreviewFor(
       byType: [...types.entries()].map(([key, count]) => ({ key, count })).sort((x, y) => y.count - x.count || x.key.localeCompare(y.key)),
       examples,
       capped,
+      ...(opts.countBids ? { bids } : {}),
     };
   } catch (e) {
     console.error('[preview] recent activity failed:', e instanceof Error ? e.message : 'unknown');

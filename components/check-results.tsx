@@ -22,11 +22,13 @@ import { withoutZeroCity } from '@/lib/email/templates';
  * list, or a list with at least one record marked "Emailed as an alert"). 'trial': the trial alone, for a list where no record would be
  * emailed (the records are on the matches page only).
  */
-function Cta({ citySlug, children, lang, promise = 'email', cityLink = null }: { citySlug: string | null; children?: React.ReactNode; lang: Lang; promise?: 'email' | 'trial'; cityLink?: CityLink | null }) {
+function Cta({ citySlug, children, lang, promise = 'email', cityLink = null, checkId = null }: { citySlug: string | null; children?: React.ReactNode; lang: Lang; promise?: 'email' | 'trial'; cityLink?: CityLink | null; checkId?: string | null }) {
   // Round 23: a Spanish visitor goes to the Spanish sign-up. The old line built '/signup?city=' for both languages, so every /es
   // conversion landed on the English page.
   const base = lang === 'en' ? '/signup' : `/${lang}/signup`;
-  const href = citySlug ? `${base}?city=${encodeURIComponent(citySlug)}` : base;
+  const href0 = citySlug ? `${base}?city=${encodeURIComponent(citySlug)}` : base;
+  // Round 38 (HOLLER_CHECK_LOG_ENABLED): the opaque id of this answer, so the sign-up page can mark that it was opened. Absent while the switch is off.
+  const href = checkId ? `${href0}${href0.includes('?') ? '&' : '?'}ck=${encodeURIComponent(checkId)}` : href0;
   const trialEs = t(lang, 'land.trial_precise', { days: TRIAL_DAYS });
   const label =
     promise === 'email'
@@ -157,6 +159,8 @@ export function CheckResults({
   lang = 'en',
   verdict = null,
   cityLink = null,
+  checkId = null,
+  trialWaits = false,
   reads = null,
   emailedTotal = null,
   season = null,
@@ -198,6 +202,10 @@ export function CheckResults({
   verdict?: CheckVerdict | null;
   /** Round 25: the free city records page, shown next to the trial offer on a limited cell only. */
   cityLink?: CityLink | null;
+  /** Round 38: the opaque id of this answer (lib/check/log.ts). The sign-up button carries it as ?ck=. Absent while HOLLER_CHECK_LOG_ENABLED is off. */
+  checkId?: string | null;
+  /** Round 38 (HOLLER_TRIAL_WAITS_ENABLED): on a limited answer, one more line says the free trial starts the day the area goes live. Absent while the switch is off. */
+  trialWaits?: boolean;
   /** Round 25: the local feeds Holler reads near the ZIP, with the line under them. Shown whenever the page has an answer. */
   reads?: { labels: string[]; note: string } | null;
   /**
@@ -240,6 +248,7 @@ export function CheckResults({
     <div className="mt-4 max-w-2xl rounded-card border border-line bg-surface p-4 text-muted">
       <p>{limitedLine}</p>
       {stormLine ? <p className="mt-2">{stormLine}</p> : null}
+      {trialWaits ? <p className="mt-2">{t(lang, 'chk.trial_waits')}</p> : null}
     </div>
   ) : null;
 
@@ -294,7 +303,7 @@ export function CheckResults({
           </div>
         ) : null}
         {mode === 'results' ? <ReadsNear reads={reads} lang={lang} /> : null}
-        {mode !== 'uncovered' ? <Cta citySlug={citySlug} lang={lang} promise={promise} cityLink={limitedCityLink} /> : null}
+        {mode !== 'uncovered' ? <Cta citySlug={citySlug} lang={lang} promise={promise} cityLink={limitedCityLink} checkId={checkId} /> : null}
       </section>
     );
   }
@@ -368,7 +377,7 @@ export function CheckResults({
       </div>
       {hideOffer ? null : <ReadsNear reads={reads} lang={lang} />}
       {hideOffer ? null : (
-        <Cta citySlug={citySlug} lang={lang} promise={promise} cityLink={limitedCityLink}>
+        <Cta citySlug={citySlug} lang={lang} promise={promise} cityLink={limitedCityLink} checkId={checkId}>
           <p className="mb-5 font-display text-3xl text-on-brand">{t(lang, promise === 'trial' ? 'chk.cta.intro_feed' : 'chk.cta.intro')}</p>
         </Cta>
       )}

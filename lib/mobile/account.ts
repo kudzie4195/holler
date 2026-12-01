@@ -5,6 +5,8 @@ import { isHollerMetadata } from '@/lib/stripe/scope';
 import { isStorePlanLive } from '@/lib/storebilling/source';
 import { readShadowStore } from '@/lib/storebilling/shadow';
 import { MANAGE_URLS } from './types';
+import { trialWaitsEnabled } from '@/lib/trial-wait/switch';
+import { readWaitingRow } from '@/lib/trial-wait/read';
 
 type Admin = Pick<SupabaseClient, 'from' | 'auth'>;
 
@@ -102,10 +104,20 @@ export async function deleteHollerAccount(opts: {
     const store = rowStore && isStorePlanLive(profile, now.getTime()) ? rowStore : profile ? await readShadowStore(admin, userId, now.getTime()) : null;
     const storeSubscription = store ? { store, manageUrl: MANAGE_URLS[store] } : null;
 
+    // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): a member whose trial never started (it waits for their area) has not used the trial, so
+    // leaving does not stamp one: they get the whole trial when they come back. Their waiting row goes with the profile. Off: not reached.
+    let unstartedWait = false;
+    if (trialWaitsEnabled()) {
+      const wr = await readWaitingRow(admin, userId);
+      if (wr === 'error') return { ok: false, error: 'failed' };
+      unstartedWait = wr !== null && wr.started_at === null;
+    }
+    const stampFrom = unstartedWait ? undefined : profile?.created_at;
+
     // Stamp first: the profile row is the only record of when the trial started, and the next step deletes it.
     const { data: before, error: bErr } = await admin.auth.admin.getUserById(userId);
     if (bErr || !before?.user) return { ok: false, error: 'failed' };
-    const stamp = leaveHollerPatch(before.user.app_metadata, now, profile?.created_at).holler_trial_started_at;
+    const stamp = leaveHollerPatch(before.user.app_metadata, now, stampFrom).holler_trial_started_at;
     if (stamp !== undefined) {
       const { error: sErr } = await admin.auth.admin.updateUserById(userId, { app_metadata: { holler_trial_started_at: stamp } });
       if (sErr) return { ok: false, error: 'failed' };
@@ -117,11 +129,15 @@ export async function deleteHollerAccount(opts: {
     if (mErr) return { ok: false, error: 'failed' };
     const { error: pErr } = await admin.from('holler_profiles').delete().eq('user_id', userId);
     if (pErr) return { ok: false, error: 'failed' };
+    if (unstartedWait) {
+      const { error: wErr } = await admin.from('holler_trial_waiting').delete().eq('user_id', userId);
+      if (wErr) return { ok: false, error: 'failed' };
+    }
 
     const { data: fresh, error: gErr } = await admin.auth.admin.getUserById(userId);
     if (gErr || !fresh?.user) return { ok: false, error: 'failed' };
     const { error } = await admin.auth.admin.updateUserById(userId, {
-      app_metadata: leaveHollerPatch(fresh.user.app_metadata, now, profile?.created_at),
+      app_metadata: leaveHollerPatch(fresh.user.app_metadata, now, stampFrom),
     });
     if (error) return { ok: false, error: 'failed' };
     return { ok: true, storeSubscription };

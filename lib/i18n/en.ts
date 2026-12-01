@@ -6,6 +6,7 @@
  */
 import { EN_ACCOUNT } from './en-account';
 import { EN_SAM } from './en-sam';
+import { EN_TRIALWAIT } from './en-trialwait';
 
 export const en = {
   // ---- language names (shown in the Settings picker, always in their own language) ----
@@ -1508,6 +1509,8 @@ export const en = {
   ...EN_ACCOUNT,
   // Round 33 (SAM): early-notice and set-aside labels on a federal notice card (lib/i18n/en-sam.ts).
   ...EN_SAM,
+  // Round 38: the waiting trial and its emails (lib/i18n/en-trialwait.ts).
+  ...EN_TRIALWAIT,
 } as const;
 
 export type DictKey = keyof typeof en;

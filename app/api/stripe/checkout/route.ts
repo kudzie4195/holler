@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { repairShortTrialChecked, type TrialRow } from '@/lib/auth/trial';
 import { siteUrl } from '@/lib/env';
+import { trialWaitsEnabled } from '@/lib/trial-wait/switch';
+import { isPlaceholderEnd, trialWaitingOf } from '@/lib/trial-wait/read';
 import { isPaidNow } from '@/lib/auth/access';
 import { hit } from '@/lib/auth/ratelimit';
 import { LIMITS } from '@/lib/auth/limits';
@@ -68,6 +70,15 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (error) return Response.json({ error: 'profile_lookup_failed' }, { status: 500 });
   if (!profile) return Response.json({ error: 'no_profile' }, { status: 400 });
+  // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): a member whose trial is waiting for their area has no trial to subscribe against and nothing to pay for yet.
+  // No Stripe customer, session or subscription is created for them: 409 trial_waiting, before anything else is read or written. A row that
+  // still holds the far-future placeholder end counts the same (a lost waiting row must never turn into a 60-day trial passed to Stripe), and
+  // a waiting state that cannot be read fails closed (503), like the limiter above. Off: this block is not reached.
+  if (trialWaitsEnabled()) {
+    const waiting = await trialWaitingOf(admin, user.id);
+    if (waiting === 'error') return Response.json({ error: 'unavailable' }, { status: 503, headers: { 'Retry-After': '5' } });
+    if (waiting || isPlaceholderEnd(profile.trial_ends_at as string | null, new Date())) return Response.json({ error: 'trial_waiting' }, { status: 409 });
+  }
   // Round 18: the first charge date comes from trial_ends_at, so a short never-paid row is moved to start + TRIAL_DAYS first (the same
   // repair as /app; no query when the row is already right). Without this a member who subscribes from Settings before opening /app is
   // charged at the old 14-day end while migration 0028 is not applied. repairShortTrial returns the end AS STORED by the write (or null

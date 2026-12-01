@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { BillingButton } from '@/components/billing-button';
 import { Card } from '@/components/card';
 import { ComingNextForMember } from '@/components/coming-next-member';
@@ -9,6 +10,8 @@ import { RecentActivity } from '@/components/feed/recent-activity';
 import { Feed, LockedFeed, type FeedItem, type MatchStatus } from '@/components/feed';
 import { formatDistance, maskText, timeAgo } from '@/components/format';
 import { Notice } from '@/components/notice';
+import { TrialWaitingCard } from '@/components/trial-waiting-card';
+import { loadWaitingView } from '@/lib/trial-wait/view';
 import { VerifyNotice } from './verify-notice';
 import { computeAccess } from '@/lib/auth/access';
 import { cityPageFor } from '@/lib/auth/city-link';
@@ -125,6 +128,10 @@ async function loadDashboard() {
   const profile = repairedEnd ? { ...loaded, trial_ends_at: repairedEnd } : loaded;
   const lang = langOfProfile(profile);
   const access = computeAccess(profile, now);
+  // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): a member whose free trial waits for their area sees the waiting card, not a trial countdown. null while the
+  // switch is off or the member is not waiting. 'started': the area went live for them just now and the trial began, so the page loads again.
+  const waitingView = await loadWaitingView(profile, lang, { now: new Date(now) });
+  if (waitingView?.kind === 'started') redirect('/app');
   // Source states (lib/signals/source-state.ts): started here so the cached read runs alongside the feed queries below instead of
   // after them. A locked account sees a masked feed and never triggers a service-role read. Any failure is null (no line).
   const snapshotRead =
@@ -352,12 +359,12 @@ async function loadDashboard() {
 
   // "Who's building near you" ships dark (round 19 integration): rendered only with HOLLER_BUILDERS_PANEL_ENABLED on, never for a locked account.
   const buildersOn = !access.locked && buildersPanelEnabled();
-  return { profile, lang, access, cityPage, items, firstRun, failed: Boolean(error), coverage, buildersOn };
+  return { profile, lang, access, cityPage, items, firstRun, failed: Boolean(error), coverage, buildersOn, waitingView: waitingView?.kind === 'waiting' ? waitingView : null };
 }
 
 export default async function AppHome(props: PageProps<'/app'>) {
   const upgraded = (await props.searchParams).upgraded === '1';
-  const { profile, lang, access, cityPage, items, firstRun, failed, coverage, buildersOn } = await loadDashboard();
+  const { profile, lang, access, cityPage, items, firstRun, failed, coverage, buildersOn, waitingView } = await loadDashboard();
 
   return (
     <>
@@ -397,7 +404,7 @@ export default async function AppHome(props: PageProps<'/app'>) {
           </Notice>
         ) : null}
         {profile.email_verified_at ? null : <VerifyNotice lang={lang} />}
-        <TrialBanner access={access} lang={lang} />
+        {waitingView ? <TrialWaitingCard view={waitingView} lang={lang} /> : <TrialBanner access={access} lang={lang} />}
         <CoverageNoticeLine line={coverage} />
         {failed ? <Notice tone="danger" role="alert">{lang === 'en' ? "We couldn't load your matches. Refresh in a moment." : t(lang, 'app.load_failed')}</Notice> : null}
       </div>

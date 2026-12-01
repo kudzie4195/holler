@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { trialCapFromStart, trialEndFromStart, trialStartedAt } from './membership';
+import { trialWaitsEnabled } from '../trial-wait/switch';
+import { trialWaitingOf } from '../trial-wait/read';
 
 type Admin = Pick<SupabaseClient, 'from' | 'auth'>;
 
@@ -98,6 +100,14 @@ export interface TrialRulesResult {
 /** applyTrialRules, with what the row holds afterwards. Never throws. */
 export async function applyTrialRulesDetailed(admin: Admin, userId: string, now: Date = new Date()): Promise<TrialRulesResult> {
   try {
+    // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): a member whose trial is waiting for their area has no trial to apply a rule to. Writing the stamp or
+    // moving the placeholder end (to start + TRIAL_DAYS, or back to the cap) would start or cut a trial that has not begun. Left exactly as it is.
+    // A read that fails is an error here (the callers that charge, and the cron, treat it as "do not go on"). Off: this block is not reached.
+    if (trialWaitsEnabled()) {
+      const waiting = await trialWaitingOf(admin, userId);
+      if (waiting === 'error') throw new Error('waiting state unreadable');
+      if (waiting) return { outcome: 'unchanged', extended: false, storedEnd: null };
+    }
     const { data: u, error: uErr } = await admin.auth.admin.getUserById(userId);
     if (uErr || !u?.user) throw new Error(uErr?.message ?? 'user not found');
     let stamp = trialStartedAt(u.user.app_metadata);

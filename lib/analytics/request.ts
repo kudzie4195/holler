@@ -49,10 +49,10 @@ export async function trackVisitorStep(name: 'area_check', ctx: EventContext, pa
 
 /**
  * The member's profile was just created: store their first-touch attribution (once, never overwritten) and record signup and
- * trial_start. Account records, not visitor tracking, so they are written even when a privacy signal is on; in that case the
+ * trial_start (trial_start is left out for a waiting trial, opts.trialStart false). Account records, not visitor tracking, so they are written even when a privacy signal is on; in that case the
  * cookies are ignored and the rows carry no session id and no source. Never throws.
  */
-export async function recordSignup(userId: string): Promise<void> {
+export async function recordSignup(userId: string, opts: { trialStart?: boolean } = {}): Promise<void> {
   try {
     const ctx = await eventContext();
     const a = ctx.attribution;
@@ -74,7 +74,8 @@ export async function recordSignup(userId: string): Promise<void> {
       campaign: a?.campaign ?? undefined,
     };
     await track('signup', props);
-    await track('trial_start', props);
+    // Round 38: a member whose trial is waiting for their area has signed up but has not started a trial; trial_start is recorded the day it starts.
+    if (opts.trialStart !== false) await track('trial_start', props);
   } catch {
     // never throws
   }

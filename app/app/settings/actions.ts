@@ -14,6 +14,7 @@ import { saveStatsConsent, type ConsentState } from '@/lib/auth/stats-consent-sa
 import { saveWorkProfile, type WorkProfileState } from '@/lib/auth/work-profile';
 import { backfillWithLimit } from '@/lib/signals/backfill-run';
 import { applyTrialRules } from '@/lib/auth/trial';
+import { trialWaitsEnabled } from '@/lib/trial-wait/switch';
 import type { ProfileFormState } from '@/lib/auth/profile-types';
 import { cleanKeyword, parseExtraAreas, parseKeywords } from '@/lib/plan';
 import { langOfProfile, parseLang, t, type Lang } from '@/lib/i18n';
@@ -37,6 +38,17 @@ export async function saveSettings(_prev: ProfileFormState, formData: FormData):
       await applyTrialRules(createAdminClient(), user.id);
     } catch (e) {
       console.error('settings trial rules failed:', e instanceof Error ? e.message : e);
+    }
+  }
+  // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): a member whose trial waits may change their trade or ZIP. When the new answer is live the trial starts now,
+  // with its full length; otherwise they keep waiting. A member who is not waiting is untouched (never moved into waiting). Never throws.
+  if (result.ok && before && trialWaitsEnabled()) {
+    try {
+      // Loaded only here, so a save with the switch off imports and runs exactly what it did before.
+      const [{ reconcileWaiting }, { track }] = await Promise.all([import('@/lib/trial-wait/state'), import('@/lib/analytics/server')]);
+      await reconcileWaiting(createAdminClient(), user.id, new Date(), { track: (id) => track('trial_start', { userId: id }) });
+    } catch (e) {
+      console.error('settings waiting reconcile failed:', e instanceof Error ? e.message : e);
     }
   }
   if (result.ok && targetingChanged(before, formData)) {

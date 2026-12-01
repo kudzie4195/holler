@@ -6,6 +6,8 @@ import { BODY_TEXT, PAGE_BOX } from '@/components/grid';
 import { RecentActivity } from '@/components/feed/recent-activity';
 import { getProfile, requireUser } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
+import { TrialWaitingCard } from '@/components/trial-waiting-card';
+import { loadWaitingView } from '@/lib/trial-wait/view';
 
 export const metadata: Metadata = {
   title: 'What Holler watches near you',
@@ -40,9 +42,15 @@ export default function OnboardingPreviewPage() {
 async function Preview() {
   const user = await requireUser('/onboarding/preview');
   // No profile yet: the setup form comes first.
-  if (!(await getProfile(user.id))) redirect('/onboarding');
+  const profile = await getProfile(user.id);
+  if (!profile) redirect('/onboarding');
+  // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): a member whose trial waits for their area is told so here, on the sign-up confirmation, with the real
+  // counts near them. null while the switch is off or the member is not waiting: the page is what it was.
+  const waiting = await loadWaitingView(profile, 'en');
+  if (waiting?.kind === 'started') redirect('/app');
   return (
     <div className="mt-8">
+      {waiting?.kind === 'waiting' ? <div className="mb-8"><TrialWaitingCard view={waiting} lang="en" /></div> : null}
       <RecentActivity userId={user.id} />
     </div>
   );

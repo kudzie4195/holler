@@ -1,6 +1,7 @@
 import type { DictKey } from './en';
 import { ES_ACCOUNT } from './es-account';
 import { ES_SAM } from './es-sam';
+import { ES_TRIALWAIT } from './es-trialwait';
 
 /**
  * Latin American business Spanish: "usted", short sentences, plain words. The brand name stays "Holler". Wording rules are in
@@ -1463,4 +1464,6 @@ export const es: Record<DictKey, string> = {
   ...ES_ACCOUNT,
   // Ronda 33 (SAM): etiquetas de aviso anticipado y de reserva en un aviso federal (lib/i18n/es-sam.ts).
   ...ES_SAM,
+  // Ronda 38: la prueba en espera y sus correos (lib/i18n/es-trialwait.ts).
+  ...ES_TRIALWAIT,
 };
