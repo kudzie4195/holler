@@ -9,7 +9,9 @@
  *  - government, state, seatZip: from the map. The seat ZIP was checked against the served-area test (lib/check/coverage.ts) when the map was
  *    made, and tests/bid-inbox/sources.test.ts checks it again. A bid from this source is placed at that ZIP's centre (block level).
  *  - family: how the government sends alerts ("civicplus" Notify Me "Bid Postings", "opengov" procurement Follow, "own-site" its own list,
- *    "planetbids" vendor notifications, "city-record" the NYC City Record, "vendor-portal" a BidSync or Public Purchase vendor account).
+ *    "planetbids" vendor notifications, "city-record" the NYC City Record, "vendor-portal" a vendor account on a platform the government
+ *    does not run itself: BidSync, Public Purchase, bids&tenders, Virginia's eVA). A government's own vendor-registration system (PHLContracts,
+ *    DC eSourcing, an Oracle supplier portal) is "own-site".
  *    Taken from the map's alert_route. Watertown is listed by the map as CivicPlus (its list is on notifications.civicplus.com); the owner
  *    calls it an own-site list. The parser is chosen from the e-mail's own content first, this label second, so either way it is read.
  *  - signupHost, bidHost: the host of the sign-up page and of the bid page (www removed). Hosts that many governments share
@@ -122,6 +124,57 @@ export const ALERT_SOURCES: readonly AlertSource[] = [
   { id: "culver-city-ca", government: "Culver City", state: "CA", seatZip: "90232", family: "planetbids", agency: "City of Culver City", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/39483" },
   { id: "sanford-fl", government: "Sanford", state: "FL", seatZip: "32771", family: "planetbids", agency: "City of Sanford", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/89465" },
   { id: "desoto-tx", government: "DeSoto", state: "TX", seatZip: "75115", family: "planetbids", agency: "City of DeSoto", signupHost: "vendors.planetbids.com", bidHost: "vendors.planetbids.com", pathKey: "/portal/78951" },
+
+  // Round 4-metros (2026-12-01): the biggest bid issuers of the Washington DC, Chicago and New York metros that have an e-mail route
+  // (the Philadelphia ones wait in PENDING_SOURCES below). Each route was read on the government's own page (WebFetch), not only from a
+  // search title; none was subscribed to, so the sender address is still unknown (see UNVERIFIED in the header). The governments left
+  // out, and why, are listed in handover/bid-signup-checklist-4-metros.md.
+  // Washington DC metro.
+  // OCP eSourcing (free): "To receive electronic notifications, your company must be registered with OCP's electronic solicitations
+  // system, eSourcing." Needs a tax ID; OCP says eSourcing does not support Chrome, Apple OS or Linux.
+  { id: "district-of-columbia-dc", government: "District of Columbia", state: "DC", seatZip: "20004", family: "own-site", agency: "DC Office of Contracting and Procurement", signupHost: "upstream.dc.gov", bidHost: "ocp.dc.gov", pathKey: null },
+  // Central Vendor Registration System (free): registering "will allow the County to notify your firm when procurement opportunities
+  // become available", by the goods and services picked.
+  { id: "montgomery-county-md", government: "Montgomery County", state: "MD", seatZip: "20850", family: "own-site", agency: "Montgomery County", signupHost: "montgomerycountymd.gov", bidHost: "montgomerycountymd.gov", pathKey: null },
+  // eVA, Virginia's state portal (free to join): "eVA emails a 'Notice of Solicitation' (NOS) to vendors who have registered with
+  // matching commodity codes." eVA's hosts serve every Virginia agency with no per-agency path, so they are NOT stored: an eVA notice is
+  // tied to Fairfax only by a link to fairfaxcounty.gov, otherwise it waits for the owner's check.
+  { id: "fairfax-county-va", government: "Fairfax County", state: "VA", seatZip: "22030", family: "vendor-portal", agency: "Fairfax County", signupHost: null, bidHost: "fairfaxcounty.gov", pathKey: null },
+  // PRISM+ (Oracle): new suppliers "select the products and services for which you would like to receive future solicitation
+  // notifications". UNVERIFIED: the page does not say the notification is an e-mail, nor whether registration is free; the sign-up host
+  // is Arlington's own Oracle tenant, read from the county's registration guide.
+  { id: "arlington-county-va", government: "Arlington County", state: "VA", seatZip: "22201", family: "own-site", agency: "Arlington County", signupHost: "fa-exkk-saasfaprod1.fa.ocs.oraclecloud.com", bidHost: "arlingtonva.us", pathKey: null },
+  // Chicago metro.
+  // CPS's own list: "Sign up for notification of future contract opportunities" (a Constant Contact form; that host is shared by every
+  // Constant Contact customer, so it is not stored). The bids themselves are on a Bonfire portal, which is never stored either.
+  { id: "chicago-public-schools-il", government: "Chicago Public Schools", state: "IL", seatZip: "60602", family: "own-site", agency: "Chicago Public Schools", signupHost: "cps.edu", bidHost: "cps.edu", pathKey: null },
+  // New York metro.
+  // NYCHA: "To see notices of NYCHA bid opportunities, vendors are encouraged to register with the City Record."
+  { id: "new-york-city-housing-authority-ny", government: "New York City Housing Authority", state: "NY", seatZip: "10007", family: "city-record", agency: "New York City Housing Authority", signupHost: "a856-cityrecord.nyc.gov", bidHost: "a856-cityrecord.nyc.gov", pathKey: null },
+];
+
+/**
+ * Round 4-metros: the Philadelphia-metro governments with an e-mail route, NOT yet live. Their seat ZIPs fail the served-area test today
+ * (lib/check/coverage.ts counts only Socrata and ArcGIS feeds, and Philadelphia's live feeds are Carto ones), so a bid placed there would
+ * be refused as "outside_area". tests/bid-inbox/sources.test.ts fails the day these ZIPs pass: move the rows into ALERT_SOURCES then.
+ * Kudzi can sign up to these now; until then their alerts land unmatched and wait for his check.
+ */
+export const PENDING_SOURCES: readonly AlertSource[] = [
+  // Philadelphia metro.
+  // PHLContracts: a registered vendor picks NIGP codes; "Initial notification of bidding opportunities are sent to the email address
+  // provided on the General tab" (PHLContracts vendor guide). Needs a vendor registration (tax ID).
+  { id: "philadelphia-pa", government: "Philadelphia", state: "PA", seatZip: "19107", family: "own-site", agency: "City of Philadelphia", signupHost: "phlcontracts.phila.gov", bidHost: "phila.gov", pathKey: null },
+  // SEPTA eProcurement System: "Once registered, vendors will receive automatic notification of contracting opportunities."
+  { id: "septa-pa", government: "Southeastern Pennsylvania Transportation Authority", state: "PA", seatZip: "19107", family: "own-site", agency: "SEPTA", signupHost: "epsadmin.septa.org", bidHost: "septa.org", pathKey: null },
+  // Oracle Supplier Portal: an address with the "RFQ or Bidding" purpose receives "notifications of posted RFPs, RFQs, and bids".
+  { id: "school-district-of-philadelphia-pa", government: "School District of Philadelphia", state: "PA", seatZip: "19130", family: "own-site", agency: "School District of Philadelphia", signupHost: "philasd.org", bidHost: "philasd.org", pathKey: null },
+  // bids&tenders (free): "Registered suppliers will receive notifications when an opportunity is posted." The host is Camden's own
+  // subdomain of bidsandtenders.net, so it names Camden on its own.
+  { id: "camden-nj", government: "Camden", state: "NJ", seatZip: "08102", family: "vendor-portal", agency: "City of Camden", signupHost: "camden.bidsandtenders.net", bidHost: "camden.bidsandtenders.net", pathKey: null },
+  // Public Purchase (free): "daily email notifications of targeted bids" for the agencies a vendor registers with.
+  { id: "montgomery-county-pa", government: "Montgomery County", state: "PA", seatZip: "19401", family: "vendor-portal", agency: "Montgomery County", signupHost: "publicpurchase.com", bidHost: "publicpurchase.com", pathKey: "/gems/montgomerycounty,pa" },
+  // CivicPlus "Sign up to receive a text message or email when new bids are added!" (list.aspx?Mode=Subscribe#bids).
+  { id: "bucks-county-pa", government: "Bucks County", state: "PA", seatZip: "18901", family: "civicplus", agency: "Bucks County", signupHost: "buckscounty.gov", bidHost: "buckscounty.gov", pathKey: null },
 ];
 
 /**
