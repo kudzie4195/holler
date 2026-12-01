@@ -16,7 +16,7 @@ import type { SocrataDataset, SocrataSubtype } from './socrata-datasets';
  * check (cleanOrgName) and only survive `prepareRow` for rows whose legalentitytype is Company.
  */
 
-export type CartoSubtype = Extract<SocrataSubtype, 'permit' | 'violation' | 'business'>;
+export type CartoSubtype = Extract<SocrataSubtype, 'permit' | 'violation' | 'business' | '311'>;
 
 export interface CartoDataset {
   /** Adapter id and signal `source`. */
@@ -42,6 +42,14 @@ export interface CartoDataset {
   /** True while on probation (rows go to holler_source_samples only). Owner read the samples 2026-12-01: permits and violations live, business stays on probation (its newest rows are vacant-property licences, not new businesses; those are now excluded in SQL, see PHL_BUSINESS_EXCLUDED_LICENSE_TYPES, and promotion waits on a fresh sample read). */
   probation: boolean;
   fieldSource: 'sourced' | 'assumed';
+  /**
+   * Round 41: column names not read from the table itself (fieldSource 'assumed'). The adapter then uses the short request timeout, and a
+   * refused column list (HTTP 400) or rows that lack the id or date column become ONE "error: schema mismatch: ..." line naming the
+   * table's real columns (read with SELECT * ... LIMIT 0: names only, no row), the same line the Socrata and ArcGIS feeds write.
+   */
+  schemaUnverified?: boolean;
+  /** Round 41: a default-off env switch the source needs (Adapter.enabled / Adapter.flag). Absent: always on. */
+  flag?: string;
   note?: string;
   /** Row clean-up applied before the shared parser reads it (private-person fields blanked). Pure. */
   prepareRow?: (row: Record<string, unknown>) => Record<string, unknown>;
@@ -86,6 +94,27 @@ export const PHL_BUSINESS_EXCLUDED_LICENSE_TYPES: readonly string[] = [
 export function phlBusinessTypeFilter(types: readonly string[] = PHL_BUSINESS_EXCLUDED_LICENSE_TYPES): string {
   const list = types.map((t) => `'${t.replace(/'/g, "''")}'`).join(', ');
   return `(licensetype IS NULL OR licensetype NOT IN (${list}))`;
+}
+
+/** Round 41: the switch for the Philadelphia 311 probation feed (carto-phl-311). Off unless "1", "true", "on" or "yes" (any case). Server only. */
+export const PHL_311_FLAG = 'HOLLER_PHL_311_ENABLED';
+
+export function phl311Enabled(value: string | undefined = typeof process !== 'undefined' ? process.env.HOLLER_PHL_311_ENABLED : undefined): boolean {
+  return typeof value === 'string' && /^(?:1|true|on|yes)$/i.test(value.trim());
+}
+
+/**
+ * Philly311 request types worth reading: the words the shared 311 rules (socrata-datasets.ts CIVIC_RULES) tag. Like DC 311 (viol-datasets.ts
+ * DC_311_TYPE_WHERE) there is no bare 'RAT' (it matches ADMINISTRATION) and TREE is matched as a word start only, because Philadelphia's
+ * busiest types say STREET ("Street Defect", "Street Light Outage"). Literal SQL, no user input.
+ */
+export const PHL_311_TYPE_KEYWORDS: readonly string[] = [
+  'RODENT', 'INFEST', 'PEST', 'GRAFFITI', 'DUMP', 'DEBRIS', 'JUNK', 'BULK', 'HEAT', 'SEWER', 'MOLD', 'VACANT', 'WEED', 'OVERGROWN',
+];
+
+export function phl311TypeWhere(field = 'service_name'): string {
+  const f = `upper(${field})`;
+  return [...PHL_311_TYPE_KEYWORDS.map((k) => `${f} LIKE '%${k}%'`), `${f} LIKE 'TREE%'`, `${f} LIKE '% TREE%'`].join(' OR ');
 }
 
 export const CARTO_DATASETS: CartoDataset[] = [
@@ -149,6 +178,22 @@ export const CARTO_DATASETS: CartoDataset[] = [
         site: { addressFields: ['address'], zipField: 'zip', onlyWithOrganisation: true },
         orgs: [{ role: 'business', nameFields: ['legalname', 'business_name'] }],
       },
+    },
+  },
+  {
+    // Round 41: Philadelphia 311 (Philly311), on probation and behind HOLLER_PHL_311_ENABLED (default off).
+    id: 'carto-phl-311', city: 'Philadelphia', state: 'PA', table: 'public_cases_fc', kind: 'civic', subtype: '311',
+    idField: 'service_request_id', dateField: 'requested_datetime',
+    columns: ['service_request_id', 'requested_datetime', 'service_name', 'status', 'zipcode'],
+    extraWhere: phl311TypeWhere(), minLookbackDays: 2, cadenceMinutes: 180,
+    sourceUrl: 'https://opendataphilly.org/datasets/311-service-and-information-requests/', probation: true, schemaUnverified: true,
+    fieldSource: 'assumed', flag: PHL_311_FLAG,
+    note: 'ON PROBATION (round 41) and OFF unless HOLLER_PHL_311_ENABLED is on. "311 Service and Information Requests", City of Philadelphia, Carto table public_cases_fc (OpenDataPhilly and data.gov catalogue entries name the dataset; the table name is the one the City\'s Carto examples query) [3P]. Column names are the Open311 GeoReport v2 names Philly311 publishes (service_request_id, requested_datetime, service_name, status, zipcode) and were NOT read from the table here [A]: a wrong name is reported as "schema mismatch" with the table\'s real column names, so one run gives the fix. Never selected: address (311 summaries carry no address, like Chicago 311), subject, status_notes and description (free text that can name a resident), media_url, agency_responsible. Server-side narrowing to request types that can name a trade (PHL_311_TYPE_KEYWORDS), re-checked client side by the shared 311 rules.',
+    parse: {
+      titleFields: ['service_name'],
+      textFields: ['service_name'],
+      summaryFields: ['service_name', 'status', 'zipcode'],
+      zipField: 'zipcode',
     },
   },
 ];

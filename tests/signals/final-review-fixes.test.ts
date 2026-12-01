@@ -171,7 +171,10 @@ describe('P2-1: every 311 point is stored rounded to 3 decimals; the heat count 
 
   const SQL = readFileSync('supabase/migrations/0037_holler_round_311_points.sql', 'utf8');
   it('0037 names exactly the 311 sources of the code, touches lat and lon only, holler_signals only', () => {
-    const code = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS, ...CARTO_DATASETS].filter((d) => d.subtype === '311').map((d) => d.id).sort();
+    // Round 41: carto-phl-311 was added after 0037 ran in production. 0037 is a one-time clean-up of rows stored before the parser rounded
+    // 311 points; a source added later never stored an unrounded row (the parser rounds, privatePosition), so 0037 is not edited for it.
+    const POST_0037_311 = ['carto-phl-311'];
+    const code = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS, ...CARTO_DATASETS].filter((d) => d.subtype === '311' && !POST_0037_311.includes(d.id)).map((d) => d.id).sort();
     const body = SQL.split('do $$')[1];
     const listed = [...body.matchAll(/'([a-z0-9-]+-311)'/g)].map((m) => m[1]).sort();
     expect(listed).toEqual(code);

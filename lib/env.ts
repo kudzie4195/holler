@@ -75,6 +75,9 @@ export const ENV_KEYS = [
   'HOLLER_ALERT_CARDS_V2',
   'HOLLER_ALERT_PRO_TIMING',
   'HOLLER_WEEKLY_RECAP',
+  'HOLLER_PROBATION_HEALTH_SPLIT_ENABLED',
+  'HOLLER_PHL_311_ENABLED',
+  'HOLLER_CARTO_COVERAGE_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -195,6 +198,12 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_ALERT_CARDS_V2: process.env.HOLLER_ALERT_CARDS_V2,
   HOLLER_ALERT_PRO_TIMING: process.env.HOLLER_ALERT_PRO_TIMING,
   HOLLER_WEEKLY_RECAP: process.env.HOLLER_WEEKLY_RECAP,
+  // Round 41 (lib/signals/probation-health.ts): the health email names the probation sources and says their "new" rows are samples. Server only.
+  HOLLER_PROBATION_HEALTH_SPLIT_ENABLED: process.env.HOLLER_PROBATION_HEALTH_SPLIT_ENABLED,
+  // Round 41 (lib/signals/adapters/carto-datasets.ts): fetch the Philadelphia 311 probation feed (carto-phl-311). Server only.
+  HOLLER_PHL_311_ENABLED: process.env.HOLLER_PHL_311_ENABLED,
+  // Round 41 (lib/signals/carto-coverage-switch.ts): count the live Philadelphia Carto feeds as local coverage. Inlined at build.
+  HOLLER_CARTO_COVERAGE_ENABLED: process.env.HOLLER_CARTO_COVERAGE_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {
