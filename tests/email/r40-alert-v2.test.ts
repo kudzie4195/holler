@@ -184,13 +184,25 @@ describe('design rules (cards on)', () => {
   it('later alert: a still-open bid from an earlier alert shrinks to one line; a closed one is not shown', async () => {
     const open = fx.a[1];
     const closed = { ...fx.a[0], id: 9, signal: { ...fx.a[0].signal, id: 1, dueDate: '2026-11-20', expires_at: '2026-11-20T23:00:00Z' } };
-    const log = await runNotify({ matches: [fx.a[0]], profiles: [later(PROFILES.a)], now: NOW, env: ON, notifiedMatches: [open, closed] });
+    const log = await runNotify({ matches: [fx.a[0]], profiles: [later(PROFILES.a)], now: NOW, env: ON, notifiedMatches: [open, closed], emailedSignals: [open.signal.id as number, 1] });
     const e = log.emails[0];
     expect(e.text).toContain('NEW SINCE YESTERDAY · 1 ALERT');
     expect(e.text).toContain('An open bid near you, 3 days left');
     expect(e.text).toContain('Still open from an earlier alert: Lime Building Roof Replacement at Yellow River Water Reclamation Facility (Due Dec 17)');
     expect(e.text.match(/Still open from an earlier alert/g)).toHaveLength(1);
     expect(e.text).toContain('Nothing else new near 30060 since yesterday.');
+  });
+
+  it('review P2-2: a still-open bid that was never emailed (no emailed_at in holler_alert_log) is not "from an earlier alert"', async () => {
+    const log = await runNotify({ matches: [fx.a[0]], profiles: [later(PROFILES.a)], now: NOW, env: ON, notifiedMatches: [fx.a[1]], emailedSignals: [] });
+    expect(log.emails[0].text).not.toContain('Still open');
+    expect(log.reads.some((r) => r.startsWith('holler_alert_log | signal_id |') && r.includes('not:emailed_at=is=null'))).toBe(true);
+  });
+
+  it('review P2-2 probe: a held (alert_hold background) bid never comes back as "from an earlier alert"', async () => {
+    const held = { ...fx.a[1], alert_hold: 'background' };
+    const log = await runNotify({ matches: [fx.a[0]], profiles: [later(PROFILES.a)], now: NOW, env: ON, notifiedMatches: [held], emailedSignals: [fx.a[1].signal.id as number] });
+    expect(log.emails[0].text).not.toContain('Still open');
   });
 
   it('first alert reads no earlier matches at all', async () => {

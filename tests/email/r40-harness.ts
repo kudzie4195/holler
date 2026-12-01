@@ -71,7 +71,7 @@ const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
  * A chainable fake of the parts of the Supabase client the notify route uses. `extra` answers reads of other tables (by table name)
  * and of holler_matches with notified = true (the "still open" read of the redesign).
  */
-function adminFake(log: RunLog, matches: FixtureMatch[], profiles: ScenarioProfile[], extra: { notifiedMatches?: FixtureMatch[]; recapMatches?: FixtureMatch[]; failColumns?: RegExp } = {}) {
+function adminFake(log: RunLog, matches: FixtureMatch[], profiles: ScenarioProfile[], extra: { notifiedMatches?: FixtureMatch[]; recapMatches?: FixtureMatch[]; emailedSignals?: number[]; failColumns?: RegExp } = {}) {
   return {
     from(table: string) {
       const q: Record<string, unknown> = {};
@@ -88,7 +88,8 @@ function adminFake(log: RunLog, matches: FixtureMatch[], profiles: ScenarioProfi
           if (!filters.includes('eq:notified=false') && extra.recapMatches) return { data: clone(extra.recapMatches), error: null };
           return { data: clone(matches), error: null };
         }
-        if (table === 'holler_profiles') return { data: clone(profiles), error: null };
+        if (table === 'holler_profiles') return { data: clone(filters.includes('eq:alert_mode=recap_only') ? profiles.filter((p) => p.alert_mode === 'recap_only') : profiles), error: null };
+        if (table === 'holler_alert_log' && extra.emailedSignals) return { data: extra.emailedSignals.map((signal_id) => ({ signal_id })), error: null };
         return { data: [], error: null };
       };
       q.select = (c: string) => ((cols = c), q);
@@ -137,6 +138,8 @@ export async function runNotify(opts: {
   contacts?: Fixtures['contacts'];
   notifiedMatches?: FixtureMatch[];
   recapMatches?: FixtureMatch[];
+  /** holler_alert_log rows with emailed_at for these signal ids (the still-open read). */
+  emailedSignals?: number[];
   failColumns?: RegExp;
 }): Promise<RunLog> {
   const log: RunLog = { reads: [], writes: [], emails: [], json: {} };
@@ -151,7 +154,7 @@ export async function runNotify(opts: {
   vi.stubEnv('HOLLER_LOCAL_BIDS_ENABLED', '1');
   for (const [k, v] of Object.entries(opts.env ?? {})) vi.stubEnv(k, v);
   vi.doMock('server-only', () => ({}));
-  vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => adminFake(log, opts.matches, opts.profiles, { notifiedMatches: opts.notifiedMatches, recapMatches: opts.recapMatches, failColumns: opts.failColumns }) }));
+  vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => adminFake(log, opts.matches, opts.profiles, { notifiedMatches: opts.notifiedMatches, recapMatches: opts.recapMatches, emailedSignals: opts.emailedSignals, failColumns: opts.failColumns }) }));
   const contacts = opts.contacts ?? [];
   vi.doMock('@/lib/outreach/loader', async (orig) => {
     const real = await orig<typeof import('@/lib/outreach/loader')>();

@@ -9,6 +9,8 @@ import { keywordHit, parseKeywords } from '@/lib/plan/keywords';
 import { PLAN_LIMITS, type Tier } from '@/lib/plan/limits';
 import { hasApproxReach } from '@/lib/signals/approx-location';
 import { dropHiddenBids, isBidSignal } from '@/lib/signals/bid-sources';
+import { holdOf } from '@/lib/signals/alert-gate';
+import { DEADLINE_SELECT, deadlineOf, demoteExpired, isAlertLabel, labelForMember, recordLabelInput } from '@/lib/signals/lead-rules';
 import { chunk } from './notify-logic';
 import type { StillOpenBid } from './alert-v2';
 
@@ -35,6 +37,8 @@ interface Q<T> extends Res<T> {
   gte(c: string, v: string): Q<T>;
   order(c: string, o?: { ascending?: boolean }): Q<T>;
   limit(n: number): Q<T>;
+  not(c: string, op: string, v: null): Q<T>;
+  range(a: number, b: number): Res<T>;
 }
 export interface DataDb {
   from(table: string): unknown;
@@ -131,18 +135,24 @@ export function memberKeywords(a: MemberArea | undefined, tier: Tier): string[] 
   return parseKeywords(a?.keywords).slice(0, PLAN_LIMITS[tier].keywords);
 }
 
-const STILL_OPEN_SELECT = 'id, status, signal:holler_signals(id, title, source, url, expires_at, subtype:data->>subtype, dueDate:data->>dueDate)';
+const STILL_OPEN_SELECT = `id, status, alert_hold, signal:holler_signals(id, title, summary, kind, source, url, expires_at, state, lat, lon, severity, categories, subtype:data->>subtype, ${DEADLINE_SELECT})`;
 const STILL_OPEN_DAYS = 45;
 
 /**
- * Bids from this member's earlier alerts that are still open: matches already notified, kept or saved (status new or saved), created in the
- * last 45 days, whose record is a bid with a due date ahead. dropHiddenBids applies the same bid switches and closing rule as the email.
- * One read of at most 200 rows. Any failure: none.
+ * Bids from this member's earlier alert EMAILS that are still open. A match is notified = true also when it was never emailed (a held or
+ * feed-only match, a member who was not entitled, a recap-only member: review P2-2), so a row counts only when all of these hold:
+ *  - notified, kept or saved (status new or saved), created in the last 45 days, the record a bid with a due date ahead (dropHiddenBids
+ *    applies the email's bid switches and closing rule);
+ *  - no alert_hold (a held match is feed only, never emailed);
+ *  - its label for this member's plan-limited trades is an alert label (Act now or Coming soon), as the digest decides what it emails;
+ *  - holler_alert_log has emailed_at for it (lib/moat/log.ts markAlertsEmailed stamps it after each alert email). One read of at most 200
+ *    signal ids. When that read fails (table missing, network) the first three rules alone decide.
+ * Any other failure: none.
  */
-export async function readStillOpen(db: DataDb, userId: string, now: Date): Promise<StillOpenBid[]> {
+export async function readStillOpen(db: DataDb, userId: string, now: Date, trades: readonly string[] = []): Promise<StillOpenBid[]> {
   try {
     const since = new Date(now.getTime() - STILL_OPEN_DAYS * 86_400_000).toISOString();
-    const { data, error } = await (db.from('holler_matches') as Q<Array<{ id: number; signal: unknown }>>)
+    const { data, error } = await (db.from('holler_matches') as Q<Array<{ id: number; alert_hold?: unknown; signal: unknown }>>)
       .select(STILL_OPEN_SELECT)
       .eq('user_id', userId)
       .eq('notified', true)
@@ -153,21 +163,67 @@ export async function readStillOpen(db: DataDb, userId: string, now: Date): Prom
     if (error || !Array.isArray(data)) return [];
     const rows = dropHiddenBids(data, undefined, now.getTime());
     const seen = new Set<number>();
-    const out: StillOpenBid[] = [];
+    const out: Array<StillOpenBid & { signalId: number }> = [];
     for (const m of rows) {
+      if (holdOf(m)) continue;
       const s = (Array.isArray(m.signal) ? m.signal[0] : m.signal) as Record<string, unknown> | null;
       if (!s || typeof s.id !== 'number' || seen.has(s.id)) continue;
       const bid = s.subtype === 'bid' || isBidSignal(s as Parameters<typeof isBidSignal>[0]);
       if (!bid) continue;
+      const sig = s as Parameters<typeof recordLabelInput>[0] & { categories?: string[] | null } & Parameters<typeof deadlineOf>[0];
+      const label = demoteExpired(labelForMember({ ...recordLabelInput(sig), categories: sig.categories ?? null }, trades), deadlineOf(sig), now.getTime());
+      if (!isAlertLabel(label)) continue;
       const due = str(s.dueDate) ?? str(s.expires_at);
       if (!due || Date.parse(due.length === 10 ? `${due}T23:59:59Z` : due) <= now.getTime()) continue;
       seen.add(s.id);
-      out.push({ title: str(s.title) ?? '', source: str(s.source), dueDate: str(s.dueDate), expiresAt: str(s.expires_at), matchId: typeof m.id === 'number' ? m.id : null, sourceUrl: str(s.url) });
+      out.push({ signalId: s.id, title: str(s.title) ?? '', source: str(s.source), dueDate: str(s.dueDate), expiresAt: str(s.expires_at), matchId: typeof m.id === 'number' ? m.id : null, sourceUrl: str(s.url) });
     }
-    return out.filter((b) => b.title);
+    if (out.length === 0) return [];
+    const emailed = await readEmailedSignals(db, userId, out.map((b) => b.signalId));
+    return out.filter((b) => b.title && (emailed === null || emailed.has(b.signalId))).map((b) => ({ title: b.title, source: b.source, dueDate: b.dueDate, expiresAt: b.expiresAt, matchId: b.matchId, sourceUrl: b.sourceUrl }));
   } catch {
     return [];
   }
+}
+
+/** The signal ids of this member's alert log rows that were emailed (holler_alert_log.emailed_at, migration 0015). Null when the read failed. */
+async function readEmailedSignals(db: DataDb, userId: string, signalIds: number[]): Promise<Set<number> | null> {
+  try {
+    const { data, error } = await (db.from('holler_alert_log') as Q<Array<{ signal_id?: unknown }>>)
+      .select('signal_id')
+      .eq('user_id', userId)
+      .in('signal_id', signalIds.slice(0, 200))
+      .not('emailed_at', 'is', null)
+      .limit(1000);
+    if (error || !Array.isArray(data)) return null;
+    return new Set(data.map((r) => r.signal_id).filter((n): n is number => typeof n === 'number'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every member who chose "recap only" (all of them, not only this run's): the quiet-week email must skip them (review P2-3: their matches
+ * are marked without an email, so the quiet-week line "none of them was strong enough to send as an alert" would be false). At most 5000
+ * ids. Before 0045, or on any failure: none.
+ */
+export async function readAllRecapOnly(db: DataDb): Promise<Set<string>> {
+  const out = new Set<string>();
+  try {
+    for (let page = 0; page < 5; page++) {
+      const { data, error } = await (db.from('holler_profiles') as Q<Array<{ user_id?: unknown }>>)
+        .select('user_id')
+        .eq('alert_mode', 'recap_only')
+        .order('user_id', { ascending: true })
+        .range(page * 1000, page * 1000 + 999);
+      if (error || !Array.isArray(data)) return out;
+      for (const r of data) if (typeof r.user_id === 'string') out.add(r.user_id);
+      if (data.length < 1000) break;
+    }
+  } catch {
+    return out;
+  }
+  return out;
 }
 
 /** Members who chose "recap only" (holler_profiles.alert_mode, migration 0045). Before 0045 the read fails: nobody. Never throws. */

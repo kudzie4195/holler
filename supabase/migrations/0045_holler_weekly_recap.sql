@@ -11,7 +11,8 @@
 -- 3. holler_profiles.last_recap_at: when the recap step last ran for this member (sent, or a week with nothing to say). The step runs at
 --    most once per member per local week.
 --
--- Service role only: RLS on with NO policies on the new table, every privilege revoked from public, anon and authenticated. The two new
+-- Service role only: RLS on with NO policies on the new table, every privilege revoked from public, anon and authenticated, and granted to
+-- service_role explicitly (as 0042). A trigger deletes a member's answers when the Holler profile is deleted (account deletion keeps auth.users). The two new
 -- profile columns get no column grant, so members cannot write them through the API (holler_profiles keeps its column-level grants,
 -- migration 0023).
 --
@@ -22,7 +23,9 @@
 --   select count(*) from public.holler_recap_feedback;                                    -- 0
 --   select count(*) from public.holler_profiles where alert_mode is not null;             -- 0
 --   select count(*) from public.holler_profiles where last_recap_at is not null;          -- 0
+--   select count(*) from pg_trigger where tgname = 'holler_profiles_delete_recap';      -- 1
 -- Rollback (after emptying the switch):
+--   drop trigger holler_profiles_delete_recap on public.holler_profiles; drop function public.holler_profiles_delete_recap();
 --   drop table public.holler_recap_feedback;
 --   alter table public.holler_profiles drop column alert_mode, drop column last_recap_at;
 
@@ -41,6 +44,29 @@ create index if not exists holler_recap_feedback_week_idx on public.holler_recap
 alter table public.holler_recap_feedback enable row level security;
 revoke all on table public.holler_recap_feedback from public, anon, authenticated;
 revoke all on sequence public.holler_recap_feedback_id_seq from public, anon, authenticated;
+grant select, insert, update, delete on table public.holler_recap_feedback to service_role;
+grant usage, select on sequence public.holler_recap_feedback_id_seq to service_role;
+
+-- Account deletion ("Leave Holler", lib/mobile/account.ts) removes the Holler profile but keeps auth.users, so the cascade above never
+-- fires. The member's answers go with the profile (same pattern as 0009 holler_profiles_delete_feedback).
+create or replace function public.holler_profiles_delete_recap()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  delete from public.holler_recap_feedback where user_id = old.user_id;
+  return old;
+end;
+$$;
+
+revoke all on function public.holler_profiles_delete_recap() from public, anon, authenticated;
+
+drop trigger if exists holler_profiles_delete_recap on public.holler_profiles;
+create trigger holler_profiles_delete_recap
+  after delete on public.holler_profiles
+  for each row execute function public.holler_profiles_delete_recap();
 
 alter table public.holler_profiles add column if not exists alert_mode text;
 alter table public.holler_profiles add column if not exists last_recap_at timestamptz;

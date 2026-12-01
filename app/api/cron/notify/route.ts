@@ -40,7 +40,7 @@ import { quietWeekEnabled, sendQuietWeek, type QuietWeekCounts } from '@/lib/ema
 import { activeSeasons, centreTimeZone, firstDigestThisWeek, seasonEmailEnabled, seasonLines, type SeasonLine } from '@/lib/season/active';
 import { alertCardsV2Enabled, alertProTimingEnabled, weeklyRecapEnabled } from '@/lib/email/alert-switches';
 import { renderAlertV2, trialDayOf, type AlertV2Item, type StillOpenBid } from '@/lib/email/alert-v2';
-import { homePlaceOf, itemExtras, memberAreaPoints, memberKeywords, readMemberAreas, readRecapOnly, readStillOpen, type MemberArea } from '@/lib/email/alert-v2-data';
+import { homePlaceOf, itemExtras, memberAreaPoints, memberKeywords, readAllRecapOnly, readMemberAreas, readRecapOnly, readStillOpen, type MemberArea } from '@/lib/email/alert-v2-data';
 import { soloBatchDecision } from '@/lib/email/alert-timing';
 import { memberTimeZone } from '@/lib/email/member-time';
 import { sendWeeklyRecaps, type RecapCounts } from '@/lib/email/weekly-recap';
@@ -183,6 +183,9 @@ export async function GET(req: Request) {
   // Round 24 (review P1-5): the quiet-week email, only while HOLLER_QUIET_WEEK_ENABLED is exactly "1" (lib/email/quiet-week.ts). Off,
   // this is never called and the run, its database calls and its JSON are exactly what they were before round 24.
   const emailedThisRun = new Set<string>();
+  // Round 40 review P2-3: with HOLLER_WEEKLY_RECAP on, every "recap only" member is skipped by the quiet-week email (filled just before
+  // it runs, below). Off: empty, and the skip set is exactly what it was.
+  const recapOnlySkip = new Set<string>();
   const quietWeek = (): Promise<QuietWeekCounts> =>
     sendQuietWeek({
       db: admin,
@@ -194,7 +197,7 @@ export async function GET(req: Request) {
         return error ? null : (data?.user?.email ?? null);
       },
       send: (m) => sendEmail(m),
-      skip: new Set([...pendingUsers, ...emailedThisRun]),
+      skip: new Set([...pendingUsers, ...emailedThisRun, ...recapOnlySkip]),
       cap: MAX_USERS_PER_RUN,
       outOfTime: () => Date.now() - started > 50_000,
     });
@@ -218,6 +221,7 @@ export async function GET(req: Request) {
   if (userIds.length === 0) {
     // Nothing to email, but push keeps its own record (holler_matches.pushed_at), so it still runs.
     if (recapOn) {
+      if (quietWeekEnabled()) for (const id of await readAllRecapOnly(admin)) recapOnlySkip.add(id);
       const quiet = quietWeekEnabled() ? await quietWeek() : null;
       const recap = await weeklyRecap();
       const push = await pushNewMatches(admin, { now, deadline: started + 56_000 });
@@ -506,7 +510,7 @@ export async function GET(req: Request) {
                 ...itemExtras(r.s, r.m.distance_mi, { areas, radiusMi: area?.radius_mi ?? null, tier, keywords, trade: base.trade }),
               };
             });
-            const stillOpen: StillOpenBid[] = p.last_notified_at ? await readStillOpen(admin, p.user_id, now) : [];
+            const stillOpen: StillOpenBid[] = p.last_notified_at ? await readStillOpen(admin, p.user_id, now, trades) : [];
             return renderAlertV2({
               businessName: p.business_name,
               items: v2Items,
@@ -579,6 +583,7 @@ export async function GET(req: Request) {
     }
   }
 
+  if (recapOn && quietWeekEnabled()) for (const id of await readAllRecapOnly(admin)) recapOnlySkip.add(id);
   const quiet = quietWeekEnabled() ? await quietWeek() : null;
   const recap = recapOn ? await weeklyRecap() : null;
 

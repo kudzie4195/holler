@@ -76,7 +76,7 @@ export const ES_ALERTS: Record<keyof typeof EN_ALERTS, string> = {
   'alerts.also_near': 'También cerca de usted: {list}.',
   'alerts.still_open': 'Sigue abierta, de una alerta anterior',
   'alerts.nothing_else': 'Nada más nuevo cerca de {place} desde {when}.',
-  'alerts.nothing_else_tail': 'Holler revisa registros públicos durante el día y le escribe solo cuando uno coincide.',
+  'alerts.nothing_else_tail': 'Holler revisa registros públicos durante el día y le escribe sobre los que coinciden.',
   'alerts.keyword.h': 'Su palabra clave: "{kw}"',
   'alerts.settings': 'Ajustes de alertas',
 

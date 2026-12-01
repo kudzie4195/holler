@@ -75,7 +75,7 @@ export const EN_ALERTS = {
   'alerts.also_near': 'Also near you: {list}.',
   'alerts.still_open': 'Still open from an earlier alert',
   'alerts.nothing_else': 'Nothing else new near {place} since {when}.',
-  'alerts.nothing_else_tail': 'Holler reads public records through the day and emails you only when one matches.',
+  'alerts.nothing_else_tail': 'Holler reads public records through the day and emails you about the ones that match.',
   'alerts.keyword.h': 'Your keyword watch: "{kw}"',
   'alerts.settings': 'Alert settings',
 

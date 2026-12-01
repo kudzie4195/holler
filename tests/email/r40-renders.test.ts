@@ -23,7 +23,7 @@ it.skipIf(!dir)('writes the sample renders', async () => {
   const lines: string[] = [];
   lines.push(write('1-solo-day1-austin-landscaper', await runNotify({ matches: withViolations, profiles: [PROFILES.d], now: fx.now, env: { ...ON, HOLLER_WEEKLY_RECAP: '1' }, contacts: fx.contacts }),
     'Solo trial, first alert ever. 25 real Austin permits (contractor names from the permits) and 14 real Austin violations. HOLLER_ALERT_CARDS_V2 and HOLLER_WEEKLY_RECAP on.'));
-  lines.push(write('2-solo-day2-marietta-roofer', await runNotify({ matches: [fx.a[0], fx.a[2]], profiles: [PROFILES.a], now: fx.now, env: { ...ON, HOLLER_ALERT_PRO_TIMING: '1' }, notifiedMatches: [fx.a[1]] }),
+  lines.push(write('2-solo-day2-marietta-roofer', await runNotify({ matches: [fx.a[0], fx.a[2]], profiles: [PROFILES.a], now: fx.now, env: { ...ON, HOLLER_ALERT_PRO_TIMING: '1' }, notifiedMatches: [fx.a[1]], emailedSignals: [fx.a[1].signal.id as number] }),
     'Solo trial, later alert (last one yesterday 4pm), sent in the 7am batch (7:20am Marietta). New: the Fire Station #18 bid. The Lime Building bid came in an earlier alert and is still open. HOLLER_ALERT_CARDS_V2 and HOLLER_ALERT_PRO_TIMING on.'));
   const recap = await runNotify({ matches: [], profiles: [{ ...PROFILES.d, created_at: '2026-11-20T00:00:00Z', last_notified_at: '2026-12-04T15:00:00Z', alert_mode: null, last_recap_at: null }], now: '2026-12-07T13:20:00.000Z', env: { HOLLER_WEEKLY_RECAP: '1' }, recapMatches: withViolations, contacts: fx.contacts });
   lines.push(write('3-solo-week2-recap-austin-landscaper', recap, 'Monday recap, Monday Dec 7 7:20am Austin, the member week 3 (the design calls it the week 2 board). Counts and picks from the same real records. HOLLER_WEEKLY_RECAP on (needs migration 0045).'));
