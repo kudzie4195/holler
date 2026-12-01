@@ -12,3 +12,14 @@ export const COMPANY = {
   governingLaw: 'Delaware',
   site: 'localholler.com',
 } as const;
+
+/**
+ * Holler's own social profiles, verified live before being added. Drives the footer "Follow" links and the Organization sameAs.
+ * Add a profile only once its URL resolves to Holler's account; never guess a handle.
+ */
+export const SOCIAL: readonly { label: string; href: string }[] = [
+  { label: 'Instagram', href: 'https://www.instagram.com/localholler/' },
+  // { label: 'TikTok', href: 'https://www.tiktok.com/@HANDLE' },
+  // { label: 'Facebook', href: 'https://www.facebook.com/HANDLE' },
+  // { label: 'X', href: 'https://x.com/HANDLE' },
+];

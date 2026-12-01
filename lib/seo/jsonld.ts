@@ -1,5 +1,5 @@
 import { absoluteUrl } from './canonical';
-import { COMPANY } from '@/lib/legal/company';
+import { COMPANY, SOCIAL } from '@/lib/legal/company';
 
 type Json = Record<string, unknown>;
 
@@ -128,7 +128,7 @@ function companyPostalAddress(): Json {
 
 /**
  * Site-wide Organization + WebSite graph, rendered once in app/layout.tsx. Built on organizationLd(); the legal name and mailing
- * address come from lib/legal/company.ts. No phone and no sameAs: Holler has neither yet, and none is invented.
+ * address come from lib/legal/company.ts. No phone (Holler has none yet); sameAs lists only the verified profiles in SOCIAL, never invented ones.
  */
 export function siteLd(): Json {
   const org = {
@@ -137,6 +137,7 @@ export function siteLd(): Json {
     legalName: COMPANY.legalName,
     logo: absoluteUrl('/icon.svg'),
     address: companyPostalAddress(),
+    ...(SOCIAL.length ? { sameAs: SOCIAL.map((s) => s.href) } : {}),
   };
   return {
     '@context': 'https://schema.org',
