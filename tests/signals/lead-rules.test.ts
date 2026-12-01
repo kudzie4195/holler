@@ -258,8 +258,8 @@ describe('label audit cases (table-driven)', () => {
       const r = ruleFor(inputOf(liveRow(c.row), { noLocation: c.noLocation }), c.trade);
       if (r) used.add(r.id);
     }
-    // decided by an ingest mark or a location, tested in tests/signals/rules-audit.test.ts
-    for (const id of ['ctx-undeliverable', 'closed-case', 'heat-per-building', 'stage-finished-downstream']) used.add(id);
+    // decided by an ingest mark or a location, tested in tests/signals/rules-audit.test.ts (nyc-hpd-per-building: tests/signals/hpd-per-building.test.ts)
+    for (const id of ['ctx-undeliverable', 'closed-case', 'heat-per-building', 'stage-finished-downstream', 'nyc-hpd-per-building']) used.add(id);
     const unused = RULES.map((r) => r.id).filter((id) => !used.has(id));
     expect(unused).toEqual([]);
   });
@@ -316,7 +316,9 @@ describe('the label is pure and deterministic', () => {
     const src = readFileSync('lib/signals/lead-rules.ts', 'utf8');
     const imports = [...src.matchAll(/^import [^;]*? from '([^']+)'/gm)].map((m) => m[1]);
     // each of these is pure too: no server import, no clock (permit-routing.ts: tests/signals/permit-routing.test.ts; the others below)
-    expect(imports).toEqual(['./categories', './carry', './permit-routing', './permit-value', './rule-choices', './sam-labels-switch', './mapping/business-flag', './weather-hazard', './pw-switch']);
+    expect(imports).toEqual(['./categories', './carry', './permit-routing', './permit-value', './rule-choices', './hpd-orders', './sam-labels-switch', './mapping/business-flag', './weather-hazard', './pw-switch']);
+    // NYC HPD notes (round 20 per-building rule): no imports at all.
+    expect(readFileSync('lib/signals/hpd-orders.ts', 'utf8')).not.toMatch(/^import /m);
     // round 33: the licence switch reader has no imports at all (round 35: nor has the pw switch reader)
     expect(readFileSync('lib/signals/mapping/business-flag.ts', 'utf8')).not.toMatch(/^import /m);
     expect(readFileSync('lib/signals/pw-switch.ts', 'utf8')).not.toMatch(/^import /m);

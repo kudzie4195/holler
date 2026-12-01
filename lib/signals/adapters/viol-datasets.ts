@@ -75,7 +75,7 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
   {
     id: 'socrata-nyc-hpd-violations', city: 'New York City', state: 'NY', tz: 'America/New_York', domain: NYC, datasetId: 'wvxf-dwi5',
     kind: 'civic', subtype: 'violation', idField: 'violationid', dateField: 'novissueddate', latField: 'latitude', lonField: 'longitude',
-    titleFields: ['novdescription'], textFields: ['novdescription'], freeTextFields: ['novdescription'], summaryFields: ['currentstatus'], extraRules: HPD_EXTRA_RULES,
+    titleFields: ['novdescription'], textFields: ['novdescription'], freeTextFields: ['novdescription'], summaryFields: ['currentstatus'], extraRules: HPD_EXTRA_RULES, hpdOrders: true, keepFields: ['class'],
     addressFields: ['housenumber', 'streetname'], zipField: 'zip', strictAddress: true, addressRule: 'nyc',
     extraWhere: "violationstatus = 'Open' AND class IN ('B','C')",
     lookbackOverride: 2, maxPages: 6, windowForwardDays: 0, cadenceMinutes: 360, verified: true, probation: true, schemaUnverified: true,

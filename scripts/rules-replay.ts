@@ -46,6 +46,8 @@ import { weatherFactsOf } from '../lib/signals/weather-hazard';
 import { pwRulesEnabled, PW_PARTS, PW_TRADE } from '../lib/signals/pw-switch';
 import { pwCapTimeline, pwPlaceOf } from '../lib/signals/pw-caps';
 import { zoneFor } from '../lib/storms/zones';
+import { HPD_SOURCE, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, withHpdNotes } from '../lib/signals/hpd-orders';
+import { stripNotes } from '../lib/signals/carry';
 
 const ROWS = process.argv[2] ?? '/home/claude/gates/r19/data/signals-14d.json';
 const OUT = process.argv[3] ?? '/home/claude/gates/r19/logs/RULES-replay.txt';
@@ -90,7 +92,7 @@ const SIDE: { zips: Record<string, string>; businessContactIds: string[] } = BUS
 if (BUSINESS_FIX && !existsSync(SIDE_PATH)) console.error(`WARNING: replay side file not found (${SIDE_PATH}): ZIPs and business contacts are unknown, so the switch-on numbers differ from the report.`);
 const BUSINESS_CONTACT = new Set(SIDE.businessContactIds);
 let businessRetagged = 0;
-const rows: Row[] = BUSINESS_FIX
+const rowsBase: Row[] = BUSINESS_FIX
   ? rowsRaw.map((r) => {
       if (subtypeOfRaw(r) !== 'business') return r;
       const next = retagStoredBusinessRow({ ...r, zip: SIDE.zips[String(r.id)] ?? null });
@@ -99,6 +101,20 @@ const rows: Row[] = BUSINESS_FIX
       return { ...r, categories: next };
     })
   : rowsRaw;
+// NYC HPD (lib/signals/hpd-orders.ts): the notes markRepeats writes from data.hpd, and the first heat (hot water) order per building per heating
+// season, with the same pure functions, as if every row arrived in time order. Rows stored before the rule carry no data.hpd: feed only.
+const hpdFirsts = seasonFirsts(
+  rowsBase.flatMap((r) => {
+    const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+    const building = isSeasonCode(code) ? buildingKeyOf(r) : null;
+    const season = isSeasonCode(code) ? heatingSeasonOf(r.occurred_at) : null;
+    return isSeasonCode(code) && building && season ? [{ building, code, season, id: String(r.id), t: Date.parse(r.occurred_at), stored: false }] : [];
+  }),
+);
+const rows: Row[] = rowsBase.map((r) => {
+  const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+  return isHpdCode(code) ? { ...r, summary: withHpdNotes(stripNotes(r.summary), code, hpdFirsts.has(String(r.id))) } : r;
+});
 function subtypeOfRaw(r: Row) { return typeof r.data?.subtype === 'string' && r.data.subtype ? (r.data.subtype as string) : null; }
 const subtypeOf = (r: Row) => (typeof r.data?.subtype === 'string' && r.data.subtype ? (r.data.subtype as string) : null);
 

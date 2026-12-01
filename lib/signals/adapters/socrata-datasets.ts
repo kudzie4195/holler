@@ -178,6 +178,11 @@ export interface SocrataDataset {
    * categorize; also read by the ArcGIS adapter). NYC HPD order wording; a liquor licence layer that is all restaurants.
    */
   extraRules?: CategoryRule[];
+  /**
+   * NYC HPD only (lib/signals/hpd-orders.ts): read the row's `class` column and its order text once, at parse time, into the fixed code
+   * data.hpd (and, for a heat or hot water order, the keyed building ref data.bref). Neither the class nor the order text is printed.
+   */
+  hpdOrders?: true;
   /** Round 20: 'nyc' reads the address columns by the New York rule (nyc-address.ts nycBlockAddress) instead of the shared one. */
   addressRule?: 'nyc';
   /** Round 19 coverage (review P1-B): the address is stored only as lib/contacts cleanAddress keeps it, else not at all. */

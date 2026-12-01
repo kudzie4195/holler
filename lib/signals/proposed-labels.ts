@@ -575,7 +575,7 @@ export const PROPOSED_RULES: readonly ProposedRule[] = [
   {
     id: 'nyc-hpd-per-building',
     sources: ['socrata-nyc-hpd-violations'],
-    rule: 'Heat and hot water: one heads-up per building per heating season; apartment-level orders and building-wide class B orders: feed only; building-wide class C orders: the violation rule with one card per building per trade per day; painting at most a heads-up.',
+    rule: 'Heat and hot water: one heads-up per building per heating season; apartment-level orders and building-wide class B orders: feed only; building-wide class C orders: the violation rule with one card per building per trade per day; painting at most a heads-up. WRITTEN (lead-rules.ts RULES nyc-hpd-per-building, lib/signals/hpd-orders.ts); the source stays on probation until a replay of samples that carry data.hpd keeps every NYC trade at or under 10 urgent and 25 heads-up a day.',
     why: 'act-violation-named makes every named HPD order act_now (painting alone about 200 a day).',
   },
   {

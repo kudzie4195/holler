@@ -17,6 +17,7 @@ import { NEXT_PROPOSED_LABELS, PROPOSED_LABELS, proposedLabelOf } from '@/lib/si
 import { RECORD_TYPES } from '@/lib/signals/trade-needs';
 import { METROS } from '@/lib/geo/metros';
 import { SOURCE_DEFAULTS, labelFor, ruleFor, type OpportunityLabel } from '@/lib/signals/lead-rules';
+import { isHpdCode, withHpdNotes } from '@/lib/signals/hpd-orders';
 import { SOURCE_META } from '@/lib/signals/source-meta';
 import { enabledDatasets } from '@/lib/signals/capabilities';
 import { feedCount } from '@/lib/seo/home-live';
@@ -98,9 +99,12 @@ const parseSoc = (ds: SocrataDataset, rows: unknown[]) => parseSocrataReport(row
  * The label a promoted source would give: the rules, else the source default it would get at promotion, the same as the existing sources of
  * its kind (a code violation act_now, a 311 request context). It has no SOURCE_DEFAULTS entry today.
  */
-function projected(item: SignalInput, trade: CategoryId): OpportunityLabel {
+function projected(item: SignalInput, trade: CategoryId, seasonFirst = false): OpportunityLabel {
   const subtype = String((item.data as Record<string, unknown>).subtype);
-  const sig = { source: item.source, kind: item.kind, subtype, title: item.title, summary: item.summary ?? null };
+  // NYC HPD: the note markRepeats writes from the adapter's code (lib/signals/hpd-orders.ts), as at ingest.
+  const code = (item.data as Record<string, unknown>).hpd;
+  const summary = isHpdCode(code) ? withHpdNotes(item.summary, code, seasonFirst) : (item.summary ?? null);
+  const sig = { source: item.source, kind: item.kind, subtype, title: item.title, summary };
   return ruleFor(sig, trade) ? labelFor(sig, trade) : subtype === 'violation' ? 'act_now' : 'context';
 }
 
@@ -371,15 +375,21 @@ describe('mapping to trades and the proposed labels (real parser, real rules)', 
   type Case = { ds: SocrataDataset; row: Record<string, unknown>; want: Partial<Record<CategoryId, OpportunityLabel>> };
   const CAPPED = new Set(['socrata-nyc-hpd-violations', 'socrata-nyc-rodent-violations']);
   const CASES: Record<string, Case> = {
-    'HPD outlet [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.outlet), want: { electrical: 'act_now' } },
-    'HPD plaster and paint [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.plaster), want: { painting: 'act_now' } },
-    'HPD self-closing door [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.door), want: { 'windows-doors': 'act_now', handyman: 'coming_soon' } },
-    'HPD mice [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.mice), want: { 'pest-control': 'act_now' } },
-    'HPD encumbrances at stairs [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.encumbrance), want: { handyman: 'coming_soon', 'general-contractor': 'market_insight' } },
-    'HPD heat [A]': { ds: HPD, row: hpdRow(HPD_TEXT.heat), want: { hvac: 'act_now' } },
-    'HPD leak [A]': { ds: HPD, row: hpdRow(HPD_TEXT.leak), want: { plumbing: 'act_now' } },
-    'HPD mold [A]': { ds: HPD, row: hpdRow(HPD_TEXT.mold), want: { restoration: 'coming_soon' } },
-    'HPD floor [A]': { ds: HPD, row: hpdRow(HPD_TEXT.floor), want: { flooring: 'coming_soon' } },
+    // Rule nyc-hpd-per-building (lib/signals/hpd-orders.ts): an apartment's order, a class B building-wide order and an order whose location
+    // is not stated are feed only; class C building-wide keeps the violation rules (painting capped at a heads-up); heat: see its own test.
+    'HPD outlet, apartment [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.outlet, { class: 'C' }), want: { electrical: 'market_insight' } },
+    'HPD plaster and paint, apartment [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.plaster), want: { painting: 'market_insight' } },
+    'HPD self-closing door, public hall, class B [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.door), want: { 'windows-doors': 'market_insight', handyman: 'market_insight' } },
+    'HPD self-closing door, public hall, class C [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.door, { class: 'C' }), want: { 'windows-doors': 'act_now', handyman: 'coming_soon' } },
+    'HPD paint, public hall, class C [A]': { ds: HPD, row: hpdRow('§ 27-2013 ADM CODE PAINT WITH LIGHT COLORED PAINT TO THE SATISFACTION OF THIS DEPARTMENT THE CEILING AND WALLS IN THE PUBLIC HALL', { class: 'C' }), want: { painting: 'coming_soon' } },
+    'HPD mice, entire apartment [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.mice, { class: 'C' }), want: { 'pest-control': 'market_insight' } },
+    'HPD mice, cellar, class C [A]': { ds: HPD, row: hpdRow('§ 27-2017 ADM CODE ABATE THE NUISANCE CONSISTING OF MICE IN THE CELLAR', { class: 'C' }), want: { 'pest-control': 'act_now' } },
+    'HPD encumbrances at stairs, class B [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.encumbrance), want: { handyman: 'market_insight', 'general-contractor': 'market_insight' } },
+    'HPD encumbrances at stairs, class C [3P]': { ds: HPD, row: hpdRow(HPD_TEXT.encumbrance, { class: 'C' }), want: { handyman: 'coming_soon', 'general-contractor': 'market_insight' } },
+    'HPD heat, not first this season [A]': { ds: HPD, row: hpdRow(HPD_TEXT.heat, { class: 'C' }), want: { hvac: 'market_insight' } },
+    'HPD leak, room not placed [A]': { ds: HPD, row: hpdRow(HPD_TEXT.leak, { class: 'C' }), want: { plumbing: 'market_insight' } },
+    'HPD mold, room not placed [A]': { ds: HPD, row: hpdRow(HPD_TEXT.mold), want: { restoration: 'market_insight' } },
+    'HPD floor, room not placed [A]': { ds: HPD, row: hpdRow(HPD_TEXT.floor), want: { flooring: 'market_insight' } },
     'rodent Rat Activity [A]': { ds: RODENT, row: rodentRow('Rat Activity'), want: { 'pest-control': 'act_now' } },
     'Montgomery Water Heater [3P]': { ds: MONT, row: montRow('Water Heater', 'Inoperable'), want: { plumbing: 'act_now' } },
     'Montgomery Windows / Windows/doors [3P]': { ds: MONT, row: montRow('Windows', 'Windows/doors'), want: { 'windows-doors': 'act_now', handyman: 'coming_soon' } },

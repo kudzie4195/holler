@@ -25,6 +25,7 @@ import {
 import { carriedTrades, permitLabelsOf, routeFor, routeKindsOf, summaryParts, type RouteKind } from './permit-routing';
 import { jobValueOf } from './permit-value';
 import { ruleChoice, type RuleChoices } from './rule-choices';
+import { HPD_SOURCE, hpdFactsOf } from './hpd-orders';
 import { isSoleSourceSetAside, samLabelsEnabled } from './sam-labels-switch';
 import { businessTagFixEnabled } from './mapping/business-flag';
 import { weatherFactsOf, type WeatherFacts } from './weather-hazard';
@@ -403,6 +404,27 @@ export function cannotBeDelivered(sig: { source?: string | null; lat?: number | 
   return !(typeof sig.state === 'string' && sig.state.trim());
 }
 
+/** Feed only, unless the rules below already hide the record from this trade. */
+const feedOnly = (after: OpportunityLabel): OpportunityLabel => (after === 'context' ? 'context' : 'market_insight');
+
+/** The rule nyc-hpd-per-building (see its entry in RULES and lib/signals/hpd-orders.ts). */
+function hpdLabel(sig: LabelInput, trade: CategoryId | null): OpportunityLabel {
+  const { code, seasonFirst } = hpdFactsOf(sig.summary);
+  const after = labelAfter('nyc-hpd-per-building', sig, trade);
+  if (code === 'heat' || code === 'hot-water') {
+    const own: CategoryId = code === 'heat' ? 'hvac' : 'plumbing';
+    if (trade !== null && trade !== own) return 'context';
+    return seasonFirst ? 'coming_soon' : 'market_insight';
+  }
+  if (code === 'heat-access') return trade === null || trade === 'hvac' ? 'market_insight' : 'context';
+  if (code === 'c-bldg') {
+    if (trade === null || trade === 'painting') return after === 'act_now' ? 'coming_soon' : after;
+    return after;
+  }
+  // 'apt', 'b-bldg', no note: feed only.
+  return feedOnly(after);
+}
+
 /** The caller passed where the record is (any of the four fields). */
 const locationGiven = (sig: LabelInput) => sig.lat !== undefined || sig.lon !== undefined;
 
@@ -683,6 +705,15 @@ export const RULES: readonly LabelRule[] = [
   },
 
   // ---- code violations (lines 13 to 18) ------------------------------------------------------------------------------------------
+  {
+    // NYC HPD (lib/signals/hpd-orders.ts; PROPOSED_RULES nyc-hpd-per-building, reviewed in LAUNCH.md "Round 20 violations").
+    id: 'nyc-hpd-per-building',
+    label: 'market_insight',
+    sources: [HPD_SOURCE],
+    subtypes: ['violation'],
+    pick: (s, t) => hpdLabel(s, t),
+    why: 'NYC HPD: heat (HVAC) and hot water (plumbing) get one heads-up per building per heating season; an apartment\'s order, a class B building-wide order, a heating-access order and an order whose location is not stated are feed only; a class C building-wide order keeps the violation rules below (one card per building per trade per day), painting at most a heads-up, never urgent without a known trade.',
+  },
   {
     id: 'ctx-heating-enclosure',
     label: 'context',
