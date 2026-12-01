@@ -26,6 +26,9 @@ import {
 } from '@/lib/plan/price-copy-es';
 import { computeAccess } from '@/lib/auth/access';
 import { repairShortTrial } from '@/lib/auth/trial';
+import { redirect } from 'next/navigation';
+import { TrialWaitingCard, WaitingBilling } from '@/components/trial-waiting-card';
+import { loadWaitingView } from '@/lib/trial-wait/view';
 import { requireProfile } from '@/lib/auth/session';
 import { hasEnv } from '@/lib/env';
 import { annualSavingSentence, planChangeNote, priceLabel, renewalNote } from '@/lib/stripe/plans';
@@ -80,6 +83,11 @@ export default async function SettingsPage() {
   }
   const deleteStoreName = store?.storeName ?? (shadowStore === 'apple' ? 'the App Store' : shadowStore === 'google' ? 'Google Play' : null);
   const lang = langOfProfile(profile);
+  // Round 38 (HOLLER_TRIAL_WAITS_ENABLED): while the member's trial waits for their area, the card replaces the billing block (nothing to buy yet).
+  // null while the switch is off or the member is not waiting. 'started': the area went live just now and the trial began: load the page again.
+  const waitingResult = await loadWaitingView(profile, lang);
+  if (waitingResult?.kind === 'started') redirect('/app/settings');
+  const waitingView = waitingResult?.kind === 'waiting' ? waitingResult : null;
 
   // A Spanish member (round 18 ES): the same sections, data and decisions, with the words in Spanish. The English page below is unchanged.
   if (lang !== 'en') {
@@ -145,6 +153,11 @@ export default async function SettingsPage() {
                 <a href={store.manageUrl} className="font-medium text-brand-text underline" rel="noopener" target="_blank">
                   {t(lang, 'set.store.manage', { store: storeName(store.storeName) })}
                 </a>
+              </div>
+            ) : waitingView ? (
+              <div className="flex flex-col gap-4">
+                <TrialWaitingCard view={waitingView} lang={lang} settingsLink={false} />
+                <WaitingBilling lang={lang} />
               </div>
             ) : (
               <BillingBlockLang
@@ -255,6 +268,11 @@ export default async function SettingsPage() {
               <a href={store.manageUrl} className="font-medium text-brand-text underline" rel="noopener" target="_blank">
                 Manage it in {store.storeName}
               </a>
+            </div>
+          ) : waitingView ? (
+            <div className="flex flex-col gap-4">
+              <TrialWaitingCard view={waitingView} lang={lang} settingsLink={false} />
+              <WaitingBilling lang={lang} />
             </div>
           ) : (
           <BillingBlock

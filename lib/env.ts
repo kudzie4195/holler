@@ -71,6 +71,8 @@ export const ENV_KEYS = [
   'HOLLER_BID_INBOX_WEBHOOK_SECRET',
   'HOLLER_BID_INBOX_SIGNUP_DATE',
   'HOLLER_BID_INBOX_RESEND_KEY',
+  'HOLLER_CHECK_LOG_ENABLED',
+  'HOLLER_TRIAL_WAITS_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -183,6 +185,10 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_BID_INBOX_SIGNUP_DATE: process.env.HOLLER_BID_INBOX_SIGNUP_DATE,
   // A Resend key with full access, used only to read received bid alert e-mails (lib/signals/bid-inbox/deps.ts). Sending keeps its own sending-only key. A secret: never logged.
   HOLLER_BID_INBOX_RESEND_KEY: process.env.HOLLER_BID_INBOX_RESEND_KEY,
+  // Round 38: log every /check answer (time, trade, ZIP, cell, verdict; no IP, agent, email or name) for the owner's demand view (lib/check/log.ts). Server only; read at call time. Off unless 1, true, on or yes.
+  HOLLER_CHECK_LOG_ENABLED: process.env.HOLLER_CHECK_LOG_ENABLED,
+  // Round 38: a member whose trade and ZIP are not live yet waits; the free trial starts the day the area goes live (lib/trial-wait). Server only; read at call time. Off unless 1, true, on or yes.
+  HOLLER_TRIAL_WAITS_ENABLED: process.env.HOLLER_TRIAL_WAITS_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

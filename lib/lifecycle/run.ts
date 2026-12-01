@@ -73,6 +73,12 @@ export interface RunDeps {
    * every email of the run is English.
    */
   langsFor?: (userIds: string[]) => Promise<Map<string, Lang>>;
+  /**
+   * Round 38 (HOLLER_TRIAL_WAITS_ENABLED): which of these members are waiting for their area to go live. A waiting member has no trial yet, so
+   * none of the three trial emails is due; the waiting trial has its own two emails (lib/trial-wait). Absent (switch off, tests): nobody is
+   * left out and the run is exactly what it was. A throw stops the run before anything is claimed or sent; the next hourly run tries again.
+   */
+  waitingIds?: (userIds: string[]) => Promise<Set<string>>;
   /** Wall clock for the time budget; tests pass a fake. */
   clock?: () => number;
   budgetMs?: number;
@@ -240,7 +246,11 @@ export async function runLifecycle(deps: RunDeps): Promise<Summary | { ok: true;
     s.followup_dropped = tally;
   };
 
-  const profiles = await store.loadProfiles(now);
+  let profiles = await store.loadProfiles(now);
+  if (deps.waitingIds && profiles.length > 0) {
+    const waiting = await deps.waitingIds(profiles.map((p) => p.user_id));
+    if (waiting.size > 0) profiles = profiles.filter((p) => !waiting.has(p.user_id));
+  }
   s.considered = profiles.length;
   let sends;
   try {

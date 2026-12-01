@@ -7,6 +7,8 @@ import { BODY_TEXT, PAGE_BOX } from '@/components/grid';
 import { RecentActivity } from '@/components/feed/recent-activity';
 import { getProfile, getUser } from '@/lib/auth/session';
 import { t } from '@/lib/i18n';
+import { TrialWaitingCard } from '@/components/trial-waiting-card';
+import { loadWaitingView } from '@/lib/trial-wait/view';
 
 const L = 'es' as const;
 
@@ -46,9 +48,14 @@ async function Preview() {
   const user = await getUser();
   if (!user) redirect(`/es/login?next=${encodeURIComponent('/es/onboarding/preview')}`);
   // No profile yet: the setup form comes first.
-  if (!(await getProfile(user.id))) redirect('/es/onboarding');
+  const profile = await getProfile(user.id);
+  if (!profile) redirect('/es/onboarding');
+  // Ronda 38 (HOLLER_TRIAL_WAITS_ENABLED): igual que la página en inglés: la tarjeta de prueba en espera, con los conteos reales cerca de usted.
+  const waiting = await loadWaitingView(profile, L);
+  if (waiting?.kind === 'started') redirect('/app');
   return (
     <div className="mt-8">
+      {waiting?.kind === 'waiting' ? <div className="mb-8"><TrialWaitingCard view={waiting} lang={L} /></div> : null}
       <RecentActivity userId={user.id} />
     </div>
   );

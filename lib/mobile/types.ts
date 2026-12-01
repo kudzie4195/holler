@@ -203,6 +203,8 @@ export interface AccessDto {
   trialEndsAt: string;
   /** Whole days left in the trial, 0 when over. */
   trialDaysLeft: number;
+  /** Round 38: present and true only while the trial waits for the member's area to go live (HOLLER_TRIAL_WAITS_ENABLED); then trialDaysLeft is the full trial that starts then. */
+  trialWaiting?: boolean;
   billingSource: BillingSource;
   /** Store product id of a store plan (Play suffix removed), else null. */
   storeProductId: string | null;
