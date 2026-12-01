@@ -1,4 +1,4 @@
-// Round 40: the REAL notify route (app/api/cron/notify/route.ts) run over real Holler records (tests/fixtures/r40-alert-fixtures.json:
+// Round 40: the REAL notify route (app/api/cron/notify/route.ts) run over real Holler records (tests/email/fixtures/r40-alert-fixtures.json:
 // Gwinnett County bids, Austin violations and permits, Chicago violations, read on 2026-12-01) through a fake admin client. Records every
 // table read (with its column list), every write and every email the route sends, so a test can prove the run is byte-for-byte what it was.
 import { vi } from 'vitest';
@@ -23,7 +23,7 @@ export interface Fixtures {
 }
 
 export function loadFixtures(): Fixtures {
-  return JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/r40-alert-fixtures.json'), 'utf8')) as Fixtures;
+  return JSON.parse(fs.readFileSync(path.resolve(__dirname, './fixtures/r40-alert-fixtures.json'), 'utf8')) as Fixtures;
 }
 
 export interface ScenarioProfile {
