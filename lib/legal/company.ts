@@ -18,8 +18,8 @@ export const COMPANY = {
  * Add a profile only once its URL resolves to Holler's account; never guess a handle.
  */
 export const SOCIAL: readonly { label: string; href: string }[] = [
-  { label: 'Instagram', href: 'https://www.instagram.com/localholler/' },
-  // { label: 'TikTok', href: 'https://www.tiktok.com/@HANDLE' },
+  { label: 'Instagram', href: 'https://www.instagram.com/local_holler/' },
+  { label: 'TikTok', href: 'https://www.tiktok.com/@local_holler' },
   // { label: 'Facebook', href: 'https://www.facebook.com/HANDLE' },
   // { label: 'X', href: 'https://x.com/HANDLE' },
 ];
