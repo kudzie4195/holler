@@ -191,7 +191,7 @@ describe('registration', () => {
     const cfgs = [...ARCGIS_DATASETS.filter((d) => d.state === 'GA'), JOHNS_CREEK_PERMITS];
     for (const d of cfgs) {
       expect(d.verifiedUrl, d.id).toMatch(/^https:\/\/.+\?f=json$/);
-      expect(d.checkedOn, d.id).toMatch(/^2026-11-\d\d$/);
+      expect(d.checkedOn, d.id).toMatch(/^2026-(11-\d\d|12-01)$/);
     }
     expect(ids.every((id) => cfgs.find((d) => d.id === id)?.verified === true)).toBe(true);
   });

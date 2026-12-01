@@ -124,12 +124,12 @@ const LA_CO_CONTACTS: ContactSpec = {
   orgs: [{ role: 'contractor', nameFields: ['contractor_business_name'] }],
 };
 
+// 2026-12-01: site columns checked against the live column list (api/views/pkdm-hqz6.json): the ZIP column is zip_code (postcode does not exist).
 const NYC_CO_CONTACTS: ContactSpec = {
-  verifiedUrl: 'https://catalog.data.gov/dataset/dob-now-certificate-of-occupancy',
-  checkedOn: CHECKED,
-  fieldStatus: 'assumed',
-  assumedFields: ['house_no', 'street_name', 'postcode'],
-  site: { addressFields: ['house_no', 'street_name'], zipField: 'postcode' },
+  verifiedUrl: D('data.cityofnewyork.us', 'pkdm-hqz6'),
+  checkedOn: '2026-12-01',
+  fieldStatus: 'sourced',
+  site: { addressFields: ['house_no', 'street_name'], zipField: 'zip_code' },
 };
 
 export const NEXT_SOCRATA_DATASETS: SocrataDataset[] = [
@@ -149,14 +149,18 @@ export const NEXT_SOCRATA_DATASETS: SocrataDataset[] = [
   },
   {
     id: 'socrata-nyc-occupancy-permits', city: 'New York City', state: 'NY', tz: 'America/New_York', domain: 'data.cityofnewyork.us', datasetId: 'pkdm-hqz6', label: 'New York City open data: certificates of occupancy',
-    kind: 'permit', subtype: 'permit', idField: 'job_filing_name', dateField: 'c_of_o_issuance_date', latField: 'latitude', lonField: 'longitude',
+    // 2026-12-01 (timeout fix): c_of_o_issuance_date is a TEXT column ("11/27/26  9:41:59 AM"), so `c_of_o_issuance_date > '2026-11-17T…'`
+    // compared strings: it matched nothing and made the portal scan and sort the whole table until the request timed out (17 runs in a row).
+    // The window and order now use submitted_date (a real calendar_date); the issuance day is read in code (dateFormat 'mdy').
+    kind: 'permit', subtype: 'permit', idField: 'c_of_o_number', dateField: 'c_of_o_issuance_date', dateFormat: 'mdy',
+    queryDateField: 'submitted_date', maxRecordAgeDays: 30, latField: 'latitude', lonField: 'longitude',
     // Review fix P2-3: no building-type column is known, so every row is treated as residential (block level only).
     occupancy: { typeFields: ['c_of_o_filing_type'], unknownType: true }, selectOnly: true,
     titleFields: ['c_of_o_filing_type'], textFields: ['c_of_o_filing_type', 'c_of_o_status'], summaryFields: ['c_of_o_status', 'borough'],
-    addressFields: ['house_no', 'street_name'], zipField: 'postcode', strictAddress: true, contacts: NYC_CO_CONTACTS,
+    addressFields: ['house_no', 'street_name'], zipField: 'zip_code', strictAddress: true, addressRule: 'nyc', contacts: NYC_CO_CONTACTS,
     lookbackOverride: 14, windowForwardDays: 0, cadenceMinutes: 720,
-    verified: true, probation: true, schemaUnverified: true, verifiedUrl: D('data.cityofnewyork.us', 'pkdm-hqz6'), fieldSource: 'assumed',
-    note: 'ON PROBATION (round 20 NEXT). NYC DOB NOW "Certificate of Occupancy", modified 2026-11-17 [3P]: job filing name, BIN, address, CO status, sequence, label and issuance date; no owner or applicant name mentioned [3P]. Every Socrata spelling here is [A]. New York numbered streets ("EAST 130 STREET") may not pass the shared cleanAddress rule: such a row prints no address (the r20-viol New York reader can replace it at integration).',
+    verified: true, probation: true, schemaUnverified: true, verifiedUrl: D('data.cityofnewyork.us', 'pkdm-hqz6'), fieldSource: 'sourced',
+    note: 'ON PROBATION (round 20 NEXT; timeout repaired 2026-12-01). NYC DOB NOW "Certificate of Occupancy", rowsUpdatedAt 2026-11-28 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/pkdm-hqz6.json, 24 columns) and live rows [O]: c_of_o_number (one per certificate, "1091084-0000008"; job_filing_name repeats across a job\'s certificates), c_of_o_issuance_date (TEXT, "MM/DD/YY h:mm:ss AM"), submitted_date (calendar_date, the query window), c_of_o_filing_type, c_of_o_status, borough, house_no, street_name, zip_code (was the guessed postcode), latitude, longitude. The dataset has no owner, applicant or other person column [O]. Live volume [O]: 688 certificates submitted 2026-11-01 to 2026-11-28, all "CO Issued" (Renewal Without Change 601, Renewal With Change 34, Final 29, Initial 24), so one page of 500 covers the 14 day window. Rows whose issuance day is older than 30 days are dropped. Streets come with padded numbers ("WEST   84 STREET"), so the New York address rule reads them (block level only). schemaUnverified stays true on purpose: it keeps the 8 s request timeout and the schema-mismatch report a probation run needs.',
   },
 ];
 

@@ -70,12 +70,12 @@ const hpdRow = (text: string, over: Record<string, unknown> = {}) => ({
   class: 'B', housenumber: '2318', streetname: 'EAST 130 STREET', zip: '10037', latitude: '40.80951', longitude: '-73.94166', ...PLANTED_SOCRATA, ...over,
 });
 const rodentRow = (result: string, over: Record<string, unknown> = {}) => ({
-  job_ticket_or_work_order_id: String(900000 + ++n), inspection_date: '2026-11-20T10:15:00.000', result, inspection_type: 'Initial',
+  job_id: `PC${6100000 + ++n}`, inspection_date: '2026-11-20T10:15:00.000', result, inspection_type: 'Initial',
   house_number: '451', street_name: 'WEST 52 STREET', zip_code: '10019', latitude: '40.76512', longitude: '-73.98901', ...PLANTED_SOCRATA, ...over,
 });
-/** Montgomery County code values [3P] (item and condition code lists). */
+/** Montgomery County code values [3P] (item and condition code lists); column names read from the live column list 2026-12-01 [O]. */
 const montRow = (item: string, condition: string, over: Record<string, unknown> = {}) => ({
-  violation_id: String(700000 + ++n), date_inspected: '2026-11-10T00:00:00.000', item, condition, violation_category: 'habitable',
+  violation_id: String(700000 + ++n), inspection_date: '2026-11-10T00:00:00.000', item, condition,
   street_address: '8701 GEORGIA AVE', zip_code: '20910', latitude: '38.99601', longitude: '-77.02871', ...PLANTED_SOCRATA, ...over,
 });
 const dcFeature = (type: string, over: Record<string, unknown> = {}) => ({
@@ -312,7 +312,7 @@ describe('queries ask only for configured columns (no person column is ever down
     expect(w).toContain("novissueddate > '2026-11-20T07:00:00'"); // two days back, New York wall clock
     expect(HPD.maxPages).toBe(6);
     expect(buildSocrataQuery(RODENT, NOW).get('$where')).toContain("upper(result) like '%RAT%'");
-    expect(buildSocrataQuery(MONT, NOW).get('$where')).toContain('date_corrected IS NULL');
+    expect(buildSocrataQuery(MONT, NOW).get('$where')).toContain('(corrected IS NULL)');
   });
 });
 

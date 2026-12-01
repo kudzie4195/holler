@@ -18,7 +18,7 @@ import type { ArcgisDataset } from './arcgis-datasets';
  * that exist are asked for (outFields).
  *
  * PRIVACY. Never named here, so never fetched: Phoenix NSD owner, complainant and inspector columns (whatever their names); HPD Apartment and Story (they locate a unit), owner and registration contacts (other datasets);
- * DC 311 INSPECTORNAME (staff) and DETAILS (resident free text); Montgomery unitNumber and locationDescription (free text). No entry carries a
+ * DC 311 INSPECTORNAME (staff) and DETAILS (resident free text); Montgomery unit_number and location_description (free text). No entry carries a
  * contact spec (violations and 311 rows never get contacts). Addresses are block level (socrata.ts publicAddress / blockAddress) after the
  * shared site-address rule (strictAddress, lib/contacts cleanAddress); 311 summaries carry no address at all. HPD order texts are read for
  * trades only and never printed (freeTextFields): the card title uses fixed words for its trades (permit-privacy.ts civicLabel).
@@ -84,25 +84,29 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
   },
   {
     id: 'socrata-nyc-rodent-violations', city: 'New York City', state: 'NY', tz: 'America/New_York', domain: NYC, datasetId: 'p937-wjvj',
-    kind: 'civic', subtype: 'violation', idField: 'job_ticket_or_work_order_id', dateField: 'inspection_date', latField: 'latitude', lonField: 'longitude',
+    // 2026-12-01: column names read from the live column list (api/views/p937-wjvj.json). The id column is job_id ("JOB ID / CASE ID"); one
+    // job can hold several inspections (Initial, then Compliance), so the external id is job_id plus inspection_date.
+    kind: 'civic', subtype: 'violation', idField: 'job_id', idFields: ['job_id', 'inspection_date'], dateField: 'inspection_date', latField: 'latitude', lonField: 'longitude',
     titleFields: ['result'], textFields: ['result'], summaryFields: ['inspection_type'],
     addressFields: ['house_number', 'street_name'], zipField: 'zip_code', strictAddress: true, addressRule: 'nyc',
     extraWhere: "upper(result) like '%RAT%'",
     lookbackOverride: 7, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
-    verifiedUrl: D(NYC, 'p937-wjvj'), fieldSource: 'assumed',
-    note: 'ON PROBATION (round 20 VIOL). DOHMH Rodent Inspection (Pest Control Database), last modified 2026-11-17 [O]. Columns inspection_type, result, inspection_date, street_name, zip_code, latitude, longitude [3P]; job_ticket_or_work_order_id and house_number [A]. Only rows whose result names rats ("Rat Activity" [A]) are read: an active-rat finding is an order to the owner of a named property, so it is a VIOLATION record (the "-inspections" food path and migration 0007 would title it "food establishment"). About 600 rows a week [A]. No person column is known [3P].',
+    verifiedUrl: D(NYC, 'p937-wjvj'), fieldSource: 'sourced',
+    note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). DOHMH "Rodent Inspection", rowsUpdatedAt 2026-11-24 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/p937-wjvj.json, 29 columns) [O]: job_id (was the guessed job_ticket_or_work_order_id, which the portal refused), inspection_date (calendar_date), inspection_type, result, house_number, street_name, zip_code, latitude, longitude. The dataset has no owner or person-name column [O]; observations, letter_type, bbl, bin, block and lot are never requested. Live result vocabulary since 2026-10-01 [O]: Passed 16,403; Failed for Rat Activity 4,648; Failed for Rat Activity and Other Reason 1,912; Failed for Other Reason 2,042; Bait applied 3,776; Stoppage done 399; Monitoring visit 214; Cleanup done 17. The rat filter keeps only the two "Failed for Rat Activity" values (about 6,560 in 8.5 weeks, roughly 770 a week: 2 pages of 500 cover the 7 day window). An active-rat finding is an order to the owner of a named property, so it is a VIOLATION record (the "-inspections" food path and migration 0007 would title it "food establishment"). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
   },
   // ---- Washington DC metro (Montgomery County, MD) ----------------------------------------------------------------------------------
   {
     id: 'socrata-montgomery-violations', city: 'Montgomery County', state: 'MD', countyAnchor: { lat: 39.084, lon: -77.1528 }, tz: 'America/New_York',
     domain: MONTGOMERY, datasetId: 'k9nj-z35d',
-    kind: 'civic', subtype: 'violation', idField: 'violation_id', dateField: 'date_inspected', latField: 'latitude', lonField: 'longitude',
-    titleFields: ['item', 'condition'], textFields: ['item', 'condition'], textOf: montgomeryText, summaryFields: ['condition', 'violation_category'],
+    // 2026-12-01: column names read from the live column list (api/views/k9nj-z35d.json). The third-party camel-case names were wrong:
+    // dateInspected is inspection_date, dateCorrected is corrected, and there is no violation category column.
+    kind: 'civic', subtype: 'violation', idField: 'violation_id', dateField: 'inspection_date', latField: 'latitude', lonField: 'longitude',
+    titleFields: ['item', 'condition'], textFields: ['item', 'condition'], textOf: montgomeryText, summaryFields: ['condition'],
     addressFields: ['street_address'], zipField: 'zip_code', strictAddress: true,
-    extraWhere: 'date_corrected IS NULL',
+    extraWhere: 'corrected IS NULL',
     lookbackOverride: 30, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
-    verifiedUrl: D(MONTGOMERY, 'k9nj-z35d'), fieldSource: 'assumed',
-    note: 'ON PROBATION (round 20 VIOL). Montgomery County MD "Housing Code Violations" (2013 to present), weekly, last modified 2026-11-15 [O]. 28 columns read from a third-party analysis in camel case (caseId, violationId, dateInspected, dateCorrected, streetAddress, zipCode, item, condition, violationCategory, latitude, longitude ...) [3P]; the snake_case API spelling is [A]. item and condition are the county\'s fixed code lists ("Water Heater", "Windows", "Water/Mold-Light", "Windows/doors") [3P]. unitNumber and locationDescription are never requested. Uncorrected violations only. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). About 300 rows a week [A].',
+    verifiedUrl: D(MONTGOMERY, 'k9nj-z35d'), fieldSource: 'sourced',
+    note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). Montgomery County MD "Housing Code Violations", rowsUpdatedAt 2026-11-15 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/k9nj-z35d.json, 32 columns) [O]: violation_id (number), inspection_date (calendar_date; was the guessed date_inspected, which the portal refused), corrected (calendar_date; the old date_corrected does not exist), item, condition, street_address, zip_code, latitude, longitude. There is no violation_category column (dropped from the summary). unit_number and location_description are never requested; the dataset has no owner or person-name column [O]. A violation appears once per linked service request (same violation_id): duplicates collapse on the external id. Some rows carry latitude/longitude "0": those are read as no coordinates (the county anchor places them). Uncorrected violations only (corrected IS NULL): a "No Violations Observed" visit is marked corrected the same day. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
   },
 ];
 

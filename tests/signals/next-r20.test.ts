@@ -322,7 +322,7 @@ describe('certificates of occupancy (LA, New York, DC): address, date, building 
 
   it('New York: CO title and stage; DC: PROPERTY_OWNER and OWNER_ADDRESS never asked for, a person occupant never stored', () => {
     const ny = sd('socrata-nyc-occupancy-permits');
-    const [n] = parseSocrata([{ job_filing_name: 'M00123456-I1', c_of_o_issuance_date: '2026-11-17T00:00:00.000', c_of_o_filing_type: 'Final', c_of_o_status: 'Issued', borough: 'MANHATTAN', house_no: '120', street_name: 'W 44TH ST', postcode: '10036', latitude: '40.757', longitude: '-73.984' }], ny);
+    const [n] = parseSocrata([{ c_of_o_number: '1012345-0000001', c_of_o_issuance_date: '11/17/26 10:02:36 AM', c_of_o_filing_type: 'Final', c_of_o_status: 'Issued', borough: 'MANHATTAN', house_no: '120', street_name: 'W 44TH ST', zip_code: '10036', latitude: '40.757', longitude: '-73.984' }], ny);
     expect(n.title).toBe('Certificate of occupancy in New York City: Final');
     expect(n.permitStage).toBe('certificate_of_occupancy');
     const dc = ad('arcgis-dc-occupancy-permits');
