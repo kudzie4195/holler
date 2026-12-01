@@ -1278,11 +1278,12 @@ export const SOURCE_DEFAULTS: Readonly<Record<string, OpportunityLabel>> = {
   // Federal contracts and big events
   'usaspending': 'market_insight',
   'sam-gov': 'act_now',
-  // City open bids (lib/signals/adapters/city-bids.ts; bids-nyc is configured but not registered, so it has no entry until it is):
+  // City open bids (lib/signals/adapters/city-bids.ts; bids-nyc registered 2026-12-01 once its City Record notice page was confirmed):
   // a solicitation is open for bids with a due date, nothing is awarded. Behind HOLLER_BIDS_ENABLED.
   'bids-sf': 'act_now',
   'bids-la': 'act_now',
   'bids-batonrouge': 'act_now',
+  'bids-nyc': 'act_now',
   // Atlanta-area agency pages read with Firecrawl (lib/signals/adapters/bids-local.ts): open solicitations with a due date. Behind the same
   // flag and FIRECRAWL_API_KEY.
   'bids-gwinnett': 'act_now',

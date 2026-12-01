@@ -39,7 +39,7 @@ export interface CartoDataset {
   cadenceMinutes: number;
   /** Human-readable page of the dataset (ASSUMED slugs, see the run log). */
   sourceUrl: string;
-  /** True while on probation (rows go to holler_source_samples only). Owner read the samples 2026-12-01: permits and violations live, business stays on probation (its newest rows are vacant-property licences, not new businesses). */
+  /** True while on probation (rows go to holler_source_samples only). Owner read the samples 2026-12-01: permits and violations live, business stays on probation (its newest rows are vacant-property licences, not new businesses; those are now excluded in SQL, see PHL_BUSINESS_EXCLUDED_LICENSE_TYPES, and promotion waits on a fresh sample read). */
   probation: boolean;
   fieldSource: 'sourced' | 'assumed';
   note?: string;
@@ -61,12 +61,26 @@ export function phlBusinessPrepare(row: Record<string, unknown>): Record<string,
 }
 
 /**
- * Licence types kept OUT of the business dataset: landlord / lodging licences are not new local businesses (all 3 newest recon rows were of these types).
- * 'Rental' and 'Limited Lodging Operator' are SOURCED (recon, business_licenses rows 1 to 3, licensetype);
- * the full licensetype vocabulary was not enumerated, so other landlord types (for example short-term rental licences) are ASSUMED absent
- * until the probation samples show them. Add values here, nothing else changes.
+ * Licence types kept OUT of the business dataset: they license a property, a vehicle, an event or a fixture, not a new local business.
+ * 'Rental' and 'Limited Lodging Operator' are SOURCED (recon, business_licenses rows 1 to 3, licensetype).
+ * The rest are SOURCED from the probation samples (holler_source_samples, carto-phl-business, newest 300 read 2026-12-01: 166 rows,
+ * 81 of them 'Vacant Residential Property / Lot'): vacant property / lot licences (landlord duty, not a business), High Rise (a building
+ * licence), Dumpster License - Private Property, Tow Truck (one per vehicle; 'Tow Company' is the business and is kept), Annual Small
+ * Games Of Chance (raffle licence of a club or charity) and Streetery License (outdoor seating of an existing restaurant).
+ * 'Vacant Commercial Property / Lot' is ASSUMED (the residential twin of a sourced type; not yet seen in samples).
+ * Add values here, nothing else changes.
  */
-export const PHL_BUSINESS_EXCLUDED_LICENSE_TYPES: readonly string[] = ['Rental', 'Limited Lodging Operator'];
+export const PHL_BUSINESS_EXCLUDED_LICENSE_TYPES: readonly string[] = [
+  'Rental',
+  'Limited Lodging Operator',
+  'Vacant Residential Property / Lot',
+  'Vacant Commercial Property / Lot',
+  'High Rise',
+  'Dumpster License - Private Property',
+  'Tow Truck',
+  'Annual Small Games Of Chance',
+  'Streetery License',
+];
 
 /** SQL for the exclusion: a null licensetype is kept, an excluded one is not. Values are single-quote escaped. */
 export function phlBusinessTypeFilter(types: readonly string[] = PHL_BUSINESS_EXCLUDED_LICENSE_TYPES): string {
@@ -119,7 +133,7 @@ export const CARTO_DATASETS: CartoDataset[] = [
     columns: ['licensenum', 'licensetype', 'rentalcategory', 'initialissuedate', 'licensestatus', 'legalentitytype', 'legalname', 'business_name', 'address', 'zip'],
     extraWhere: `licensestatus = 'Active' AND ${phlBusinessTypeFilter()}`, minLookbackDays: 7, cadenceMinutes: 360,
     sourceUrl: 'https://opendataphilly.org/datasets/licenses-and-inspections-business-licenses/', probation: true, fieldSource: 'sourced',
-    note: 'L&I business licences, initialissuedate = first issue (new licences only). legalentitytype Company / Individual seen in the recon. legalfirstname, legallastname, opa_owner and ownercontact*name are never selected. legalname and business_name survive prepareRow only for Company rows and then only through cleanOrgName. Rental and Limited Lodging Operator licences are excluded in SQL (PHL_BUSINESS_EXCLUDED_LICENSE_TYPES; review r13 P2-4); other licence types are kept.',
+    note: 'L&I business licences, initialissuedate = first issue (new licences only). legalentitytype Company / Individual seen in the recon. legalfirstname, legallastname, opa_owner and ownercontact*name are never selected. legalname and business_name survive prepareRow only for Company rows and then only through cleanOrgName. Rental, Limited Lodging Operator, vacant property / lot and other non-business licence types are excluded in SQL (PHL_BUSINESS_EXCLUDED_LICENSE_TYPES; review r13 P2-4, probation samples 2026-12-01); other licence types are kept.',
     prepareRow: phlBusinessPrepare,
     parse: {
       titleFields: [],

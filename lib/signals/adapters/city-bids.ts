@@ -378,10 +378,10 @@ export const BID_DATASETS: BidDataset[] = [
   },
   {
     // sourced: metadata https://data.cityofnewyork.us/api/views/3khw-qi8f.json and sample rows (2026-11-21, newest start_date 2026-11-20).
-    // DISABLED: the one thing not confirmed is the page for a single solicitation. City Record Online
-    // (https://a856-cityrecord.nyc.gov/RequestDetail/<request_id>) is the likely page, but WebFetch of it was not permitted, so the pattern is
-    // unproven. Do not enable until one such URL has been opened. Also: the portal metadata says rows updated 2026-10-25 while rows dated
-    // 2026-11-20 are served, so its "updated" date cannot be trusted.
+    // ENABLED 2026-12-01: the page for a single solicitation, City Record Online https://a856-cityrecord.nyc.gov/RequestDetail/<request_id>,
+    // was confirmed on 2026-11-22 (one such URL opened; LAUNCH.md, round 20 page watch). Registered like the other city bids, so it still runs
+    // only with HOLLER_BIDS_ENABLED. Note: the portal metadata says rows updated 2026-10-25 while rows dated 2026-11-20 are served, so its
+    // "updated" date cannot be trusted.
     id: 'bids-nyc', city: 'New York', state: 'NY', placeLabel: 'New York City', domain: 'data.cityofnewyork.us', datasetId: '3khw-qi8f',
     tz: 'America/New_York', tzSource: 'assumed',
     fields: { id: 'request_id', title: 'short_title', buyer: 'agency_name', category: 'category_description', type: 'selection_method_description', posted: 'start_date', due: 'due_date' },
@@ -393,8 +393,7 @@ export const BID_DATASETS: BidDataset[] = [
       return /^\d{8,14}$/.test(id) ? { url: `https://a856-cityrecord.nyc.gov/RequestDetail/${id}`, kind: 'solicitation' } : null;
     },
     cadenceMinutes: 720,
-    verified: false,
-    why: 'row-level City Record URL pattern not confirmed',
+    verified: true,
     license: { name: 'Public Domain (Socrata licenseId PUBLIC_DOMAIN, attribution DCAS)', url: null },
     updated: 'metadata rowsUpdatedAt 2026-10-25 (contradicted by rows from 2026-11-20)',
     fieldSource: 'sourced',
