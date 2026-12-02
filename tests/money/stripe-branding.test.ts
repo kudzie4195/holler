@@ -46,12 +46,14 @@ describe('checkoutBranding', () => {
   });
 });
 
+let lastSessionCreate: Fn;
 describe('POST /api/stripe/checkout passes branding_settings', () => {
-  async function run(sw: string) {
+  async function run(sw: string, impl?: (p: Record<string, unknown>) => Promise<{ url: string }>) {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://holler.test');
     vi.stubEnv('HOLLER_STRIPE_BRANDING_ENABLED', sw);
-    const sessionCreate = vi.fn(async () => ({ url: 'https://checkout.stripe.test/s' }));
+    const sessionCreate = vi.fn(impl ?? (async () => ({ url: 'https://checkout.stripe.test/s' })));
+    lastSessionCreate = sessionCreate;
     vi.doMock('server-only', () => ({}));
     vi.doMock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'user-1', email: 'a@x.com' } } }) } }) }));
     vi.doMock('@/lib/supabase/admin', () => ({
@@ -75,6 +77,23 @@ describe('POST /api/stripe/checkout passes branding_settings', () => {
     expect(b.icon.url).toMatch(/^https:\/\/.+\.png$/);
     expect(arg!.mode).toBe('subscription');
   });
+  it('Stripe rejects the branding: retries once without it and still returns the checkout url', async () => {
+    const rejecting = async (p: Record<string, unknown>) => {
+      if ('branding_settings' in p) throw Object.assign(new Error('Invalid icon url'), { type: 'StripeInvalidRequestError' });
+      return { url: 'https://checkout.stripe.test/plain' };
+    };
+    const { res } = await run('1', rejecting);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ url: 'https://checkout.stripe.test/plain' });
+    expect(lastSessionCreate).toHaveBeenCalledTimes(2);
+    expect(lastSessionCreate.mock.calls[1][0]).not.toHaveProperty('branding_settings');
+    expect(lastSessionCreate.mock.calls[1][0]).toMatchObject({ mode: 'subscription', customer: 'cus_1' });
+  });
+  it('a non-invalid-request error is not retried (502 as before)', async () => {
+    const { res } = await run('1', async () => { throw Object.assign(new Error('down'), { type: 'StripeAPIError' }); });
+    expect(res.status).toBe(502);
+    expect(lastSessionCreate).toHaveBeenCalledTimes(1);
+  });
   it('switch off: no branding_settings key at all', async () => {
     const { arg } = await run('');
     expect(arg).not.toHaveProperty('branding_settings');
@@ -94,7 +113,7 @@ describe('hollerPortalConfigurationId', () => {
     expect(opts.idempotencyKey).toMatch(/^holler-portal-config-/);
   });
   it('reuses an existing Holler configuration, ignores other apps, and caches the id', async () => {
-    list.mockResolvedValue({ data: [{ id: 'bpc_clover', metadata: { app: 'clovermap' } }, { id: 'bpc_holler', metadata: { app: 'holler', config_version: '1' } }], has_more: false });
+    list.mockResolvedValue({ data: [{ id: 'bpc_clover', metadata: { app: 'clovermap' } }, { id: 'bpc_holler', metadata: { app: 'holler', config_version: '1', site: 'https://holler.test' } }], has_more: false });
     const { hollerPortalConfigurationId } = await load();
     expect(await hollerPortalConfigurationId(stripe())).toBe('bpc_holler');
     expect(await hollerPortalConfigurationId(stripe())).toBe('bpc_holler');
@@ -102,7 +121,7 @@ describe('hollerPortalConfigurationId', () => {
     expect(create).not.toHaveBeenCalled();
   });
   it('follows pagination before creating', async () => {
-    list.mockResolvedValueOnce({ data: [{ id: 'bpc_a', metadata: {} }], has_more: true }).mockResolvedValueOnce({ data: [{ id: 'bpc_h', metadata: { app: 'holler', config_version: '1' } }], has_more: false });
+    list.mockResolvedValueOnce({ data: [{ id: 'bpc_a', metadata: {} }], has_more: true }).mockResolvedValueOnce({ data: [{ id: 'bpc_h', metadata: { app: 'holler', config_version: '1', site: 'https://holler.test' } }], has_more: false });
     const { hollerPortalConfigurationId } = await load();
     expect(await hollerPortalConfigurationId(stripe())).toBe('bpc_h');
     expect(list.mock.calls[1][0]).toMatchObject({ starting_after: 'bpc_a' });
@@ -111,8 +130,32 @@ describe('hollerPortalConfigurationId', () => {
     list.mockRejectedValueOnce(new Error('boom'));
     const { hollerPortalConfigurationId } = await load();
     expect(await hollerPortalConfigurationId(stripe())).toBeNull();
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(6 * 60_000);
     expect(await hollerPortalConfigurationId(stripe())).toBe('bpc_new');
+    vi.useRealTimers();
+  });
+  it('a create error also fails soft to null, and the failure is cached for a few minutes (no extra Stripe call)', async () => {
     create.mockRejectedValue(new Error('nope'));
+    const { hollerPortalConfigurationId } = await load();
+    expect(await hollerPortalConfigurationId(stripe())).toBeNull();
+    expect(await hollerPortalConfigurationId(stripe())).toBeNull();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+  it('lists non-default configs only, skips a default, and needs the same site in metadata', async () => {
+    list.mockResolvedValue({ data: [{ id: 'bpc_def', is_default: true, metadata: { app: 'holler', config_version: '1', site: 'https://holler.test' } }, { id: 'bpc_prev', metadata: { app: 'holler', config_version: '1', site: 'https://preview.test' } }], has_more: false });
+    const { hollerPortalConfigurationId } = await load();
+    expect(await hollerPortalConfigurationId(stripe())).toBe('bpc_new');
+    expect(list.mock.calls[0][0]).toMatchObject({ is_default: false });
+    expect(create.mock.calls[0][0].metadata.site).toBe('https://holler.test');
+  });
+  it('idempotency key differs per site', async () => {
+    const { hollerPortalConfigurationId, resetPortalConfigCache } = await load();
+    await hollerPortalConfigurationId(stripe(), 'https://a.test');
+    resetPortalConfigCache();
+    await hollerPortalConfigurationId(stripe(), 'https://b.test');
+    expect(create.mock.calls[0][1].idempotencyKey).not.toBe(create.mock.calls[1][1].idempotencyKey);
   });
   it('switch off: null and no Stripe call', async () => {
     const { hollerPortalConfigurationId } = await load({ switchOn: '' });

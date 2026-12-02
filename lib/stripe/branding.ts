@@ -7,6 +7,7 @@
  * The icon is public/apple-touch-icon.png: 180 x 180, opaque, square, which is what Stripe asks for an icon. public/og.png is a
  * 1200 x 630 social card, not a logo, so it is not used as a Checkout logo.
  */
+import { createHash } from 'node:crypto';
 import type Stripe from 'stripe';
 import { env, siteUrl } from '../env';
 import { switchOn } from '../build-switches';
@@ -50,10 +51,13 @@ export function portalConfigParams(base: string = siteUrl): Stripe.BillingPortal
       payment_method_update: { enabled: true },
       subscription_cancel: { enabled: true, mode: 'at_period_end', proration_behavior: 'none' },
     },
-    metadata: { app: APP_TAG, config_version: PORTAL_CONFIG_VERSION },
+    metadata: { app: APP_TAG, config_version: PORTAL_CONFIG_VERSION, site: base },
   };
 }
 
+/** How long a failed lookup is remembered, so a key without portal rights does not add a Stripe call to every portal open. */
+const FAIL_CACHE_MS = 5 * 60_000;
+let failedAt = 0;
 let cachedConfigId: string | null = null;
 let inflight: Promise<string | null> | null = null;
 
@@ -61,18 +65,22 @@ let inflight: Promise<string | null> | null = null;
 export function resetPortalConfigCache(): void {
   cachedConfigId = null;
   inflight = null;
+  failedAt = 0;
 }
 
 async function findOrCreate(stripe: Stripe, base: string): Promise<string | null> {
   let startingAfter: string | undefined;
   for (let page = 0; page < 5; page++) {
-    const res = await stripe.billingPortal.configurations.list({ active: true, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) });
-    const hit = res.data.find((c) => c.metadata?.app === APP_TAG && c.metadata?.config_version === PORTAL_CONFIG_VERSION);
+    const res = await stripe.billingPortal.configurations.list({ active: true, is_default: false, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) });
+    const hit = res.data.find((c) => !c.is_default && c.metadata?.app === APP_TAG && c.metadata?.config_version === PORTAL_CONFIG_VERSION && c.metadata?.site === base);
     if (hit) return hit.id;
     if (!res.has_more || res.data.length === 0) break;
     startingAfter = res.data[res.data.length - 1].id;
   }
-  const created = await stripe.billingPortal.configurations.create(portalConfigParams(base), { idempotencyKey: `holler-portal-config-v${PORTAL_CONFIG_VERSION}` });
+  const params = portalConfigParams(base);
+  // The key hashes the parameters (site included), so Preview and Production never share or block each other's configuration.
+  const hash = createHash('sha256').update(JSON.stringify(params)).digest('hex').slice(0, 16);
+  const created = await stripe.billingPortal.configurations.create(params, { idempotencyKey: `holler-portal-config-v${PORTAL_CONFIG_VERSION}-${hash}` });
   return created.id;
 }
 
@@ -83,13 +91,16 @@ async function findOrCreate(stripe: Stripe, base: string): Promise<string | null
 export async function hollerPortalConfigurationId(stripe: Stripe, base: string = siteUrl): Promise<string | null> {
   if (!stripeBrandingEnabled()) return null;
   if (cachedConfigId) return cachedConfigId;
+  if (failedAt && Date.now() - failedAt < FAIL_CACHE_MS) return null;
   if (!inflight) {
     inflight = findOrCreate(stripe, base)
       .then((id) => {
         cachedConfigId = id;
+        failedAt = 0;
         return id;
       })
       .catch((e) => {
+        failedAt = Date.now();
         console.error('[stripe] portal configuration unavailable, using the account default', e instanceof Error ? e.message : e);
         return null;
       })

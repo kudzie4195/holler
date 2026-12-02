@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type Stripe from 'stripe';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { repairShortTrialChecked, type TrialRow } from '@/lib/auth/trial';
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
 
     // One fixed product per tier (lib/stripe/products.ts), so a checkout never makes a new Stripe product (product_data would).
     const product = await ensureProduct(stripe, tier);
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams = {
       mode: 'subscription',
       customer: customerId,
       client_reference_id: user.id,
@@ -141,6 +142,14 @@ export async function POST(req: Request) {
       ...brandingParams(),
       success_url: `${siteUrl}/app?upgraded=1`,
       cancel_url: `${siteUrl}/app/settings`,
+    } satisfies Stripe.Checkout.SessionCreateParams;
+    // Branding is cosmetic: if Stripe rejects it (an icon it cannot fetch, a changed rule), log it and start the checkout without it.
+    const session = await stripe.checkout.sessions.create(sessionParams).catch((e: { type?: string; message?: string }) => {
+      if (!('branding_settings' in sessionParams) || e?.type !== 'StripeInvalidRequestError') throw e;
+      console.error('[stripe] checkout branding rejected, retrying without it', e.message);
+      const { branding_settings: _dropped, ...plain } = sessionParams as typeof sessionParams & { branding_settings?: unknown };
+      void _dropped;
+      return stripe.checkout.sessions.create(plain);
     });
     if (!session.url) return Response.json({ error: 'no_checkout_url' }, { status: 502 });
     return Response.json({ url: session.url });
