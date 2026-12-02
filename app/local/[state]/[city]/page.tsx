@@ -83,6 +83,7 @@ export default async function CityPage({ params }: Props) {
   const faq = buildFaq(city, data, flagsFor(), offer);
   const nearby = nearbyCities(city.slug, 6);
   const { ctaHref, ctaLabel } = offer;
+  const tradesNote = <p className="mt-2 text-muted">{t('en', 'city.trades.note', { city: city.name })}</p>;
 
   const visible = SECTIONS.filter((s) => (data.sections[s.id]?.length ?? 0) > 0);
   const listItems = visible
@@ -195,9 +196,16 @@ export default async function CityPage({ params }: Props) {
 
         <section aria-labelledby="by-trade">
           <H2 id="by-trade">{t('en', 'city.trades.h', { city: city.name })}</H2>
-          <p className="mt-2 text-muted">{t('en', 'city.trades.note', { city: city.name })}</p>
-          {/* Round 43: the coverage map, only while HOLLER_COVERAGE_MAP_ENABLED is on. */}
-          {coverageMapEnabled() ? <CoverageMapLink lang="en" /> : null}
+          {/* Round 43: the coverage map link under the note, only while HOLLER_COVERAGE_MAP_ENABLED is on. Off, this child is the note alone,
+              exactly as before (no extra null child). */}
+          {coverageMapEnabled() ? (
+            <>
+              {tradesNote}
+              <CoverageMapLink lang="en" />
+            </>
+          ) : (
+            tradesNote
+          )}
           <Ledger className="mt-4">
             {tradeRows.map((row) => (
               <li key={row.id} data-trade={row.id} data-state={row.state} className="flex min-h-12 flex-wrap items-baseline justify-between gap-x-4 py-2">

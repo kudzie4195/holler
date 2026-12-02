@@ -5,19 +5,22 @@ import { projectUs } from './projection';
 /**
  * Round 43: the /coverage map's data, derived (never typed): which places Holler reads local public records for, what it reads in each,
  * and which of the 10 big metros are still waiting for a local feed. Pure: the caller (lib/coverage/load.ts) passes the feed list, the bid
- * list and the source states; nothing here reads the database, the clock or an env variable.
+ * list, the source states and the clock; nothing here reads the database, the clock or an env variable itself.
  *
  * WHAT COUNTS AS A LIVE FEED. The same list the free check uses to decide whether it serves a ZIP (lib/check/coverage.ts
  * localSourceCentres, built from lib/signals/capabilities.ts enabledDatasets): a Socrata or ArcGIS dataset that is verified and NOT on
  * probation, plus the Philadelphia Carto feeds only while HOLLER_CARTO_COVERAGE_ENABLED is on. On top of that, a feed must actually be
- * storing records: its source state (holler_source_health, through lib/signals/source-state-snapshot.ts) must exist, must not be
- * "not set up", and must have a newest record date. A feed that is switched on but has never stored a record is left out. When the
- * states could not be read at all (`states` null), the switched-on list is used as it is and the page says so (statusKnown false).
+ * storing records: its source state (holler_source_health, read by lib/coverage/load.ts) must exist, must not be "not set up", and
+ * its newest record must be dated within the last LIVE_RECORD_DAYS days. A feed that is switched on but has never stored a record, or
+ * whose newest record is older than that, is left out. When the states could not be read at all (`states` null), the switched-on list
+ * is used as it is and the page says so (statusKnown false). "Live" here means Holler reads at least one such feed for the place,
+ * never that every trade is covered: lib/coverage/view.ts lists each place's live trades from the /check answer.
  * A live feed whose source is delayed, degraded or unavailable stays listed, marked behind, as the coverage notice on /check does.
  *
- * Bids: a city bid feed (lib/signals/adapters/city-bids.ts verified datasets, the Atlanta-area agency pages) counts only while the bid
- * switch is on, off probation, and with a known state that says it is set up and has stored a record. With the states unknown no bid is
- * shown. Bids are not local coverage for /check, so a place with bids alone is never called live.
+ * Bids: a city bid feed (lib/signals/adapters/city-bids.ts verified datasets, and the Atlanta-area agency pages only with
+ * HOLLER_LOCAL_BIDS_ENABLED on, lib/coverage/view.ts) counts only while the bid switch is on, off probation, and with a known state
+ * that says it is set up and has a record in the last LIVE_RECORD_DAYS days. With the states unknown no bid is shown. Bids are not
+ * local coverage for /check, so a place with bids alone is never called live.
  *
  * PLACES. A feed whose centre is inside one of the 10 metros (lib/geo/metros.ts metroFor, with the feed's state) belongs to that metro,
  * drawn at the metro centre; any other feed belongs to its own city or county (the dataset's city and state), drawn at the mean of its
@@ -90,12 +93,22 @@ export interface StateEntry {
   lastRecordAt: string | null;
 }
 
+/**
+ * A feed counts as storing records when its newest record is at most this many days old. Not the stale-source rule's 5 days
+ * (lib/signals/health.ts STALE_NO_NEW_DAYS): that rule is behind its own switch, covers permits and 311 only, and flags a feed that is
+ * merely slow (a quiet permit office goes a week without a new row). A month without one record means the feed is not working.
+ */
+export const LIVE_RECORD_DAYS = 30;
+const DAY_MS = 86_400_000;
+
 export interface CoverageInputs {
   feeds: readonly FeedInput[];
   bids: readonly (FeedInput & { probation?: boolean })[];
   bidsOn: boolean;
   /** Source states by id, or null when they could not be read. */
   states: Readonly<Record<string, StateEntry | undefined>> | null;
+  /** The clock (ms) the newest record dates are measured against. */
+  now: number;
 }
 
 export interface CoverageModel {
@@ -111,11 +124,16 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/** Is this source storing records? Unknown states (null) leave the switched-on list as it is. */
-export function storing(id: string, states: CoverageInputs['states']): boolean {
+/**
+ * Is this source storing records: set up, with a newest record dated within LIVE_RECORD_DAYS of `now`? Unknown states (null) leave the
+ * switched-on list as it is.
+ */
+export function storing(id: string, states: CoverageInputs['states'], now: number): boolean {
   if (states === null) return true;
   const s = states[id];
-  return !!s && s.state !== 'not_set_up' && typeof s.lastRecordAt === 'string' && s.lastRecordAt.length > 0;
+  if (!s || s.state === 'not_set_up' || typeof s.lastRecordAt !== 'string') return false;
+  const at = Date.parse(s.lastRecordAt);
+  return Number.isFinite(at) && now - at <= LIVE_RECORD_DAYS * DAY_MS;
 }
 
 function behind(id: string, states: CoverageInputs['states']): boolean {
@@ -148,7 +166,7 @@ export function buildCoverage(input: CoverageInputs): CoverageModel {
   const seen = new Set<string>();
   for (const f of input.feeds) {
     if (seen.has(f.id) || !Number.isFinite(f.lat) || !Number.isFinite(f.lon)) continue;
-    if (f.kind === 'bid' || !storing(f.id, states)) continue;
+    if (f.kind === 'bid' || !storing(f.id, states, input.now)) continue;
     seen.add(f.id);
     const b = bucketFor(f);
     b.points.push({ lat: f.lat, lon: f.lon });
@@ -156,7 +174,7 @@ export function buildCoverage(input: CoverageInputs): CoverageModel {
   }
   if (input.bidsOn && states !== null) {
     for (const f of input.bids) {
-      if (seen.has(f.id) || f.probation || !Number.isFinite(f.lat) || !Number.isFinite(f.lon) || !storing(f.id, states)) continue;
+      if (seen.has(f.id) || f.probation || !Number.isFinite(f.lat) || !Number.isFinite(f.lon) || !storing(f.id, states, input.now)) continue;
       seen.add(f.id);
       const b = bucketFor(f);
       if (b.feeds.every((x) => x.kind === 'bid')) b.points.push({ lat: f.lat, lon: f.lon });

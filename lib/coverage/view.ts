@@ -8,7 +8,7 @@ import { METROS } from '@/lib/geo/metros';
 import { t, type DictKey, type Lang } from '@/lib/i18n';
 import { sourceInfo } from '@/lib/seo/sources';
 import { BID_DATASETS } from '@/lib/signals/adapters/city-bids';
-import { bidsEnabled } from '@/lib/signals/bid-sources';
+import { bidsEnabled, localBidsEnabled } from '@/lib/signals/bid-sources';
 import { enabledDatasets } from '@/lib/signals/capabilities';
 import { ALL_ADAPTERS } from '@/lib/signals/registry';
 import { FEED_KINDS, type CoverageInputs, type CoverageModel, type CoveragePlace, type FeedGroup, type FeedInput, type FeedKind, type PlaceType } from './model';
@@ -20,7 +20,7 @@ import { FEED_KINDS, type CoverageInputs, type CoverageModel, type CoveragePlace
  */
 
 /** Feed list, bid list and the switch, read from the code (the same lists /check reads). */
-export function coverageInputs(states: CoverageInputs['states']): CoverageInputs {
+export function coverageInputs(states: CoverageInputs['states'], now: number): CoverageInputs {
   const kindOf = new Map<string, string>(enabledDatasets().map((d) => [d.id, d.subtype]));
   const isKind = (k: string | undefined): k is FeedKind => !!k && (FEED_KINDS as readonly string[]).includes(k) && k !== 'bid';
   const feeds: FeedInput[] = [];
@@ -37,12 +37,13 @@ export function coverageInputs(states: CoverageInputs['states']): CoverageInputs
     const c = cityBySlug(`${d.city.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${d.state.toLowerCase()}`) ?? lookupPlaceByName(d.city, d.state);
     if (c) bids.push({ id: d.id, city: d.city, state: d.state, kind: 'bid', lat: c.lat, lon: c.lon, probation: probation.has(d.id) });
   }
-  for (const s of LOCAL_BID_SOURCES) {
+  // The Atlanta-area agency pages have their own switch on top of the bid switch (lib/signals/bid-sources.ts LOCAL_BIDS_FLAG).
+  for (const s of localBidsEnabled() ? LOCAL_BID_SOURCES : []) {
     if (!registered.has(s.id)) continue;
     const p = localBidPlace(s);
     if (p) bids.push({ id: s.id, city: s.placeLabel, state: s.state, kind: 'bid', lat: p.lat, lon: p.lon, probation: probation.has(s.id) });
   }
-  return { feeds, bids, bidsOn: bidsEnabled(), states };
+  return { feeds, bids, bidsOn: bidsEnabled(), states, now };
 }
 
 export interface ReadArea {
@@ -146,14 +147,46 @@ export function coreCity(p: Pick<CoveragePlace, 'metro' | 'lat' | 'lon'>): City 
   return nearestCity(p.lat, p.lon, CHECK_RADIUS_MI);
 }
 
+/**
+ * The ZIP each place's "Check ZIP" button fills in: an ordinary residential ZIP in the core city, near its centre. Written out because
+ * the ZIP table (the zipcodes package) does not say which codes are PO boxes or single-building codes, and its first match for a city name
+ * is often one (30301, 60290, 73301 IRS, 77001, 33101). tests/coverage-map/model.test.ts holds every entry to the rule: a real ZIP of
+ * that city, within 10 miles of it, and the same /check answer as the city's own point for every trade. A place whose city is not here
+ * links the plain check, never a guessed ZIP.
+ */
+export const CHECK_ZIP: Readonly<Record<string, string>> = {
+  'atlanta-ga': '30312',
+  'chicago-il': '60608',
+  'new-york-city-ny': '10025',
+  'austin-tx': '78702',
+  'san-francisco-ca': '94110',
+  'washington-dc': '20002',
+  'cambridge-ma': '02139',
+  'cincinnati-oh': '45206',
+  'los-angeles-ca': '90026',
+  'new-orleans-la': '70119',
+  'orlando-fl': '32803',
+  'baton-rouge-la': '70806',
+  'buffalo-ny': '14213',
+  'dallas-tx': '75204',
+  'kansas-city-mo': '64111',
+  'charlotte-nc': '28205',
+  'norfolk-va': '23508',
+  'oakland-ca': '94610',
+  'raleigh-nc': '27608',
+  'seattle-wa': '98103',
+  'houston-tx': '77007',
+  'miami-fl': '33135',
+  'philadelphia-pa': '19146',
+  'phoenix-az': '85006',
+};
+
 /** /check (or /es/check) with the city's ZIP filled in, when that ZIP gives the same answer as the place; else the plain check. */
 export function checkHrefFor(city: City | null, type: PlaceType, lang: Lang): { href: string; zip: string | null } {
   const base = lang === 'es' ? '/es/check' : '/check';
-  if (!city) return { href: base, zip: null };
-  // The ZIP table names New York City "New York": try the city's name, then without a trailing " City".
-  const z = lookupPlaceByName(city.name, city.state) ?? lookupPlaceByName(city.name.replace(/ City$/, ''), city.state);
-  const place = z ? lookupZip(z.zip) : null;
-  if (!place) return { href: base, zip: null };
+  const zip = city ? CHECK_ZIP[city.slug] : undefined;
+  const place = zip ? lookupZip(zip) : null;
+  if (!place || place.state !== city?.state) return { href: base, zip: null };
   // A live place's link must land on a ZIP the check serves; a coming-next place's on one it does not (the waitlist answer).
   if (isServedZip(place) !== (type === 'live')) return { href: base, zip: null };
   return { href: `${base}?zip=${place.zip}`, zip: place.zip };

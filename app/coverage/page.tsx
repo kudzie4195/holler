@@ -28,6 +28,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function CoveragePage() {
+  // Off, proxy.ts answers this path with the site's normal 404 before the page runs; this is the backstop.
   if (!coverageMapEnabled()) notFound();
   const view = await loadCoverageView(L);
   return (

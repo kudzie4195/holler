@@ -15,6 +15,8 @@ import type { FeedGroup, PlaceType } from '@/lib/coverage/model';
  * buttons that open the panel, and the filters and the search appear (they are never rendered while they cannot work).
  * The list is the accessible equivalent of the map: every place, its status in words, what Holler reads there and a check link.
  * Every string arrives already worded (lib/coverage/view.ts), so this bundle carries no dictionary.
+ * Below 640 px the table rows stack (display: block), which makes some screen readers drop table semantics, so the table, its row
+ * groups, rows and cells carry their roles explicitly.
  */
 
 const noop = () => () => {};
@@ -233,7 +235,11 @@ export function CoverageExplorer({ view, shading }: { view: CoverageView; shadin
           </figcaption>
         </figure>
 
-        <div ref={panelRef} id="coverage-panel" aria-live="polite" className="rounded-card border border-line bg-surface p-5 lg:sticky lg:top-20">
+        <div ref={panelRef} id="coverage-panel" className="rounded-card border border-line bg-surface p-5 lg:sticky lg:top-20">
+          {/* One short announcement per pick (the place and its status), not a re-read of the whole panel. */}
+          <p className="sr-only" aria-live="polite" aria-atomic="true">
+            {sel ? `${sel.title}: ${sel.status}` : ''}
+          </p>
           {sel ? <PlacePanel p={sel} view={view} headingRef={panelHeadingRef} onClose={() => setSelected(null)} /> : <DefaultPanel view={view} />}
         </div>
       </div>
@@ -375,27 +381,27 @@ function PlaceTable({ rows, view, hydrated, onPick }: { rows: PlaceView[]; view:
   const td = 'block px-4 py-1 sm:table-cell sm:py-3 sm:align-top max-sm:before:mr-2 max-sm:before:text-sm max-sm:before:text-muted max-sm:before:content-[attr(data-l)]';
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface">
-      <table className="w-full border-collapse text-left text-[0.9375rem] max-sm:block">
-        <thead className="max-sm:sr-only">
-          <tr className="border-b border-line text-sm text-muted">
-            <th scope="col" className="px-4 py-3 font-medium">{w.colPlace}</th>
-            <th scope="col" className="px-4 py-3 font-medium">{w.colStatus}</th>
-            <th scope="col" className="px-4 py-3 font-medium">{w.colReads}</th>
-            <th scope="col" className="px-4 py-3 font-medium">{w.colTrades}</th>
-            <th scope="col" className="px-4 py-3 font-medium">{w.colCheck}</th>
+      <table role="table" className="w-full border-collapse text-left text-[0.9375rem] max-sm:block">
+        <thead role="rowgroup" className="max-sm:sr-only">
+          <tr role="row" className="border-b border-line text-sm text-muted">
+            <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{w.colPlace}</th>
+            <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{w.colStatus}</th>
+            <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{w.colReads}</th>
+            <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{w.colTrades}</th>
+            <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{w.colCheck}</th>
           </tr>
         </thead>
-        <tbody className="max-sm:block">
+        <tbody role="rowgroup" className="max-sm:block">
           {rows.length === 0 ? (
-            <tr>
-              <td colSpan={5} className="px-4 py-6 text-muted">
+            <tr role="row">
+              <td role="cell" colSpan={5} className="px-4 py-6 text-muted">
                 {w.empty}
               </td>
             </tr>
           ) : (
             rows.map((p) => (
-              <tr key={p.key} id={p.key} className="block scroll-mt-24 border-b border-line py-2 last:border-b-0 sm:table-row sm:py-0">
-                <th scope="row" className="block px-4 py-1 text-left font-semibold sm:table-cell sm:py-3 sm:align-top">
+              <tr key={p.key} id={p.key} role="row" className="block scroll-mt-24 border-b border-line py-2 last:border-b-0 sm:table-row sm:py-0">
+                <th scope="row" role="rowheader" className="block px-4 py-1 text-left font-semibold sm:table-cell sm:py-3 sm:align-top">
                   {hydrated ? (
                     <button
                       type="button"
@@ -409,18 +415,18 @@ function PlaceTable({ rows, view, hydrated, onPick }: { rows: PlaceView[]; view:
                     <span className="inline-flex min-h-11 items-center">{p.title}</span>
                   )}
                 </th>
-                <td data-l={`${w.colStatus}:`} className={td}>
+                <td role="cell" data-l={`${w.colStatus}:`} className={td}>
                   <StatusPill type={p.type}>{p.status}</StatusPill>
                 </td>
-                <td data-l={`${w.colReads}:`} className={td}>
+                <td role="cell" data-l={`${w.colReads}:`} className={td}>
                   {readsText(p)}
                   {p.reads.some((r) => r.areas.some((a) => a.behind)) ? <span className="block text-sm text-warn-ink">({w.behind})</span> : null}
                 </td>
-                <td data-l={`${w.colTrades}:`} className={td}>
+                <td role="cell" data-l={`${w.colTrades}:`} className={td}>
                   {p.type === 'live' && p.liveTrades.length ? p.liveTrades.join(', ') : w.none}
                   {p.limitedLine ? <span className="block text-sm text-muted">{p.limitedLine}</span> : null}
                 </td>
-                <td data-l="" className={`${td} max-sm:before:hidden`}>
+                <td role="cell" data-l="" className={`${td} max-sm:before:hidden`}>
                   <Link href={p.checkHref} className="inline-flex min-h-11 items-center font-medium underline">
                     {p.checkLabel}
                   </Link>

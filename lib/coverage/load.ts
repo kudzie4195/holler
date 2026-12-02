@@ -29,5 +29,5 @@ export async function loadCoverageView(lang: Lang): Promise<CoverageView> {
   const now = new Date();
   const states = await loadCoverageStates(now);
   cacheLife(states ? { stale: 300, revalidate: 3600, expire: 7200 } : { stale: 60, revalidate: 60, expire: 300 });
-  return coverageView(buildCoverage(coverageInputs(states)), lang, now.toISOString());
+  return coverageView(buildCoverage(coverageInputs(states, now.getTime())), lang, now.toISOString());
 }

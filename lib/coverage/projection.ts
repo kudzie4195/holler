@@ -2,7 +2,7 @@
  * Round 43: latitude and longitude to a point on the /coverage map. The same projection the state outlines were drawn with
  * (lib/coverage/us-states.ts, public/coverage/us-states.svg): d3.geoAlbersUsa().scale(1300).translate([487.5, 305]), a 975 x 610 box.
  * Written out here (three conic equal-area projections, as d3-geo composes them) so the page needs no map library. Pure and client-safe.
- * tests/coverage/coverage-map.test.ts holds it to points d3 itself gives.
+ * tests/coverage-map/model.test.ts holds it to points d3 itself gives.
  */
 export const MAP_WIDTH = 975;
 export const MAP_HEIGHT = 610;

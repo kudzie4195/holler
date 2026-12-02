@@ -12,10 +12,28 @@
  *   node scripts/build-us-map.mjs package/states-albers-10m.json
  *
  * Each shared arc is simplified once (Douglas-Peucker, TOLERANCE px), so neighbouring states keep one common edge, then rounded to 0.1 px.
+ *
+ * us-atlas licence (ISC), reproduced as it asks:
+ *
+ * Copyright 2013-2019 Michael Bostock
+ *
+ * Permission to use, copy, modify, and/or distribute this software for any purpose
+ * with or without fee is hereby granted, provided that the above copyright notice
+ * and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+ * REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+ * FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+ * INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+ * OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+ * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+ * THIS SOFTWARE.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const ISC_NOTICE = 'us-atlas licence (ISC), reproduced as it asks:\n\nCopyright 2013-2019 Michael Bostock\n\nPermission to use, copy, modify, and/or distribute this software for any purpose\nwith or without fee is hereby granted, provided that the above copyright notice\nand this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND\nFITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS\nOF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER\nTORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF\nTHIS SOFTWARE.';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOLERANCE = 0.45;
@@ -139,7 +157,7 @@ for (const [i, s] of usedBy) if (s.size > 1) borders += pathOf(simple[i], false)
 
 const svg = [
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 975 610" width="975" height="610">',
-  '<!-- US states. Geometry: US Census Bureau cartographic boundary files 2017 (public domain), via us-atlas 3.0.1 (ISC, Michael Bostock), Albers USA projection, simplified for Holler (scripts/build-us-map.mjs). -->',
+  `<!-- US states. Geometry: US Census Bureau cartographic boundary files 2017 (public domain), via us-atlas 3.0.1, Albers USA projection, simplified for Holler (scripts/build-us-map.mjs).\n\n${ISC_NOTICE}\n-->`,
   '<style>.s{fill:#e6e4da}.b{fill:none;stroke:#ffffff;stroke-width:1.1;stroke-linejoin:round}</style>',
   ...states.map((s) => `<path class="s" id="st-${s.code}" d="${s.d}"/>`),
   `<path class="b" d="${borders}"/>`,
@@ -157,6 +175,8 @@ const ts = [
   ' * files, 2017 edition (public domain), redistributed by us-atlas 3.0.1 (ISC licence, Copyright Michael Bostock), simplified for Holler.',
   ' * The /coverage page draws every state from public/coverage/us-states.svg (one cached file) and uses these paths only to shade the',
   ' * states that have a live place, so each page carries a few outlines, not all of them.',
+  ' *',
+  ...ISC_NOTICE.split('\n').map((l) => ` * ${l}`.trimEnd()),
   ' */',
   'export const US_STATE_PATHS: Readonly<Record<string, string>> = {',
   ...states.map((s) => `  ${s.code}: '${s.d}',`),

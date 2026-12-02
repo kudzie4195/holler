@@ -32,7 +32,7 @@ vi.mock('@/lib/coverage/load', async () => {
   const { coverageInputs, coverageView } = await import('@/lib/coverage/view');
   return {
     loadCoverageView: async (lang: 'en' | 'es') => {
-      const inputs = coverageInputs(null);
+      const inputs = coverageInputs(null, Date.parse('2026-12-02T15:30:00.000Z'));
       const states = h.statesKnown ? Object.fromEntries(inputs.feeds.map((f) => [f.id, { state: 'healthy', lastRecordAt: '2026-12-01T05:00:00.000Z' }])) : null;
       return coverageView(buildCoverage({ ...inputs, states }), lang, '2026-12-02T15:30:00.000Z');
     },
@@ -129,6 +129,33 @@ describe('route off', () => {
   });
 });
 
+describe('proxy (the real 404 before the page)', () => {
+  async function viaProxy(path: string) {
+    const { NextRequest } = await import('next/server');
+    const { proxy, config } = await import('@/proxy');
+    expect(config.matcher).toEqual(expect.arrayContaining(['/coverage', '/es/coverage']));
+    const res = await proxy(new NextRequest(`https://localholler.com${path}`));
+    return { status: res.status, rewrite: res.headers.get('x-middleware-rewrite'), robots: res.headers.get('x-robots-tag'), cookies: res.headers.get('set-cookie') };
+  }
+  it('off: both paths are rewritten to the site 404 with status 404 and noindex, like an unknown slug', async () => {
+    for (const path of ['/coverage', '/es/coverage']) {
+      const r = await viaProxy(path);
+      expect(r.status, path).toBe(404);
+      expect(r.rewrite, path).toContain('/_holler-not-found');
+      expect(r.robots, path).toBe('noindex');
+    }
+  });
+  it('on: the page is served, with no session cookie', async () => {
+    on();
+    for (const path of ['/coverage', '/es/coverage']) {
+      const r = await viaProxy(path);
+      expect(r.status, path).toBe(200);
+      expect(r.rewrite, path).toBeNull();
+      expect(r.cookies, path).toBeNull();
+    }
+  });
+});
+
 describe('route on', () => {
   it('English: the counts, every place in the list and the pins are in the server HTML; pins are links to their rows without JavaScript', async () => {
     on();
@@ -136,12 +163,14 @@ describe('route on', () => {
     const t = text(html);
     expect(html).toContain('<h1');
     expect(t).toContain('Where Holler works');
-    expect(t).toMatch(/live places \d+/);
+    expect(t).toMatch(/places with live records \d+/);
+    expect(t).not.toContain('same as on the free check');
+    expect(t).not.toMatch(/within \d+ miles get local alerts/);
     expect(t).toMatch(/local record feeds \d+/);
     expect(t).toContain('Every state');
     for (const title of ['Chicago area, IL', 'Atlanta area, GA', 'Austin, TX', 'Houston area, TX']) expect(t).toContain(title);
     expect(html).toMatch(/<tr id="metro-chicago"/);
-    expect(html).toMatch(/<a href="#metro-chicago"[^>]*aria-label="Chicago area, IL: live, \d+ local feeds"/);
+    expect(html).toMatch(/<a href="#metro-chicago"[^>]*aria-label="Chicago area, IL: live records, \d+ local feeds"/);
     // No control that needs JavaScript is in the server HTML.
     expect(html).not.toContain('type="search"');
     expect(html).not.toContain('aria-pressed');
@@ -179,7 +208,7 @@ describe('Spanish twin', () => {
     const t = text(html);
     expect(t).toContain('Dónde funciona Holler');
     expect(t).toContain('Zona de Chicago, IL');
-    expect(t).toMatch(/lugares activos \d+/);
+    expect(t).toMatch(/lugares con registros activos \d+/);
     expect(t).toContain('Permisos de construcción (Atlanta, Cobb County, DeKalb County)');
     expect(t).toContain('Registros públicos de Atlanta (en inglés)');
     expect(html).toMatch(/hrefLang="en"[^>]*href="\/local\/georgia\/atlanta-ga"|href="\/local\/georgia\/atlanta-ga"[^>]*hrefLang="en"/);

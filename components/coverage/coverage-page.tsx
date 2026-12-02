@@ -1,7 +1,6 @@
 import { BODY_TEXT, PAGE_BOX } from '../grid';
 import { Notice } from '../notice';
 import { CoverageExplorer } from './coverage-explorer';
-import { CHECK_RADIUS_MI } from '@/lib/check/scope';
 import type { CoverageView } from '@/lib/coverage/view';
 import { US_STATE_PATHS } from '@/lib/coverage/us-states';
 import { localizeDate, t, type Lang } from '@/lib/i18n';
@@ -28,7 +27,7 @@ export function CoverageBody({ view, lang }: { view: CoverageView; lang: Lang })
         <div className={`${PAGE_BOX} pb-10 pt-6 md:pb-14 md:pt-10`}>
           <p className="eyebrow mb-3">{t(lang, 'covmap.eyebrow')}</p>
           <h1 className="max-w-[22ch] text-5xl sm:text-6xl md:text-7xl">{t(lang, 'covmap.h1')}</h1>
-          <p className="mt-4 max-w-2xl text-lg text-on-brand-muted">{t(lang, 'covmap.lead', { mi: CHECK_RADIUS_MI })}</p>
+          <p className="mt-4 max-w-2xl text-lg text-on-brand-muted">{t(lang, 'covmap.lead')}</p>
           <dl className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
             {stats.map((s) => (
               <div key={s.label} className="flex flex-col-reverse gap-1 rounded-card border border-brand-line px-4 py-3 sm:flex-row-reverse sm:items-baseline sm:justify-end sm:gap-2">
