@@ -2,6 +2,7 @@ import type { DictKey } from './en';
 import { ES_ACCOUNT } from './es-account';
 import { ES_SAM } from './es-sam';
 import { ES_ALERTS } from './es-alerts';
+import { ES_COVERAGE } from './es-coverage';
 
 /**
  * Latin American business Spanish: "usted", short sentences, plain words. The brand name stays "Holler". Wording rules are in
@@ -1466,4 +1467,6 @@ export const es: Record<DictKey, string> = {
   ...ES_SAM,
   // Ronda 40: el correo de alertas rediseñado, el resumen del lunes y sus páginas (lib/i18n/es-alerts.ts).
   ...ES_ALERTS,
+  // Ronda 43: el mapa de cobertura (/coverage) y los enlaces a él (lib/i18n/es-coverage.ts).
+  ...ES_COVERAGE,
 };

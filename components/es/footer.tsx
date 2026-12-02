@@ -4,6 +4,7 @@ import { contactAddress } from '@/lib/email/templates';
 import { PAGE_BOX } from '../grid';
 import { Logo } from '../logo';
 import { t } from '@/lib/i18n';
+import { COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
 
 const L = 'es' as const;
 
@@ -23,6 +24,12 @@ export function FooterEs({ englishHref = '/' }: { englishHref?: string }) {
             <li>
               <Link href="/es/check" className={linkCls}>{t(L, 'nav.check')}</Link>
             </li>
+            {/* Ronda 43: el mapa de cobertura, solo con HOLLER_COVERAGE_MAP_ENABLED encendido. */}
+            {coverageMapEnabled() ? (
+              <li>
+                <Link href={COVERAGE_PATH_ES} className={linkCls}>{t(L, 'covmap.footer')}</Link>
+              </li>
+            ) : null}
             <li>
               <Link href="/es/pricing" className={linkCls}>{t(L, 'nav.pricing')}</Link>
             </li>

@@ -31,6 +31,8 @@ import { checkCityLinkWithRecords } from '@/lib/check/city-link';
 import { tradeLabel } from '@/lib/check/trades';
 import { watchList } from '@/lib/check/watch';
 import { coverageNotice } from '@/lib/check/coverage-notice';
+import { CoverageMapLink } from '@/components/coverage/coverage-link';
+import { coverageMapEnabled } from '@/lib/coverage/switch';
 import { loadSourceStateSnapshot } from '@/lib/signals/source-state-snapshot';
 import { lookupZip, nearestCity } from '@/lib/geo';
 import { ES_PAIRS, pairAlternates } from '@/lib/i18n/seo';
@@ -188,7 +190,7 @@ async function Check({ searchParams }: { searchParams: PageProps<'/check'>['sear
   // the first of its two trades that the waitlist takes here, or none.
   const cardTrade =
     params.trade === PRESSURE_WASHING_ID ? (expandTradeIds([params.trade]).find((tr) => waitlistAccepts(place, served, tr)) ?? '') : params.trade;
-  const waitlist =
+  const waitlistCard =
     coverageState === 'waitlist' ? (
       <AreaWaitlist
         zip={params.zip}
@@ -199,6 +201,16 @@ async function Check({ searchParams }: { searchParams: PageProps<'/check'>['sear
         closed={answer.closed}
       />
     ) : null;
+  // Round 43: under the answer for a ZIP Holler does not serve yet, a link to the coverage map (only with HOLLER_COVERAGE_MAP_ENABLED on;
+  // off, this is the card alone, exactly as before).
+  const waitlist = waitlistCard && !served && coverageMapEnabled() ? (
+    <>
+      {waitlistCard}
+      <CoverageMapLink lang="en" />
+    </>
+  ) : (
+    waitlistCard
+  );
 
   // Territories and military mail codes have no source rows yet: say so, read nothing. The waitlist card is the answer here.
   if (!scope.covered) {

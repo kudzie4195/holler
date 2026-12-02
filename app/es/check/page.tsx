@@ -28,6 +28,8 @@ import { CHECK_WINDOW_DAYS, CHECK_RADIUS_MI, deriveScope } from '@/lib/check/sco
 import { tradeLabel } from '@/lib/check/trades';
 import { watchList } from '@/lib/check/watch';
 import { coverageNotice } from '@/lib/check/coverage-notice';
+import { CoverageMapLink } from '@/components/coverage/coverage-link';
+import { coverageMapEnabled } from '@/lib/coverage/switch';
 import { loadSourceStateSnapshot } from '@/lib/signals/source-state-snapshot';
 import { lookupZip, nearestCity } from '@/lib/geo';
 import { lowerFirst, t } from '@/lib/i18n';
@@ -195,7 +197,7 @@ async function Check({ searchParams }: { searchParams: PageProps<'/es/check'>['s
   const cardTrade =
     params.trade === PRESSURE_WASHING_ID ? (expandTradeIds([params.trade]).find((tr) => waitlistAccepts(place, served, tr)) ?? '') : params.trade;
   // Round 24 (review P2-6): a ZIP Holler reads gets the per-trade wording, as in English; only an unserved ZIP hears "not covered".
-  const uncoveredNote =
+  const uncoveredCard =
     coverageState === 'waitlist' ? (
       <AreaWaitlist
         zip={params.zip}
@@ -206,6 +208,16 @@ async function Check({ searchParams }: { searchParams: PageProps<'/es/check'>['s
         words={waitlistWordsEs(placeLabel, served ? lowerFirst(tradeLabel(params.trade, L)) : null, answer.closed)}
       />
     ) : null;
+  // Ronda 43: bajo la respuesta para un código postal que Holler todavía no atiende, un enlace al mapa de cobertura (solo con
+  // HOLLER_COVERAGE_MAP_ENABLED encendido; apagado, es la tarjeta sola, como antes).
+  const uncoveredNote = uncoveredCard && !served && coverageMapEnabled() ? (
+    <>
+      {uncoveredCard}
+      <CoverageMapLink lang="es" />
+    </>
+  ) : (
+    uncoveredCard
+  );
 
   if (!scope.covered) {
     if (checkLog) after(checkLog.run);

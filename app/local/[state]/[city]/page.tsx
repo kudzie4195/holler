@@ -20,6 +20,8 @@ import { Aside, ClosingBand, H2, Ledger, Page, PageHeader, PrimaryLink, linkClas
 import { socialMeta } from '@/lib/seo/social';
 import { flagsFor } from '@/lib/seo/public-copy';
 import { cityOffer, cityServed, cityTradeRows } from '@/lib/seo/city-offer';
+import { CoverageMapLink } from '@/components/coverage/coverage-link';
+import { coverageMapEnabled } from '@/lib/coverage/switch';
 
 // SPEC asks for `export const revalidate = 21600`. That segment option is removed when
 // cacheComponents is on (see next.config.ts), so the same 6 h lifetime is set with cacheLife in
@@ -194,6 +196,8 @@ export default async function CityPage({ params }: Props) {
         <section aria-labelledby="by-trade">
           <H2 id="by-trade">{t('en', 'city.trades.h', { city: city.name })}</H2>
           <p className="mt-2 text-muted">{t('en', 'city.trades.note', { city: city.name })}</p>
+          {/* Round 43: the coverage map, only while HOLLER_COVERAGE_MAP_ENABLED is on. */}
+          {coverageMapEnabled() ? <CoverageMapLink lang="en" /> : null}
           <Ledger className="mt-4">
             {tradeRows.map((row) => (
               <li key={row.id} data-trade={row.id} data-state={row.state} className="flex min-h-12 flex-wrap items-baseline justify-between gap-x-4 py-2">
