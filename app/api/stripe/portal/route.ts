@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { siteUrl } from '@/lib/env';
 import { billingNotConfigured, getStripe } from '@/lib/stripe';
+import { hollerPortalConfigurationId } from '@/lib/stripe/branding';
 import { originAllowed } from '@/lib/auth/origin';
 import { hit } from '@/lib/auth/ratelimit';
 import { LIMITS } from '@/lib/auth/limits';
@@ -31,10 +32,15 @@ export async function POST(req: Request) {
   if (!profile?.stripe_customer_id) return Response.json({ error: 'no_customer' }, { status: 400 });
 
   try {
-    const session = await stripe.billingPortal.sessions.create({
-      customer: profile.stripe_customer_id,
-      return_url: `${siteUrl}/app/settings`,
-    });
+    const base = { customer: profile.stripe_customer_id as string, return_url: `${siteUrl}/app/settings` };
+    // Round 42: Holler's own portal configuration (headline, privacy and terms links). Any problem falls back to the account default.
+    const configuration = await hollerPortalConfigurationId(stripe);
+    const session = configuration
+      ? await stripe.billingPortal.sessions.create({ ...base, configuration }).catch((e) => {
+          console.error('[stripe] portal with Holler configuration failed, retrying with the default', e instanceof Error ? e.message : e);
+          return stripe.billingPortal.sessions.create(base);
+        })
+      : await stripe.billingPortal.sessions.create(base);
     return Response.json({ url: session.url });
   } catch (e) {
     console.error('[stripe] portal failed', e instanceof Error ? e.message : e);

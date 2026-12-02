@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { repairShortTrialChecked, type TrialRow } from '@/lib/auth/trial';
 import { siteUrl } from '@/lib/env';
+import { checkoutBranding } from '@/lib/stripe/branding';
 import { isPaidNow } from '@/lib/auth/access';
 import { hit } from '@/lib/auth/ratelimit';
 import { LIMITS } from '@/lib/auth/limits';
@@ -25,6 +26,11 @@ import {
  * checkout, such a leftover subscription is canceled so the member never ends up with two.
  */
 const LEFTOVER = new Set(['unpaid', 'paused']);
+
+function brandingParams() {
+  const branding_settings = checkoutBranding();
+  return branding_settings ? { branding_settings } : {};
+}
 
 export async function POST(req: Request) {
   const stripe = getStripe();
@@ -131,6 +137,8 @@ export async function POST(req: Request) {
       // No charge during the free trial that started in the app. Same trial rule for every plan and interval.
       // The webhook reads tier from the subscription's metadata to set holler_profiles.plan.
       subscription_data: { metadata: { ...hollerMetadata(user.id), plan, tier }, ...trialParams(trialEnd) },
+      // Round 42: per-session Holler name, icon and colors (the shared account's branding belongs to CloverMap). Off unless the switch is on.
+      ...brandingParams(),
       success_url: `${siteUrl}/app?upgraded=1`,
       cancel_url: `${siteUrl}/app/settings`,
     });
