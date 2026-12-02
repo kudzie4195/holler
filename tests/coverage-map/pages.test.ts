@@ -26,7 +26,17 @@ vi.mock('@/lib/seo/data', async () => {
     loadPlaceCounts: async () => ({ ok: false, counts: {}, partial: false }),
   };
 });
-const h = vi.hoisted(() => ({ statesKnown: true }));
+const h = vi.hoisted(() => ({ statesKnown: true, sessionPaths: [] as string[] }));
+// The session refresh is a spy: the coverage paths must never reach it (no cookies, no Supabase), a normal route must.
+vi.mock('@/lib/supabase/proxy', async () => {
+  const { NextResponse } = await import('next/server');
+  return {
+    updateSession: async (req: { nextUrl: { pathname: string } }) => {
+      h.sessionPaths.push(req.nextUrl.pathname);
+      return NextResponse.next();
+    },
+  };
+});
 vi.mock('@/lib/coverage/load', async () => {
   const { buildCoverage } = await import('@/lib/coverage/model');
   const { coverageInputs, coverageView } = await import('@/lib/coverage/view');
@@ -145,14 +155,24 @@ describe('proxy (the real 404 before the page)', () => {
       expect(r.robots, path).toBe('noindex');
     }
   });
-  it('on: the page is served, with no session cookie', async () => {
+  it('on: the page is served without the session refresh; a normal route still gets it (control)', async () => {
     on();
+    h.sessionPaths = [];
     for (const path of ['/coverage', '/es/coverage']) {
       const r = await viaProxy(path);
       expect(r.status, path).toBe(200);
       expect(r.rewrite, path).toBeNull();
       expect(r.cookies, path).toBeNull();
     }
+    expect(h.sessionPaths).toEqual([]);
+    await viaProxy('/app');
+    expect(h.sessionPaths).toEqual(['/app']);
+  });
+  it('off: the 404 is answered before the session refresh', async () => {
+    h.sessionPaths = [];
+    await viaProxy('/coverage');
+    await viaProxy('/es/coverage');
+    expect(h.sessionPaths).toEqual([]);
   });
 });
 
