@@ -4,6 +4,7 @@ import { contactAddress } from '@/lib/email/templates';
 import { PAGE_BOX } from '../grid';
 import { Logo } from '../logo';
 import { t } from '@/lib/i18n';
+import { COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
 
 const L = 'es' as const;
 
@@ -11,6 +12,11 @@ const L = 'es' as const;
 export function FooterEs({ englishHref = '/' }: { englishHref?: string }) {
   const contact = contactAddress();
   const linkCls = 'h-link text-[0.9375rem] leading-snug text-on-brand';
+  const checkItem = (
+    <li>
+      <Link href="/es/check" className={linkCls}>{t(L, 'nav.check')}</Link>
+    </li>
+  );
   return (
     <footer className="on-brand mt-auto bg-ink">
       <div className={`${PAGE_BOX} grid gap-8 pb-8 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12`}>
@@ -20,9 +26,18 @@ export function FooterEs({ englishHref = '/' }: { englishHref?: string }) {
         </div>
         <nav aria-label={t(L, 'footer.aria')}>
           <ul className="flex flex-col">
-            <li>
-              <Link href="/es/check" className={linkCls}>{t(L, 'nav.check')}</Link>
-            </li>
+            {/* Ronda 43: el mapa de cobertura, solo con HOLLER_COVERAGE_MAP_ENABLED encendido. Apagado, este hijo es el mismo <li> de antes
+                (sin un null de más), así que la página es igual byte a byte. */}
+            {coverageMapEnabled() ? (
+              <>
+                {checkItem}
+                <li>
+                  <Link href={COVERAGE_PATH_ES} className={linkCls}>{t(L, 'covmap.footer')}</Link>
+                </li>
+              </>
+            ) : (
+              checkItem
+            )}
             <li>
               <Link href="/es/pricing" className={linkCls}>{t(L, 'nav.pricing')}</Link>
             </li>

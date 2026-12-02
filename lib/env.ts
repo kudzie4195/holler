@@ -79,6 +79,7 @@ export const ENV_KEYS = [
   'HOLLER_PROBATION_HEALTH_SPLIT_ENABLED',
   'HOLLER_PHL_311_ENABLED',
   'HOLLER_CARTO_COVERAGE_ENABLED',
+  'HOLLER_COVERAGE_MAP_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -206,6 +207,8 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_PHL_311_ENABLED: process.env.HOLLER_PHL_311_ENABLED,
   // Round 41 (lib/signals/carto-coverage-switch.ts): count the live Philadelphia Carto feeds as local coverage. Inlined at build.
   HOLLER_CARTO_COVERAGE_ENABLED: process.env.HOLLER_CARTO_COVERAGE_ENABLED,
+  // Round 43 (lib/coverage/switch.ts): the /coverage map, its Spanish twin and the links to them. Server only; read at render.
+  HOLLER_COVERAGE_MAP_ENABLED: process.env.HOLLER_COVERAGE_MAP_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

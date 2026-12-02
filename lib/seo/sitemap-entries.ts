@@ -9,6 +9,7 @@ import { GUIDES, guidePath } from './guides';
 import { isTradeIndexable, loadTradeSignals } from './trade-data';
 import { tradePath } from './trade-view';
 import { newestPast } from '../time';
+import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '../coverage/switch';
 import { WEEK_INDEX_MIN, mondayOf, isoDay, weekPath } from './week';
 
 export interface SitemapEntry {
@@ -59,13 +60,13 @@ function entry(path: string, changeFrequency: SitemapEntry['changeFrequency'], p
  * are not listed (the view cannot say which of them reach 10); they stay reachable from the city and weekly pages, and each page sets
  * its own noindex when its week is thin.
  */
-export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; now?: number }): SitemapEntry[] {
-  const { places, trades, now } = input;
+export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; now?: number; /** Round 43: list /coverage and /es/coverage (HOLLER_COVERAGE_MAP_ENABLED). */ coverage?: boolean }): SitemapEntry[] {
+  const { places, trades, now, coverage = false } = input;
   const { slugs } = selectIndexableCities(places);
   const bySlug = new Map(CITIES.map((c) => [c.slug, c]));
 
   // The pages that exist in English and Spanish: both languages are listed, each with the same hreflang set (lib/i18n/seo.ts).
-  const pair = (p: EsPair) => ({
+  const pair = (p: Pick<EsPair, 'en' | 'es'> | { en: string; es: string }) => ({
     languages: { en: absoluteUrl(p.en), es: absoluteUrl(p.es), 'x-default': absoluteUrl(p.en) },
   });
   const withPair = (e: SitemapEntry, i: number): SitemapEntry => ({ ...e, alternates: pair(ES_PAIRS[i]) });
@@ -89,6 +90,11 @@ export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; 
   // Spanish pricing and account pages (round 18 ES). The English sign-up, log-in and password pages are noindex, so only the Spanish
   // side is listed; /es/reset is noindex and left out (ES_SITEMAP_PAIRS).
   for (const p of ES_SITEMAP_PAIRS.filter((x) => x !== ES_PAIRS[0] && x !== ES_PAIRS[1])) entries.push({ ...entry(p.es, 'monthly', p === pricingPair ? 0.6 : 0.3), alternates: pair(p) });
+  // Round 43: the coverage map and its Spanish twin, each with the pair's hreflang set, only while the switch is on (off: not listed).
+  if (coverage) {
+    const cov = { en: COVERAGE_PATH, es: COVERAGE_PATH_ES };
+    entries.push({ ...entry(COVERAGE_PATH, 'daily', 0.6), alternates: pair(cov) }, { ...entry(COVERAGE_PATH_ES, 'daily', 0.5), alternates: pair(cov) });
+  }
   // A guide's lastmod is its own reviewed date, a constant in the guide data. The other new pages have no stored change time, so none is given.
   for (const g of GUIDES) entries.push(entry(guidePath(g.slug), 'monthly', 0.7, toDate(g.lastReviewed)));
   for (const s of STATES) {
@@ -131,5 +137,5 @@ export async function buildSitemapEntries(): Promise<SitemapEntry[]> {
     // lastmod must not be in the future: skip events that have not started.
     latestAt: newestPast(l.items.map((i) => i.occurredAt)),
   }));
-  return buildEntries({ places, trades, now: Date.now() });
+  return buildEntries({ places, trades, now: Date.now(), coverage: coverageMapEnabled() });
 }

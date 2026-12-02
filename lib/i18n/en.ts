@@ -7,6 +7,7 @@
 import { EN_ACCOUNT } from './en-account';
 import { EN_SAM } from './en-sam';
 import { EN_ALERTS } from './en-alerts';
+import { EN_COVERAGE } from './en-coverage';
 
 export const en = {
   // ---- language names (shown in the Settings picker, always in their own language) ----
@@ -1511,6 +1512,8 @@ export const en = {
   ...EN_SAM,
   // Round 40: the redesigned alert email, the Monday recap and its pages (lib/i18n/en-alerts.ts).
   ...EN_ALERTS,
+  // Round 43: the coverage map (/coverage) and the links to it (lib/i18n/en-coverage.ts).
+  ...EN_COVERAGE,
 } as const;
 
 export type DictKey = keyof typeof en;

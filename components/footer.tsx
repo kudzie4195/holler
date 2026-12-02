@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { COMPANY } from '@/lib/legal/company';
 import { contactAddress } from '@/lib/email/templates';
+import { COVERAGE_PATH, coverageMapEnabled } from '@/lib/coverage/switch';
+import { t } from '@/lib/i18n';
 import { PAGE_BOX } from './grid';
 import { Logo } from './logo';
 
@@ -30,6 +32,8 @@ function groups(contact: string | null, spanishHref: string): { title: string; l
       title: 'Product',
       links: [
         { href: '/check', label: 'Check your area' },
+        // Round 43: the coverage map, only while HOLLER_COVERAGE_MAP_ENABLED is on (off, the list is what it was).
+        ...(coverageMapEnabled() ? [{ href: COVERAGE_PATH, label: t('en', 'covmap.footer') }] : []),
         { href: '/pricing', label: 'Pricing' },
         { href: '/#how', label: 'How it works' },
         { href: '/storms', label: 'Storm reports' },
