@@ -144,8 +144,8 @@ export async function POST(req: Request) {
       cancel_url: `${siteUrl}/app/settings`,
     } satisfies Stripe.Checkout.SessionCreateParams;
     // Branding is cosmetic: if Stripe rejects it (an icon it cannot fetch, a changed rule), log it and start the checkout without it.
-    const session = await stripe.checkout.sessions.create(sessionParams).catch((e: { type?: string; message?: string }) => {
-      if (!('branding_settings' in sessionParams) || e?.type !== 'StripeInvalidRequestError') throw e;
+    const session = await stripe.checkout.sessions.create(sessionParams).catch((e: { type?: string; message?: string; param?: string }) => {
+      if (!('branding_settings' in sessionParams) || e?.type !== 'StripeInvalidRequestError' || (e.param && !e.param.startsWith('branding_settings'))) throw e;
       console.error('[stripe] checkout branding rejected, retrying without it', e.message);
       const { branding_settings: _dropped, ...plain } = sessionParams as typeof sessionParams & { branding_settings?: unknown };
       void _dropped;

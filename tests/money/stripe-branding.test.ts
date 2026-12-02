@@ -94,6 +94,24 @@ describe('POST /api/stripe/checkout passes branding_settings', () => {
     expect(res.status).toBe(502);
     expect(lastSessionCreate).toHaveBeenCalledTimes(1);
   });
+  it('switch off: an invalid-request error is not retried (one Stripe call, 502)', async () => {
+    const { res } = await run('', async () => { throw Object.assign(new Error('No such customer'), { type: 'StripeInvalidRequestError' }); });
+    expect(res.status).toBe(502);
+    expect(lastSessionCreate).toHaveBeenCalledTimes(1);
+  });
+  it('switch on: an error about another parameter (customer) is not retried', async () => {
+    const { res } = await run('1', async () => { throw Object.assign(new Error('No such customer'), { type: 'StripeInvalidRequestError', code: 'resource_missing', param: 'customer' }); });
+    expect(res.status).toBe(502);
+    expect(lastSessionCreate).toHaveBeenCalledTimes(1);
+  });
+  it('switch on: an error on branding_settings[icon][url] is retried without branding', async () => {
+    const { res } = await run('1', async (p) => {
+      if ('branding_settings' in p) throw Object.assign(new Error('bad icon'), { type: 'StripeInvalidRequestError', param: 'branding_settings[icon][url]' });
+      return { url: 'https://checkout.stripe.test/plain' };
+    });
+    expect(res.status).toBe(200);
+    expect(lastSessionCreate).toHaveBeenCalledTimes(2);
+  });
   it('switch off: no branding_settings key at all', async () => {
     const { arg } = await run('');
     expect(arg).not.toHaveProperty('branding_settings');
