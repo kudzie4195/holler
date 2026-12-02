@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import type Stripe from 'stripe';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { repairShortTrialChecked, type TrialRow } from '@/lib/auth/trial';
 import { siteUrl } from '@/lib/env';
+import { checkoutBranding } from '@/lib/stripe/branding';
 import { isPaidNow } from '@/lib/auth/access';
 import { hit } from '@/lib/auth/ratelimit';
 import { LIMITS } from '@/lib/auth/limits';
@@ -25,6 +27,11 @@ import {
  * checkout, such a leftover subscription is canceled so the member never ends up with two.
  */
 const LEFTOVER = new Set(['unpaid', 'paused']);
+
+function brandingParams() {
+  const branding_settings = checkoutBranding();
+  return branding_settings ? { branding_settings } : {};
+}
 
 export async function POST(req: Request) {
   const stripe = getStripe();
@@ -117,7 +124,7 @@ export async function POST(req: Request) {
 
     // One fixed product per tier (lib/stripe/products.ts), so a checkout never makes a new Stripe product (product_data would).
     const product = await ensureProduct(stripe, tier);
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams = {
       mode: 'subscription',
       customer: customerId,
       client_reference_id: user.id,
@@ -131,8 +138,18 @@ export async function POST(req: Request) {
       // No charge during the free trial that started in the app. Same trial rule for every plan and interval.
       // The webhook reads tier from the subscription's metadata to set holler_profiles.plan.
       subscription_data: { metadata: { ...hollerMetadata(user.id), plan, tier }, ...trialParams(trialEnd) },
+      // Round 42: per-session Holler name, icon and colors (the shared account's branding belongs to CloverMap). Off unless the switch is on.
+      ...brandingParams(),
       success_url: `${siteUrl}/app?upgraded=1`,
       cancel_url: `${siteUrl}/app/settings`,
+    } satisfies Stripe.Checkout.SessionCreateParams;
+    // Branding is cosmetic: if Stripe rejects it (an icon it cannot fetch, a changed rule), log it and start the checkout without it.
+    const session = await stripe.checkout.sessions.create(sessionParams).catch((e: { type?: string; message?: string; param?: string }) => {
+      if (!('branding_settings' in sessionParams) || e?.type !== 'StripeInvalidRequestError' || (e.param && !e.param.startsWith('branding_settings'))) throw e;
+      console.error('[stripe] checkout branding rejected, retrying without it', e.message);
+      const { branding_settings: _dropped, ...plain } = sessionParams as typeof sessionParams & { branding_settings?: unknown };
+      void _dropped;
+      return stripe.checkout.sessions.create(plain);
     });
     if (!session.url) return Response.json({ error: 'no_checkout_url' }, { status: 502 });
     return Response.json({ url: session.url });

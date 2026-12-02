@@ -1102,3 +1102,14 @@ NEEDS KUDZI. Nothing here has been run against production. Two switches, both OF
    - `HOLLER_SAM_BACKFILL_ENABLED=1 npm run sam:backfill -- --run` (stores the notices; the same command resumes tomorrow from `sam-backfill-state.json`, which is git-ignored)
    - key with a SAM role: add `--daily-budget 150`. `--daily-budget` and `--max-requests` must be whole numbers of 1 or more. Add `--no-match` to store without adding the notices to members' feeds.
    Notices are marked `data.backfill` and added to members' feeds quietly (history only: no email, no push, also not by the hourly AI step).
+
+## Stripe branding for Holler (round 42)
+
+NEEDS KUDZI. One switch, OFF by default: `HOLLER_STRIPE_BRANDING_ENABLED` (off unless `1`, `true`, `on` or `yes`; read on the server only, so no rebuild is needed beyond a normal redeploy).
+
+Holler shares a Stripe account with CloverMap, so Checkout and the customer portal show CloverMap's account name and logo. We do not change the account branding. On, the code sets Holler's look per use:
+
+1. Checkout: each session carries `branding_settings` with display name "Holler", the icon `https://<site>/apple-touch-icon.png` (180 x 180, square) and the site colors (button #1E3A2C, background #F5F4EF). The icon is skipped when the site URL is not https.
+2. Portal: only the headline and the privacy and terms links become Holler's; the portal header keeps the shared account's name, icon and colors. A Holler billing portal configuration (headline, links to `/privacy` and `/terms`, cancel at period end, card update, invoice history, contact details) is found by `metadata.app=holler` or created once, then used for every portal session. Any Stripe error falls back to the account default portal.
+3. Test: turn it on in Preview, start a checkout and confirm the name and icon on the Checkout page. Open the portal once and confirm the headline and the privacy and terms links. The portal header (name, icon, colors) is NOT Holler's: Stripe portal configurations have no branding fields, so it stays the shared account's. Off again: empty the variable.
+4. Not changed from code: the Checkout footer terms and privacy links (the account's), the portal header name, icon and colors, the account name on receipts and invoice emails, the card statement descriptor, the Stripe account logo and colors in emails and hosted invoices, and the account support email and phone. Those stay CloverMap's until the account itself is changed in the Stripe Dashboard (or Holler gets its own Stripe account).
