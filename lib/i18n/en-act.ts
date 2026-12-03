@@ -31,7 +31,7 @@ export const EN_ACT = {
   'act.311.line': 'Reported to the city on the {block}. Leave a door hanger this week.',
   'act.311.line_noblock': 'Reported to the city on this block. Leave a door hanger this week.',
   'act.btn.hanger': 'Print hanger for this block',
-  'act.storm.damage': 'Damage reported here. Homes nearby may need checks.',
+  'act.storm.damage': 'The storm report mentions damage here (not confirmed). Homes nearby may need checks.',
   'act.storm.report': 'A storm was reported here. Homes nearby may need checks.',
   'act.storm.alert': 'A storm alert covers this area. Homes may need checks once it passes.',
   'act.btn.storm_list': 'Storm address list',

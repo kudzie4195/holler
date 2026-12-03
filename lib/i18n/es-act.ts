@@ -29,7 +29,7 @@ export const ES_ACT: Record<keyof typeof EN_ACT, string> = {
   'act.311.line': 'Hubo un reporte a la ciudad en la {block}. Deje un aviso de puerta esta semana.',
   'act.311.line_noblock': 'Hubo un reporte a la ciudad en esta cuadra. Deje un aviso de puerta esta semana.',
   'act.btn.hanger': 'Imprimir aviso para esta cuadra',
-  'act.storm.damage': 'Hay un reporte de daños aquí. Las casas cercanas podrían necesitar una revisión.',
+  'act.storm.damage': 'El reporte de tormenta menciona daños aquí (no confirmados). Las casas cercanas podrían necesitar una revisión.',
   'act.storm.report': 'Hubo un reporte de tormenta aquí. Las casas cercanas podrían necesitar una revisión.',
   'act.storm.alert': 'Hay una alerta de tormenta para esta zona. Las casas podrían necesitar una revisión cuando pase.',
   'act.btn.storm_list': 'Lista de direcciones de la tormenta',

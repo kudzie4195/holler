@@ -177,6 +177,8 @@ export function Feed({
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const [replyStates, setReplyStates] = useState<Record<number, RequestReplyState>>({});
+  // Round 44: a card the member just marked Done stays in view (until the next load) so it can ask "How did it go?". Off: always empty.
+  const [justDone, setJustDone] = useState<ReadonlySet<number>>(() => new Set());
   // Round 24 (review P1-2): the card an alert email links to (#card-<match id>). Runs on the list as it arrives, never on the server.
   const [missingCard, setMissingCard] = useState<number | null>(null);
   const cardLink = useRef<ReturnType<typeof createCardLinkHandler> | null>(null);
@@ -222,7 +224,7 @@ export function Feed({
     setReplyStates((cur) => ({ ...cur, [id]: 'replied' }));
   }
 
-  const open = items.filter((i) => i.status === 'new' || i.status === 'saved');
+  const open = items.filter((i) => i.status === 'new' || i.status === 'saved' || (actOn && i.status === 'done' && justDone.has(i.id)));
   const closedCount = items.length - open.length;
   const pool = showClosed ? items : open;
   const counts = {
@@ -239,6 +241,7 @@ export function Feed({
     const prev = items;
     setError(null);
     setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status } : i)));
+    if (actOn && status === 'done') setJustDone((cur) => new Set(cur).add(id));
     startTransition(async () => {
       const res = await setMatchStatus(id, status).catch(() => ({ ok: false }));
       if (!res.ok) {
@@ -474,7 +477,7 @@ function MatchCard({
  * kind (ActRow) and, on a Done card, "How did it go?" in place of "Was this helpful?". Everything else on the card is as MatchCard draws it.
  * People asking keep the Draft reply flow; resident requests keep Reply.
  */
-function ActMatchCard({
+export function ActMatchCard({
   item,
   onStatus,
   onDraft,

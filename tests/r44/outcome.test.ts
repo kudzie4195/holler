@@ -1,0 +1,139 @@
+// Round 44: the outcome store (lib/act/outcome.ts), its idempotence, and the server actions' ownership checks (app/app/actions.ts).
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadOutcomes, markOnIt, saveOutcome } from '@/lib/act/outcome';
+import { makeFake, MISSING } from './fake';
+
+vi.mock('server-only', () => ({}));
+const NOW = new Date('2026-11-30T15:00:00Z');
+const base = { userId: 'u1', matchId: 41, signalId: 70, via: 'feed' as const, now: NOW, replace: true };
+
+describe('saveOutcome', () => {
+  it('stores one row per member and match; the same answer twice changes nothing; a new answer replaces it', async () => {
+    const db = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [] });
+    expect(await saveOutcome(db, { ...base, outcome: 'quote' })).toBe('recorded');
+    expect(await saveOutcome(db, { ...base, outcome: 'quote' })).toBe('recorded');
+    expect(db.tables.holler_act_outcomes).toHaveLength(1);
+    expect(db.tables.holler_act_outcomes[0]).toMatchObject({ user_id: 'u1', match_id: 41, signal_id: 70, outcome: 'quote', value_usd: null, answered_via: 'feed', answered_at: NOW.toISOString() });
+    expect(await saveOutcome(db, { ...base, outcome: 'job', valueUsd: 2500 })).toBe('recorded');
+    expect(db.tables.holler_act_outcomes).toHaveLength(1);
+    expect(db.tables.holler_act_outcomes[0]).toMatchObject({ outcome: 'job', value_usd: 2500 });
+  });
+
+  it('keeps "I\'m on it" time and asked time when an answer is written', async () => {
+    const db = makeFake({ holler_act_outcomes: [{ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: '2026-11-20T00:00:00Z', asked_at: '2026-11-27T00:00:00Z', outcome: null }] });
+    await saveOutcome(db, { ...base, outcome: 'no_luck' });
+    expect(db.tables.holler_act_outcomes[0]).toMatchObject({ on_it_at: '2026-11-20T00:00:00Z', asked_at: '2026-11-27T00:00:00Z', outcome: 'no_luck' });
+  });
+
+  it('an amount only with "Got the job"; whole dollars 0 to 1,000,000; anything else is refused', async () => {
+    const db = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [] });
+    expect(await saveOutcome(db, { ...base, outcome: 'quote', valueUsd: 900 })).toBe('recorded');
+    expect(db.tables.holler_act_outcomes[0].value_usd).toBeNull();
+    for (const v of [-1, 1.5, 1_000_001, '300']) expect(await saveOutcome(db, { ...base, outcome: 'job', valueUsd: v })).toBe('invalid');
+    for (const o of ['yes', 'led_to_work', '', null]) expect(await saveOutcome(db, { ...base, outcome: o })).toBe('invalid');
+    expect(await saveOutcome(db, { ...base, matchId: 0, outcome: 'job' })).toBe('invalid');
+  });
+
+  it('the email path: the first answer stands, a later link is "already", an unknown match is "none"', async () => {
+    const db = makeFake({ holler_act_outcomes: [{ user_id: 'u1', match_id: 41, signal_id: 70, outcome: null }], holler_signal_feedback: [] });
+    const email = { userId: 'u1', matchId: 41, via: 'email' as const, now: NOW, replace: false };
+    expect(await saveOutcome(db, { ...email, outcome: 'job' })).toBe('recorded');
+    expect(await saveOutcome(db, { ...email, outcome: 'no_luck' })).toBe('already');
+    expect(db.tables.holler_act_outcomes[0]).toMatchObject({ outcome: 'job', answered_via: 'email' });
+    expect(await saveOutcome(db, { ...email, matchId: 999, outcome: 'job' })).toBe('none');
+    // Another member's link for the same match id finds no row of theirs.
+    expect(await saveOutcome(db, { ...email, userId: 'u2', outcome: 'job' })).toBe('none');
+  });
+
+  it('"Got the job" also writes led_to_work with the amount; moving away from it sets the feedback back to useful', async () => {
+    const db = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [] });
+    await saveOutcome(db, { ...base, outcome: 'job', valueUsd: 1200 });
+    expect(db.tables.holler_signal_feedback).toEqual([{ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 1200 }]);
+    await saveOutcome(db, { ...base, outcome: 'quote' });
+    expect(db.tables.holler_signal_feedback[0]).toMatchObject({ verdict: 'useful', job_value_usd: null });
+    // A quote never touches a feedback row that is not led_to_work.
+    const db2 = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [{ user_id: 'u1', signal_id: 70, verdict: 'not_relevant', job_value_usd: null }] });
+    await saveOutcome(db2, { ...base, outcome: 'quote' });
+    expect(db2.tables.holler_signal_feedback[0].verdict).toBe('not_relevant');
+  });
+
+  it('before migration 0046: not_ready, no throw; reads give nothing', async () => {
+    const db = makeFake({}, { fail: { holler_act_outcomes: MISSING } });
+    expect(await saveOutcome(db, { ...base, outcome: 'job' })).toBe('not_ready');
+    expect((await loadOutcomes(db, 'u1', [41])).size).toBe(0);
+    expect(await markOnIt(db, { userId: 'u1', matchId: 41, signalId: 70, now: NOW })).toBe(false);
+  });
+
+  it('loadOutcomes returns only the member\'s own valid answers', async () => {
+    const db = makeFake({
+      holler_act_outcomes: [
+        { user_id: 'u1', match_id: 41, outcome: 'job', value_usd: 800 },
+        { user_id: 'u1', match_id: 42, outcome: null },
+        { user_id: 'u2', match_id: 43, outcome: 'quote' },
+      ],
+    });
+    const m = await loadOutcomes(db, 'u1', [41, 42, 43]);
+    expect([...m.entries()]).toEqual([[41, { outcome: 'job', valueUsd: 800 }]]);
+  });
+
+  it('markOnIt moves the time on a second tap and keeps one row', async () => {
+    const db = makeFake({ holler_act_outcomes: [] });
+    await markOnIt(db, { userId: 'u1', matchId: 41, signalId: 70, now: NOW });
+    await markOnIt(db, { userId: 'u1', matchId: 41, signalId: 70, now: new Date('2026-12-01T00:00:00Z') });
+    expect(db.tables.holler_act_outcomes).toEqual([{ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: '2026-12-01T00:00:00.000Z' }]);
+  });
+});
+
+describe('server actions with the switch on', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.doUnmock('@/lib/supabase/server');
+    vi.doUnmock('@/lib/supabase/admin');
+    vi.doUnmock('@/lib/auth/session');
+    vi.resetModules();
+  });
+
+  async function load(memberMatches: Array<{ id: number; user_id: string; signal_id: number; status?: string }>, env: Record<string, string> = { HOLLER_ACT_ON_CARD: '1' }) {
+    vi.resetModules();
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+    const member = makeFake({ holler_matches: memberMatches.map((m) => ({ status: 'new', ...m })) });
+    const admin = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [] });
+    vi.doMock('@/lib/supabase/server', () => ({ createClient: async () => member }));
+    vi.doMock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }));
+    vi.doMock('@/lib/auth/session', () => ({ getUser: async () => ({ id: 'u1' }) }));
+    const actions = await import('@/app/app/actions');
+    return { actions, member, admin };
+  }
+
+  it('"I\'m on it" saves the status and stamps on_it_at; other statuses stamp nothing', async () => {
+    const { actions, member, admin } = await load([{ id: 41, user_id: 'u1', signal_id: 70 }]);
+    expect(await actions.setMatchStatus(41, 'saved')).toEqual({ ok: true });
+    expect(member.tables.holler_matches[0].status).toBe('saved');
+    expect(admin.tables.holler_act_outcomes).toHaveLength(1);
+    expect(admin.tables.holler_act_outcomes[0]).toMatchObject({ user_id: 'u1', match_id: 41, signal_id: 70 });
+    expect(await actions.setMatchStatus(41, 'done')).toEqual({ ok: true });
+    expect(await actions.setMatchStatus(41, 'dismissed')).toEqual({ ok: true });
+    expect(admin.writes.filter((w: { table: string }) => w.table === 'holler_act_outcomes')).toHaveLength(1);
+  });
+
+  it('another member\'s match: nothing saved, nothing stamped', async () => {
+    const { actions, admin } = await load([{ id: 41, user_id: 'u2', signal_id: 70 }]);
+    expect(await actions.setMatchStatus(41, 'saved')).toEqual({ ok: false });
+    expect(admin.writes).toHaveLength(0);
+    expect(await actions.submitOutcome(41, 'job', 500)).toEqual({ ok: false, error: 'no_match' });
+    expect(admin.writes).toHaveLength(0);
+  });
+
+  it('submitOutcome saves the member\'s answer for their own match', async () => {
+    const { actions, admin } = await load([{ id: 41, user_id: 'u1', signal_id: 70 }]);
+    expect(await actions.submitOutcome(41, 'job', 500)).toEqual({ ok: true, outcome: 'job', valueUsd: 500 });
+    expect(admin.tables.holler_act_outcomes[0]).toMatchObject({ match_id: 41, outcome: 'job', value_usd: 500, answered_via: 'feed' });
+    expect(await actions.submitOutcome(41, 'maybe')).toEqual({ ok: false, error: 'invalid' });
+  });
+
+  it('switch off: submitOutcome refuses and writes nothing', async () => {
+    const { actions, admin } = await load([{ id: 41, user_id: 'u1', signal_id: 70 }], {});
+    expect(await actions.submitOutcome(41, 'job', 500)).toEqual({ ok: false, error: 'invalid' });
+    expect(admin.writes).toHaveLength(0);
+  });
+});
