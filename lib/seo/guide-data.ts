@@ -30,7 +30,8 @@ export interface GuideDataSpec {
 }
 
 function datasetIds(subtype: SocrataSubtype): string[] {
-  return [...SOCRATA_DATASETS.filter((d) => d.subtype === subtype && !d.probation), ...ARCGIS_DATASETS.filter((d) => d.subtype === subtype && !d.probation)].map((d) => d.id);
+  // Round 45: a live dataset with coverageClaim: false (DC 311 while it adds no card) is not named as a feed either.
+  return [...SOCRATA_DATASETS.filter((d) => d.subtype === subtype && !d.probation), ...ARCGIS_DATASETS.filter((d) => d.subtype === subtype && !d.probation && d.coverageClaim !== false)].map((d) => d.id);
 }
 
 /** Guides that get a data line, by slug. The others get none. */

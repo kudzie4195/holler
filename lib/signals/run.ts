@@ -270,7 +270,8 @@ async function fetchOne(adapter: Adapter, since: Date, now: Date, timeoutMs: num
       result.error = capError(logs.filter((l) => ERROR_LOG.test(l)).join(' | '));
     }
     // A probation source that worked but left a note (row cap reached): kept for its scan_runs row and the owner's sources report.
-    if (adapter.probation && result.status !== 'error') {
+    // Round 45: a live source that declares keepsRunNote (socrata-nyc-hpd-heat: a full last page) keeps its note the same way.
+    if ((adapter.probation || adapter.keepsRunNote) && result.status !== 'error') {
       const note = logs.find((l) => isProbationNote(l));
       if (note) result.note = note.slice(0, 200);
     }

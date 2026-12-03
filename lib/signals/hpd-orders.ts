@@ -24,6 +24,13 @@
  */
 
 export const HPD_SOURCE = 'socrata-nyc-hpd-violations';
+/**
+ * Round 45 (HOLLER_NYC_HEAT_LIVE): the same HPD dataset, heat and hot water orders only, as a LIVE source (viol-datasets.ts). Its rows get the
+ * same codes, the same season marks (repeat-marks.ts, read from its own stored rows) and the same rule (lead-rules.ts nyc-hpd-per-building).
+ */
+export const NYC_HPD_HEAT_SOURCE = 'socrata-nyc-hpd-heat';
+/** Every source whose rows carry data.hpd. */
+export const HPD_SOURCES: readonly string[] = [HPD_SOURCE, NYC_HPD_HEAT_SOURCE];
 
 /** The fixed codes the adapter writes into data.hpd. */
 export type HpdCode = 'c-bldg' | 'b-bldg' | 'apt' | 'unk' | 'heat' | 'hot-water' | 'heat-access';

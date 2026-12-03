@@ -22,6 +22,7 @@ import { adapters as ticketmaster } from './adapters/ticketmaster';
 import { adapters as bluesky } from './adapters/bluesky';
 import { adapters as websearch } from './adapters/websearch';
 import { adapters as houstonPermits } from './adapters/houston-permits';
+import { adapters as arlingtonVaPermits } from './adapters/odata-arlingtonva';
 
 export const ALL_ADAPTERS: Adapter[] = [
   ...nws,
@@ -43,6 +44,8 @@ export const ALL_ADAPTERS: Adapter[] = [
   ...arcgisJohnsCreek,
   // Round 20 NEXT: the Houston weekly permit activity report (HTML table), on probation.
   ...houstonPermits,
+  // Round 45: Arlington County, Virginia permits (OData), on probation and off unless HOLLER_ARLINGTONVA_PERMITS_ENABLED is on.
+  ...arlingtonVaPermits,
   ...usaspending,
   ...sam,
   // City open bids: registered, but off unless HOLLER_BIDS_ENABLED is on (lib/signals/bid-sources.ts).

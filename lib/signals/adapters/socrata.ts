@@ -16,6 +16,7 @@ import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-re
 import { cleanAddress } from '@/lib/contacts/sanitize';
 import { nycBlockAddress, nycBuildingAddress, nameBeforeStreet } from './nyc-address';
 import { hpdCodeOf, isSeasonCode } from '@/lib/signals/hpd-orders';
+import { NYC_HEAT_LIVE_FLAG, nycHeatLive } from '@/lib/signals/launch-switches';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildingRefOf, isWholeBuildingHeat } from '@/lib/signals/building-ref';
 import { nycWholeBuildingContact, site311Contact } from '@/lib/signals/site-311';
@@ -537,6 +538,12 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
         report.keptOut = (report.keptOut ?? 0) + 1;
         continue;
       }
+      // Round 45 (HOLLER_NYC_HEAT_LIVE): the heat-only HPD source keeps heat and hot water orders and nothing else.
+      const heatOnlyCode = ds.hpdOrders && ds.hpdHeatOnly ? hpdCodeOf(s(row, 'class'), s(row, 'novdescription')) : null;
+      if (ds.hpdOrders && ds.hpdHeatOnly && !isSeasonCode(heatOnlyCode)) {
+        report.keptOut = (report.keptOut ?? 0) + 1;
+        continue;
+      }
       // Round 33 (same switch): a business licence whose own coordinates or ZIP lie outside the dataset's area is not placed in its city.
       if (businessTagFix && ds.subtype === 'business' && outsideAreaGuard(row, ds)) {
         report.keptOut = (report.keptOut ?? 0) + 1;
@@ -550,7 +557,11 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
       if (seen.has(externalId)) continue;
 
       const permitClass = ds.subtype === 'permit' ? classifyPermitRow(ds, (f) => s(row, f)) : null;
-      const classified = permitClass ? { categories: permitClass.categories, severity: 1 as Severity } : categorize(ds, text, { businessTagFix });
+      const classified = permitClass
+        ? { categories: permitClass.categories, severity: 1 as Severity }
+        : isSeasonCode(heatOnlyCode)
+          ? { categories: [heatOnlyCode === 'heat' ? 'hvac' : 'plumbing'] as CategoryId[], severity: 1 as Severity }
+          : categorize(ds, text, { businessTagFix });
       // Round 20 (NEXT): a certificate of occupancy is a heads-up for the trades that work on a finished, newly occupied building.
       const categories = ds.occupancy && ds.subtype === 'permit' ? [...new Set([...classified.categories, ...OCCUPANCY_TRADES])] : classified.categories;
       const severity = classified.severity;
@@ -708,6 +719,7 @@ export function buildSocrataQuery(ds: SocrataDataset, now: Date = new Date()): U
     clauses.push(`${ds.dateField} <= '${toFloatingLocal(to, ds.tz)}'`);
   }
   if (ds.extraWhere) clauses.push(`(${ds.extraWhere})`);
+  if (ds.extraWhereAt) clauses.push(`(${ds.extraWhereAt(now)})`);
   if (ds.subtype === '311' && ds.typeFilterField) {
     const ors = CIVIC_TYPE_KEYWORDS.map((k) => `upper(${ds.typeFilterField}) like '%${k}%'`);
     clauses.push(`(${ors.join(' OR ')})`);
@@ -829,6 +841,25 @@ export async function newestSocrataRecord(ds: SocrataDataset, doFetch: typeof fe
   }
 }
 
+/**
+ * Round 45: the rows of the dataset's window WITHOUT its filters (extraWhere, extraWhereAt), as one count(*) row. Null when it could not be
+ * read. Never throws. Only after a filtered probation dataset returned no row (windowCountWhy).
+ */
+export async function countSocrataWindow(ds: SocrataDataset, doFetch: typeof fetch, headers: Record<string, string>, now: Date): Promise<number | null> {
+  try {
+    const where = buildSocrataQuery({ ...ds, extraWhere: undefined, extraWhereAt: undefined }, now).get('$where') ?? '';
+    const p = new URLSearchParams({ $select: 'count(*)', $where: where });
+    const res = await doFetch(`https://${ds.domain}/resource/${ds.datasetId}.json?${p.toString()}`, { headers, signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as unknown;
+    const first = Array.isArray(rows) && rows[0] && typeof rows[0] === 'object' ? Object.values(rows[0] as Record<string, unknown>)[0] : null;
+    const n = typeof first === 'number' ? first : typeof first === 'string' && /^\d+$/.test(first.trim()) ? Number(first) : NaN;
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Round 37: a probation source's whole paging loop (the scan stops it at 12 s). */
 export const PAGING_BUDGET_MS = 10_000;
 /** A further page is started only with this much of PAGING_BUDGET_MS left. */
@@ -847,6 +878,9 @@ const LABEL_SUFFIX: Record<SocrataDataset['subtype'], string> = {
   'event-permit': 'special event permits',
 };
 
+/** Round 45: the reader of each default-off switch a Socrata dataset can name (SocrataDataset.flag). An unknown name is off. */
+const SOCRATA_FLAG_READERS: Record<string, () => boolean> = { [NYC_HEAT_LIVE_FLAG]: () => nycHeatLive() };
+
 export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
   const label = ds.label ?? `${ds.city} open data: ${LABEL_SUFFIX[ds.subtype]}`;
   return {
@@ -855,6 +889,9 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
     kind: ds.kind,
     cadenceMinutes: ds.cadenceMinutes,
     ...(ds.probation ? { probation: true } : {}),
+    // Round 45: a dataset behind a default-off switch (lib/signals/launch-switches.ts) is fetched only while it is on.
+    ...(ds.flag ? { enabled: SOCRATA_FLAG_READERS[ds.flag] ?? (() => false), flag: ds.flag } : {}),
+    ...(ds.hpdHeatOnly ? { keepsRunNote: true } : {}),
     access: 'open-data-api',
     apiEndpoint: `https://${ds.domain}/resource/${ds.datasetId}.json`,
     sourceUrl: datasetPageUrl(ds),
@@ -933,6 +970,9 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           if (part.length < LIMIT) break;
           // Review P2-F: the last page allowed was full: older rows in the window were not read.
           if (ds.schemaUnverified && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
+          // Round 45: the live heat-only HPD source says so too (a cold snap can fill both pages), as the same run note, which its adapter
+          // keeps on its scan_runs row (Adapter.keepsRunNote; run.ts).
+          else if (ds.hpdHeatOnly && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
         }
         const report = parseSocrataReport(body, ds, { now: ctx.now ?? new Date() });
         if (report.rows > 0 && report.items.length === 0) {
@@ -953,7 +993,13 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           }
         } else if (ds.probation && body.length === 0 && Date.now() - startedMs < 12_000 - NEWEST_MIN_LEFT_MS - 3000) {
           // Round 37: no row at all in the window. One tiny read of the newest date tells a quiet window from a feed that stopped.
-          ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', await newestSocrataRecord(ds, ctx.fetch, headers)));
+          const newest = await newestSocrataRecord(ds, ctx.fetch, headers);
+          // Round 45: a filtered dataset also counts the window WITHOUT its filter (one count(*) row), so "the filter matched nothing" is said.
+          const unfiltered = ds.windowCountWhy && Date.now() - startedMs < 12_000 - 3000 - 4500 ? await countSocrataWindow(ds, ctx.fetch, headers, ctx.now ?? new Date()) : null;
+          if (unfiltered && unfiltered > 0) {
+            const day = typeof newest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(newest) ? `; the newest record in the dataset is ${newest.slice(0, 10)}` : '';
+            ctx.log(keptNote(ds.id, `no rows in the last ${lookbackDays(ds)} days pass the filter: the window holds ${unfiltered} rows and ${ds.windowCountWhy}${day}`));
+          } else ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', newest));
         }
         if (ctx.stageTracking && ds.stageQuery) {
           const extra = await fetchStageRows(ds, ctx, headers);

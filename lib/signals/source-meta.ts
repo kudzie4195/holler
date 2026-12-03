@@ -84,6 +84,10 @@ export const SOURCE_META: Record<string, SourceMeta> = {
   "arcgis-tempe-permits": { id: "arcgis-tempe-permits", label: "Tempe open data: building permits", sourceUrl: "https://services.arcgis.com/lQySeXwbBg53XWDi/arcgis/rest/services/building_permits/FeatureServer/0" },
   "arcgis-houston-311": { id: "arcgis-houston-311", label: "Houston open data: 311 requests", sourceUrl: "https://mycity2.houstontx.gov/pubgis01/rest/services/311/D365_SR311_PROD/MapServer/0" },
   "socrata-nyc-hpd-violations": { id: "socrata-nyc-hpd-violations", label: "New York City open data: code violations", sourceUrl: "https://data.cityofnewyork.us/d/wvxf-dwi5" },
+  // Round 45: HPD heat and hot water orders, LIVE only while HOLLER_NYC_HEAT_LIVE is on (otherwise on probation, never fetched).
+  "socrata-nyc-hpd-heat": { id: "socrata-nyc-hpd-heat", label: "New York City open data: HPD heat and hot water orders", sourceUrl: "https://data.cityofnewyork.us/d/wvxf-dwi5" },
+  // Round 45: Arlington County, Virginia permits (OData), on probation behind HOLLER_ARLINGTONVA_PERMITS_ENABLED. Not Arlington, Texas.
+  "odata-arlingtonva-permits": { id: "odata-arlingtonva-permits", label: "Arlington County, VA open data: building permits", sourceUrl: "https://datahub-v2.arlingtonva.us/api/Permit/Permit" },
   "socrata-nyc-rodent-violations": { id: "socrata-nyc-rodent-violations", label: "New York City open data: code violations", sourceUrl: "https://data.cityofnewyork.us/d/p937-wjvj" },
   "socrata-montgomery-violations": { id: "socrata-montgomery-violations", label: "Montgomery County open data: code violations", sourceUrl: "https://data.montgomerycountymd.gov/d/k9nj-z35d" },
   "arcgis-phoenix-violations": { id: "arcgis-phoenix-violations", label: "Phoenix open data: code violations", sourceUrl: "https://maps.phoenix.gov/pub/rest/services/Public/NSD_Property_Maintenance/MapServer/0" },

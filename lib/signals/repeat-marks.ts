@@ -9,7 +9,8 @@ import { ruleChoice } from './rule-choices';
 export { HEAT_MARK, hasHeatMark, withHeatMark };
 import type { SignalRowInput } from './store';
 import { BUILDING_REF_RE, HEAT_SOURCE, buildingRefOf, isWholeBuildingHeat, onPrivacyGrid } from './building-ref';
-import { HPD_SEASON_NOTES, HPD_SOURCE, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, seasonStartIso, withHpdNotes, type SeasonRow } from './hpd-orders';
+import { nycHeatLive } from './launch-switches';
+import { HPD_SEASON_NOTES, HPD_SOURCES, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, seasonStartIso, withHpdNotes, type SeasonRow } from './hpd-orders';
 
 /**
  * Two counts across records that a single record cannot see, decided ONCE when a row is stored (lib/signals/run.ts calls markRepeats right
@@ -368,6 +369,31 @@ async function readPages<T>(build: (from: number, to: number) => PromiseLike<{ d
 const why = (e: unknown) => (e instanceof Error ? e.message.slice(0, 120) : 'unknown');
 
 /**
+ * Round 45: the NYC 311 whole-building heat cards (HEAT_MARK) stored since `from`, as stored, marked HEAT season rows, so seasonFirsts gives
+ * an HPD heat order at that building no heads-up in that season (a hot water order is unaffected). Throws on a failed read.
+ */
+async function heat311CardsSince(db: Db, from: string): Promise<SeasonRow[]> {
+  const read = await readPages<{ external_id: string; lat: number | null; lon: number | null; occurred_at: string; bref: string | null }>((a, b) =>
+    db
+      .from('holler_signals')
+      .select('external_id, lat, lon, occurred_at, bref:data->>bref')
+      .eq('source', HEAT_SOURCE)
+      .ilike('summary', `%${HEAT_MARK}%`)
+      .gte('occurred_at', from)
+      .order('occurred_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(a, b),
+  );
+  return read.rows.flatMap((r) => {
+    const building = buildingKeyOf({ lat: r.lat, lon: r.lon, data: { bref: r.bref } });
+    const season = heatingSeasonOf(r.occurred_at);
+    if (!building || !season) return [];
+    // A 311 whole-building heat card is HVAC's urgent card (lead-rules.ts heat-per-building): it counts as a heat card only.
+    return [{ building, code: 'heat' as const, season, id: `311:${r.external_id}`, t: ms(r.occurred_at), stored: true, marked: true }];
+  });
+}
+
+/**
  * Marks the rows of one source's write (see the file comment). Never throws: a failed read leaves the rows as they came (heat: no mark, so
  * no heat card; NWS and SPC: no follower mark, so cards as before; violations: one card per order) and says why in `logs`.
  * First, the two notes this file writes are removed from every incoming summary (review P3 item 10): a source cannot forge a heat card
@@ -387,11 +413,20 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
   let spcRepeats = 0;
   let visitFollowers = 0;
 
-  // NYC HPD orders (point 4 of the file comment).
+  // NYC HPD orders (point 4 of the file comment). Round 45: switch off, each HPD source is marked from its OWN stored rows (as before).
+  // HOLLER_NYC_HEAT_LIVE on (the commander's rule, one direction only): the two HPD sources are counted together, per code (a heat heads-up
+  // is HVAC's, a hot water heads-up plumbing's); a NYC 311 whole-building heat card at the building this season counts as a HEAT card only,
+  // so it holds back a later HPD heat (HVAC) heads-up and never a hot water one; and no HPD heads-up ever holds back a 311 card. If the 311
+  // cards cannot be read, the HPD heads-ups are still marked from the HPD count alone (a warning is logged). A write carries one source.
   let hpdSeasonFirsts = 0;
-  if (out.some((r) => r.source === HPD_SOURCE)) {
+  const crossHeat = nycHeatLive();
+  const hpdGroups: string[][] = crossHeat
+    ? [HPD_SOURCES.filter((src) => out.some((r) => r.source === src))].filter((g) => g.length > 0)
+    : HPD_SOURCES.filter((src) => out.some((r) => r.source === src)).map((src) => [src]);
+  for (const group of hpdGroups) {
+    const inGroup = (src: string | null | undefined) => typeof src === 'string' && group.includes(src);
     const seasonRows = out.flatMap((r) => {
-      const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+      const code = inGroup(r.source) ? r.data?.hpd : null;
       const building = isSeasonCode(code) ? buildingKeyOf(r) : null;
       const season = isSeasonCode(code) ? heatingSeasonOf(r.occurredAt) : null;
       return isSeasonCode(code) && building && season && Number.isFinite(ms(r.occurredAt))
@@ -403,17 +438,15 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
       try {
         const from = seasonStartIso([...seasonRows.map((r) => r.season)].sort()[0]);
         const notes = Object.values(HPD_SEASON_NOTES);
-        const read = await readPages<{ external_id: string; lat: number | null; lon: number | null; occurred_at: string; summary: string | null; bref: string | null; hpd: string | null }>((a, b) =>
-          db
-            .from('holler_signals')
-            .select('external_id, lat, lon, occurred_at, summary, bref:data->>bref, hpd:data->>hpd')
-            .eq('source', HPD_SOURCE)
+        const read = await readPages<{ external_id: string; lat: number | null; lon: number | null; occurred_at: string; summary: string | null; bref: string | null; hpd: string | null }>((a, b) => {
+          const q = db.from('holler_signals').select('external_id, lat, lon, occurred_at, summary, bref:data->>bref, hpd:data->>hpd');
+          return (crossHeat ? q.in('source', [...HPD_SOURCES]) : q.eq('source', group[0]))
             .in('data->>hpd', ['heat', 'hot-water'])
             .gte('occurred_at', from)
             .order('occurred_at', { ascending: false })
             .order('id', { ascending: false })
-            .range(a, b),
-        );
+            .range(a, b);
+        });
         if (read.capped) logs.push(`hpd heat per building: read cap reached (${read.rows.length} stored orders); older orders were not read`);
         const stored: SeasonRow[] = read.rows.flatMap((r) => {
           const building = buildingKeyOf({ lat: r.lat, lon: r.lon, data: { bref: r.bref } });
@@ -422,14 +455,24 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
             ? [{ building, code: r.hpd, season, id: r.external_id, t: ms(r.occurred_at), stored: true, marked: notes.some((n) => (r.summary ?? '').split(' | ').some((p) => p.trim() === n)) }]
             : [];
         });
-        firsts = seasonFirsts([...stored, ...seasonRows]);
+        // Round 45 (switch on): a NYC 311 whole-building heat card at the building this season counts as its HEAT card (never hot water).
+        // Read apart from the HPD orders: a failed 311 read does not stop the HPD heads-ups (they keep the HPD-only count).
+        let cards311: SeasonRow[] = [];
+        if (crossHeat) {
+          try {
+            cards311 = await heat311CardsSince(db, from);
+          } catch (e) {
+            logs.push(`warning: hpd heat per building: NYC 311 heat cards not read (${why(e)}); HPD heads-ups marked from the HPD orders alone`);
+          }
+        }
+        firsts = seasonFirsts([...stored, ...cards311, ...seasonRows]);
       } catch (e) {
         logs.push(`hpd heat per building: stored orders not read (${why(e)}); no heat or hot water order gets a card this scan`);
       }
     }
-    hpdSeasonFirsts = firsts.size;
+    hpdSeasonFirsts += firsts.size;
     out = out.map((r) => {
-      const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+      const code = inGroup(r.source) ? r.data?.hpd : null;
       return isHpdCode(code) ? { ...r, summary: withHpdNotes(r.summary, code, firsts.has(r.externalId)) } : r;
     });
   }
@@ -468,6 +511,7 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
         ...heatRows.map((r) => ({ key: buildingKeyOf(r) as string, t: ms(r.occurredAt), id: r.externalId, stored: false })),
       ];
       const hit = heatTriggers(timeline);
+      // Round 45: no HPD heads-up ever holds back a 311 heat card (the 311 card is the urgent one; see the HPD block above).
       if (hit.size) {
         out = out.map((r) => (isWholeBuildingHeat(r) && hit.has(r.externalId) ? { ...r, summary: withHeatMark(r.summary) } : r));
         heatMarked = hit.size;

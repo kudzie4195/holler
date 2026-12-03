@@ -125,6 +125,11 @@ export interface Adapter {
    */
   probation?: boolean;
   /**
+   * Round 45: a LIVE source whose "probation note:" lines (lib/signals/probation-note.ts, e.g. "row cap reached") are kept like a probation
+   * source's: on its scan_runs row (SourceResult.note), read everywhere as a note, never a failure (isRunNote). Only socrata-nyc-hpd-heat.
+   */
+  keepsRunNote?: boolean;
+  /**
    * Round 21 final review P1-1 (owner decision, reversible; LAUNCH.md "Round 21 order"): how a probation source is reached.
    * 'open-data-api': a data API published for machine access (Socrata /resource/, ArcGIS REST /rest/services/, Carto /sql, CKAN /api/3/):
    *   fetched on probation like the live portals, so its samples and probe work; `apiEndpoint` names the endpoint it calls.

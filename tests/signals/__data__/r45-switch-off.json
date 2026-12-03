@@ -1,0 +1,411 @@
+{
+  "runnable": [
+    "arcgis-arlington-permits (probation)",
+    "arcgis-atlanta-permits",
+    "arcgis-cobb-commercial-permits",
+    "arcgis-cobb-multiunit-permits",
+    "arcgis-cobb-residential-permits",
+    "arcgis-dc-311 (probation)",
+    "arcgis-dc-occupancy-permits",
+    "arcgis-dc-permits",
+    "arcgis-dekalb-permits",
+    "arcgis-dekalb-violations",
+    "arcgis-houston-311 (probation)",
+    "arcgis-johnscreek-permits",
+    "arcgis-mecklenburg-permits",
+    "arcgis-miamidade-building-violations (probation)",
+    "arcgis-miamidade-business (probation)",
+    "arcgis-miamidade-permits (probation)",
+    "arcgis-miamidade-sales (probation)",
+    "arcgis-miamidade-violations (probation)",
+    "arcgis-phoenix-liquor-business (probation)",
+    "arcgis-phoenix-permits (probation)",
+    "arcgis-phoenix-violations (probation)",
+    "arcgis-raleigh-permits",
+    "arcgis-tempe-permits (probation)",
+    "bluesky",
+    "carto-phl-business (probation)",
+    "carto-phl-permits",
+    "carto-phl-sales (probation)",
+    "carto-phl-violations",
+    "faa",
+    "fema",
+    "html-houston-permits (probation)",
+    "nws",
+    "sam-gov",
+    "socrata-austin-311",
+    "socrata-austin-inspections",
+    "socrata-austin-permits",
+    "socrata-austin-violations",
+    "socrata-batonrouge-permits",
+    "socrata-buffalo-permits",
+    "socrata-cambridge-311",
+    "socrata-cambridge-permits",
+    "socrata-chicago-311",
+    "socrata-chicago-business",
+    "socrata-chicago-events",
+    "socrata-chicago-inspections",
+    "socrata-chicago-permits",
+    "socrata-chicago-violations",
+    "socrata-cincinnati-311",
+    "socrata-cincinnati-permits",
+    "socrata-cook-sales (probation)",
+    "socrata-dallas-311",
+    "socrata-dallas-permits (probation)",
+    "socrata-kansascity-311",
+    "socrata-la-business",
+    "socrata-la-occupancy-permits (probation)",
+    "socrata-la-permits",
+    "socrata-montgomery-permits",
+    "socrata-montgomery-violations (probation)",
+    "socrata-nola-311",
+    "socrata-nola-permits",
+    "socrata-norfolk-permits",
+    "socrata-nyc-311",
+    "socrata-nyc-acris-sales (probation)",
+    "socrata-nyc-business",
+    "socrata-nyc-events",
+    "socrata-nyc-hpd-violations (probation)",
+    "socrata-nyc-inspections",
+    "socrata-nyc-occupancy-permits (probation)",
+    "socrata-nyc-permits",
+    "socrata-nyc-rodent-violations (probation)",
+    "socrata-oakland-311",
+    "socrata-orlando-business",
+    "socrata-orlando-permits",
+    "socrata-seattle-permits",
+    "socrata-sf-311",
+    "socrata-sf-business",
+    "socrata-sf-permits",
+    "socrata-tabc-dallas-business (probation)",
+    "socrata-tabc-houston-business (probation)",
+    "socrata-txsales-dallas-business (probation)",
+    "socrata-txsales-houston-business (probation)",
+    "spc",
+    "ticketmaster",
+    "usaspending",
+    "usgs",
+    "websearch-brave",
+    "websearch-serper"
+  ],
+  "probation": [
+    "arcgis-arlington-permits",
+    "arcgis-dc-311",
+    "arcgis-houston-311",
+    "arcgis-miamidade-building-violations",
+    "arcgis-miamidade-business",
+    "arcgis-miamidade-permits",
+    "arcgis-miamidade-sales",
+    "arcgis-miamidade-violations",
+    "arcgis-phoenix-liquor-business",
+    "arcgis-phoenix-permits",
+    "arcgis-phoenix-violations",
+    "arcgis-tempe-permits",
+    "bids-pw-aps",
+    "bids-pw-atlanta-housing",
+    "bids-pw-chicago",
+    "bids-pw-dallas-isd",
+    "bids-pw-decatur-housing",
+    "bids-pw-hha",
+    "bids-pw-houston-isd",
+    "bids-pw-houston-metro",
+    "bids-pw-lacounty-dpw",
+    "bids-pw-miamidade-construction",
+    "bids-pw-philasd-capital",
+    "bids-pw-septa",
+    "carto-phl-311",
+    "carto-phl-business",
+    "carto-phl-sales",
+    "html-houston-permits",
+    "socrata-cook-sales",
+    "socrata-dallas-permits",
+    "socrata-la-occupancy-permits",
+    "socrata-montgomery-violations",
+    "socrata-nyc-acris-sales",
+    "socrata-nyc-hpd-violations",
+    "socrata-nyc-occupancy-permits",
+    "socrata-nyc-rodent-violations",
+    "socrata-tabc-dallas-business",
+    "socrata-tabc-houston-business",
+    "socrata-txsales-dallas-business",
+    "socrata-txsales-houston-business"
+  ],
+  "datasets": [
+    "arcgis-atlanta-permits",
+    "arcgis-cobb-commercial-permits",
+    "arcgis-cobb-multiunit-permits",
+    "arcgis-cobb-residential-permits",
+    "arcgis-dc-occupancy-permits",
+    "arcgis-dc-permits",
+    "arcgis-dekalb-permits",
+    "arcgis-dekalb-violations",
+    "arcgis-mecklenburg-permits",
+    "arcgis-raleigh-permits",
+    "socrata-austin-311",
+    "socrata-austin-inspections",
+    "socrata-austin-permits",
+    "socrata-austin-violations",
+    "socrata-batonrouge-permits",
+    "socrata-buffalo-permits",
+    "socrata-cambridge-311",
+    "socrata-cambridge-permits",
+    "socrata-chicago-311",
+    "socrata-chicago-business",
+    "socrata-chicago-events",
+    "socrata-chicago-inspections",
+    "socrata-chicago-permits",
+    "socrata-chicago-violations",
+    "socrata-cincinnati-311",
+    "socrata-cincinnati-permits",
+    "socrata-dallas-311",
+    "socrata-kansascity-311",
+    "socrata-la-business",
+    "socrata-la-permits",
+    "socrata-montgomery-permits",
+    "socrata-nola-311",
+    "socrata-nola-permits",
+    "socrata-norfolk-permits",
+    "socrata-nyc-311",
+    "socrata-nyc-business",
+    "socrata-nyc-events",
+    "socrata-nyc-inspections",
+    "socrata-nyc-permits",
+    "socrata-oakland-311",
+    "socrata-orlando-business",
+    "socrata-orlando-permits",
+    "socrata-seattle-permits",
+    "socrata-sf-311",
+    "socrata-sf-business",
+    "socrata-sf-permits"
+  ],
+  "feeds": {
+    "city": {
+      "chicago-il": [
+        "permit",
+        "311",
+        "inspection",
+        "business",
+        "violation",
+        "event-permit"
+      ],
+      "new-york-city-ny": [
+        "permit",
+        "311",
+        "inspection",
+        "business",
+        "event-permit"
+      ],
+      "san-francisco-ca": [
+        "permit",
+        "311",
+        "business"
+      ],
+      "austin-tx": [
+        "airport",
+        "permit",
+        "311",
+        "inspection",
+        "violation"
+      ],
+      "seattle-wa": [
+        "permit"
+      ],
+      "los-angeles-ca": [
+        "permit",
+        "business"
+      ],
+      "dallas-tx": [
+        "airport",
+        "311"
+      ],
+      "new-orleans-la": [
+        "permit",
+        "311"
+      ],
+      "baton-rouge-la": [
+        "permit"
+      ],
+      "cincinnati-oh": [
+        "permit",
+        "311"
+      ],
+      "cambridge-ma": [
+        "permit",
+        "311"
+      ],
+      "norfolk-va": [
+        "permit"
+      ],
+      "buffalo-ny": [
+        "permit"
+      ],
+      "rockville-md": [
+        "permit"
+      ],
+      "orlando-fl": [
+        "airport",
+        "permit",
+        "business"
+      ],
+      "kansas-city-mo": [
+        "311"
+      ],
+      "oakland-ca": [
+        "311"
+      ],
+      "atlanta-ga": [
+        "airport",
+        "permit",
+        "violation"
+      ],
+      "raleigh-nc": [
+        "permit"
+      ],
+      "washington-dc": [
+        "airport",
+        "permit"
+      ],
+      "charlotte-nc": [
+        "airport",
+        "permit"
+      ],
+      "inglewood-ca": [
+        "airport"
+      ],
+      "des-plaines-il": [
+        "airport"
+      ],
+      "grapevine-tx": [
+        "airport"
+      ],
+      "aurora-co": [
+        "airport"
+      ],
+      "jamaica-ny": [
+        "airport"
+      ],
+      "south-san-francisco-ca": [
+        "airport"
+      ],
+      "burien-wa": [
+        "airport"
+      ],
+      "paradise-nv": [
+        "airport"
+      ],
+      "elizabeth-nj": [
+        "airport"
+      ],
+      "central-city-az": [
+        "airport"
+      ],
+      "spring-tx": [
+        "airport"
+      ],
+      "flagami-fl": [
+        "airport"
+      ],
+      "boston-ma": [
+        "airport"
+      ],
+      "bloomington-mn": [
+        "airport"
+      ],
+      "fort-lauderdale-fl": [
+        "airport"
+      ],
+      "taylor-mi": [
+        "airport"
+      ],
+      "philadelphia-pa": [
+        "airport"
+      ],
+      "jackson-heights-ny": [
+        "airport"
+      ],
+      "glen-burnie-md": [
+        "airport"
+      ],
+      "salt-lake-city-ut": [
+        "airport"
+      ],
+      "san-diego-ca": [
+        "airport"
+      ],
+      "reston-va": [
+        "airport"
+      ],
+      "chicago-lawn-il": [
+        "airport"
+      ],
+      "town-n-country-fl": [
+        "airport"
+      ],
+      "honolulu-hi": [
+        "airport"
+      ],
+      "vancouver-wa": [
+        "airport"
+      ],
+      "florissant-mo": [
+        "airport"
+      ],
+      "nashville-tn": [
+        "airport"
+      ],
+      "kenner-la": [
+        "airport"
+      ],
+      "san-leandro-ca": [
+        "airport"
+      ],
+      "santa-clara-ca": [
+        "airport"
+      ],
+      "west-sacramento-ca": [
+        "airport"
+      ],
+      "cary-nc": [
+        "airport"
+      ],
+      "pasadena-tx": [
+        "airport"
+      ]
+    },
+    "county": {
+      "rockville-md": [
+        "permit"
+      ],
+      "atlanta-ga": [
+        "permit",
+        "violation"
+      ],
+      "charlotte-nc": [
+        "permit"
+      ]
+    }
+  },
+  "near": {
+    "new-york": [
+      "socrata-nyc-311",
+      "socrata-nyc-business",
+      "socrata-nyc-events",
+      "socrata-nyc-inspections",
+      "socrata-nyc-permits"
+    ],
+    "chicago": [
+      "socrata-chicago-311",
+      "socrata-chicago-business",
+      "socrata-chicago-events",
+      "socrata-chicago-inspections",
+      "socrata-chicago-permits",
+      "socrata-chicago-violations"
+    ],
+    "washington-dc": [
+      "arcgis-dc-occupancy-permits",
+      "arcgis-dc-permits",
+      "socrata-montgomery-permits"
+    ],
+    "philadelphia": []
+  }
+}

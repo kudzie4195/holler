@@ -24,6 +24,7 @@ import { probationFetchOn } from '@/lib/signals/probation-fetch';
 import { lookupSettings } from '@/lib/enrich/business-lookup';
 import { previewFixturesEnabled } from '@/lib/seo/home-live';
 import { sandboxGrantsAllowed } from '@/lib/storebilling/revenuecat';
+import { dc311Live, nycHeatLive } from '@/lib/signals/launch-switches';
 import { INLINED_SWITCHES, OTHER_SWITCHES, inlinedSwitchEnv, inlinedSwitchValue, normalizeSwitchEnv, switchOn, type InlinedSwitch } from '@/lib/build-switches';
 import {
   CLIENT_ENV_ALLOW,
@@ -145,34 +146,37 @@ const CASES: { name: InlinedSwitch; sig: typeof SAM_SIG | typeof BIZ_SIG | typeo
 
 describe('the switches the browser reads are inlined at build', () => {
   it('lists exactly the switches the browser reads (round 34 audit, plus round 35 pw rules), each an ENV_KEYS on/off switch and never a secret', () => {
-    expect([...INLINED_SWITCHES].sort()).toEqual(['HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_SAM_LABELS_ENABLED']);
+    // Round 45 adds HOLLER_DC_311_LIVE and HOLLER_NYC_HEAT_LIVE (named by its brief, so not _ENABLED; listed in OTHER_SWITCHES too).
+    expect([...INLINED_SWITCHES].sort()).toEqual(['HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED', 'HOLLER_DC_311_LIVE', 'HOLLER_NYC_HEAT_LIVE', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_SAM_LABELS_ENABLED']);
     for (const name of INLINED_SWITCHES) {
       expect(ENV_KEYS as readonly string[]).toContain(name);
-      expect(name).toMatch(/^HOLLER_[A-Z_]+_ENABLED$/);
+      expect(name).toMatch(/^HOLLER_[A-Z0-9_]+_(?:ENABLED|LIVE)$/);
       expect(name).not.toMatch(/KEY|SECRET|PASSWORD|TOKEN|LOGIN|JSON/);
     }
   });
 
   it('inlines only "1" or "", never the raw text of the variable', () => {
-    expect(inlinedSwitchEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '', HOLLER_PW_RULES_ENABLED: '', HOLLER_CARTO_COVERAGE_ENABLED: '' });
+    expect(inlinedSwitchEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '', HOLLER_PW_RULES_ENABLED: '', HOLLER_CARTO_COVERAGE_ENABLED: '', HOLLER_NYC_HEAT_LIVE: '', HOLLER_DC_311_LIVE: '' });
     expect(inlinedSwitchEnv({ HOLLER_SAM_LABELS_ENABLED: ' Yes ', HOLLER_BUSINESS_TAG_FIX_ENABLED: 'sk_live_not_a_switch', HOLLER_ROAD_WORDS_ENABLED: 'true', HOLLER_PW_RULES_ENABLED: 'on' })).toEqual({
       HOLLER_SAM_LABELS_ENABLED: '1',
       HOLLER_BUSINESS_TAG_FIX_ENABLED: '',
       HOLLER_ROAD_WORDS_ENABLED: '1',
       HOLLER_PW_RULES_ENABLED: '1',
       HOLLER_CARTO_COVERAGE_ENABLED: '',
+      HOLLER_NYC_HEAT_LIVE: '',
+      HOLLER_DC_311_LIVE: '',
     });
     for (const v of ['1', 'true', 'ON', ' yes ']) expect(switchOn(v)).toBe(true);
     for (const v of [undefined, null, '', '0', 'false', 'off', 'no', '2']) expect(switchOn(v)).toBe(false);
   });
 
   it('next.config.ts puts them in `env` (so Next replaces them in both bundles); every entry is a switch holding "1" or ""', async () => {
-    expect(await nextConfigEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '', HOLLER_PW_RULES_ENABLED: '', HOLLER_CARTO_COVERAGE_ENABLED: '' });
+    expect(await nextConfigEnv({})).toEqual({ HOLLER_SAM_LABELS_ENABLED: '', HOLLER_BUSINESS_TAG_FIX_ENABLED: '', HOLLER_ROAD_WORDS_ENABLED: '', HOLLER_PW_RULES_ENABLED: '', HOLLER_CARTO_COVERAGE_ENABLED: '', HOLLER_NYC_HEAT_LIVE: '', HOLLER_DC_311_LIVE: '' });
     const on = await nextConfigEnv({ HOLLER_SAM_LABELS_ENABLED: 'on', HOLLER_BUSINESS_TAG_FIX_ENABLED: '1', HOLLER_ROAD_WORDS_ENABLED: 'yes' });
-    expect(on).toEqual({ HOLLER_SAM_LABELS_ENABLED: '1', HOLLER_BUSINESS_TAG_FIX_ENABLED: '1', HOLLER_ROAD_WORDS_ENABLED: '1', HOLLER_PW_RULES_ENABLED: '', HOLLER_CARTO_COVERAGE_ENABLED: '' });
+    expect(on).toEqual({ HOLLER_SAM_LABELS_ENABLED: '1', HOLLER_BUSINESS_TAG_FIX_ENABLED: '1', HOLLER_ROAD_WORDS_ENABLED: '1', HOLLER_PW_RULES_ENABLED: '', HOLLER_CARTO_COVERAGE_ENABLED: '', HOLLER_NYC_HEAT_LIVE: '', HOLLER_DC_311_LIVE: '' });
     // Every key (also one another change adds to the object literal) is an on/off switch, and every value is "1" or "".
     for (const [k, v] of Object.entries(on)) {
-      expect(k).toMatch(/^HOLLER_[A-Z0-9_]+_ENABLED$/);
+      expect(k).toMatch(/^HOLLER_[A-Z0-9_]+_(?:ENABLED|LIVE)$/);
       expect(['1', '']).toContain(v);
     }
     const cfgSrc = readFileSync(join(ROOT, 'next.config.ts'), 'utf8');
@@ -203,7 +207,7 @@ describe('the switches the browser reads are inlined at build', () => {
   });
 
   it('accepts the five older on/off switches by name, each inlined by the rule its own reader uses (default-on ones as "1" or "0", never "")', () => {
-    expect(Object.keys(OTHER_SWITCHES).sort()).toEqual(['HOLLER_LOOKUP_DRY_RUN', 'HOLLER_PREVIEW_FIXTURES', 'HOLLER_PROBATION_FETCH', 'REQUESTS_ENABLED', 'REVENUECAT_ALLOW_SANDBOX']);
+    expect(Object.keys(OTHER_SWITCHES).sort()).toEqual(['HOLLER_DC_311_LIVE', 'HOLLER_LOOKUP_DRY_RUN', 'HOLLER_NYC_HEAT_LIVE', 'HOLLER_PREVIEW_FIXTURES', 'HOLLER_PROBATION_FETCH', 'REQUESTS_ENABLED', 'REVENUECAT_ALLOW_SANDBOX']);
     for (const name of Object.keys(OTHER_SWITCHES)) expect(ENV_KEYS as readonly string[], name).toContain(name);
     // Default ON: unset is on; only 0, false, off, no turn it off (lib/requests/enabled.ts, lib/signals/probation-fetch.ts).
     for (const name of ['REQUESTS_ENABLED', 'HOLLER_PROBATION_FETCH']) {
@@ -231,6 +235,8 @@ describe('the switches the browser reads are inlined at build', () => {
       HOLLER_LOOKUP_DRY_RUN: (v) => lookupSettings({ HOLLER_LOOKUP_DRY_RUN: v }).dryRun, // lib/enrich/business-lookup.ts
       HOLLER_PREVIEW_FIXTURES: (v) => previewFixturesEnabled({ HOLLER_PREVIEW_FIXTURES: v }), // lib/seo/home-live.ts (VERCEL unset)
       REVENUECAT_ALLOW_SANDBOX: (v) => sandboxGrantsAllowed({ REVENUECAT_ALLOW_SANDBOX: v }), // lib/storebilling/revenuecat.ts
+      HOLLER_NYC_HEAT_LIVE: (v) => nycHeatLive(v), // lib/signals/launch-switches.ts (round 45)
+      HOLLER_DC_311_LIVE: (v) => dc311Live(v), // lib/signals/launch-switches.ts (round 45)
     };
     const words = ['0', '1', '2', 'true', 'false', 'on', 'off', 'yes', 'no', 'y', 'n', 'enabled', 'disabled', 'null', 'undefined', '01', '00', '-1', '١'];
     const spaces = ['', ' ', '  ', '\t', '\n', '\r\n', ' ', ' ', '﻿'];
@@ -603,8 +609,8 @@ describe('scripts/check-client-switches.mjs (the build-chunk check, run by npm r
         const { next, proj, staticDir } = vercelLikeBuild(base, manifest);
         const log: string[] = [];
         expect(checkMain([staticDir], (l: string) => log.push(l), proj)).toBe(0);
-        expect(log.some((l) => l.includes('1 server files checked for an unreplaced read of 5 inlined name(s) (5 from lib/build-switches.ts, none from the build manifest)'))).toBe(true);
-        expect(log.some((l) => l.includes('source files checked for process.env?.NAME on 5 inlined name(s)'))).toBe(true);
+        expect(log.some((l) => l.includes('1 server files checked for an unreplaced read of 7 inlined name(s) (7 from lib/build-switches.ts, none from the build manifest)'))).toBe(true);
+        expect(log.some((l) => l.includes('source files checked for process.env?.NAME on 7 inlined name(s)'))).toBe(true);
         expect(log.join('\n')).not.toContain('not checked');
         // The server rule.
         writeFileSync(join(next, 'server', 'chunks', 'bad.js'), 'x=e.default.env?.HOLLER_ROAD_WORDS_ENABLED');
@@ -634,7 +640,7 @@ describe('scripts/check-client-switches.mjs (the build-chunk check, run by npm r
       expect(checkMain([staticDir], (l: string) => log.push(l), proj)).toBe(1);
       expect(log.some((l) => l.startsWith('FAIL inlined-read-left HOLLER_OTHER_ENABLED'))).toBe(true);
       expect(log.some((l) => l.startsWith('FAIL inlined-read-left HOLLER_SAM_LABELS_ENABLED'))).toBe(true);
-      expect(log.some((l) => l.includes('of 6 inlined name(s) (5 from lib/build-switches.ts, 1 from the build manifest)'))).toBe(true);
+      expect(log.some((l) => l.includes('of 8 inlined name(s) (7 from lib/build-switches.ts, 1 from the build manifest)'))).toBe(true);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

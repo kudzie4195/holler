@@ -931,6 +931,9 @@ export const en = {
   'srcl.type.sales_permits': 'new sales tax permits',
   'srcl.type.liquor_pending': 'pending liquor license applications',
   'srcl.type.liquor': 'restaurant liquor licenses',
+  'srcl.type.hpd_heat': 'HPD heat and hot water orders',
+  // Round 45: the attribution the Arlington County Open Data Public Use Notice requires, word for word, next to every Arlington record.
+  'srcl.attr.arlingtonva': 'Arlington County Data API was used for this purpose, but it is not endorsed or certified by Arlington County.',
   'srcl.fixed.html-houston-permits': 'City of Houston: weekly permit activity report',
   'srcl.fixed.nws': 'National Weather Service alerts',
   'srcl.fixed.spc': 'NOAA Storm Prediction Center storm reports',

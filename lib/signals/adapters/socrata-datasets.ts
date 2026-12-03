@@ -105,6 +105,27 @@ export interface SocrataDataset {
   verified: boolean;
   /** Probation: the adapter built from this config keeps its rows in holler_source_samples only (Adapter.probation) and is not listed as live anywhere. */
   probation?: boolean;
+  /**
+   * Round 45: a default-off switch (lib/signals/launch-switches.ts). The adapter is fetched only while the switch is on (Adapter.enabled,
+   * read at call time); off, the scan reports it as skipped with the switch's name.
+   */
+  flag?: string;
+  /**
+   * Round 45 (HOLLER_NYC_HEAT_LIVE), with hpdOrders: keep ONLY heat and hot water orders (data.hpd 'heat' or 'hot-water'; any other order is
+   * dropped by the keep rule and counted as such) and tag each with its own trade only (heat: hvac, hot water: plumbing), whatever else the
+   * order text names.
+   */
+  hpdHeatOnly?: true;
+  /**
+   * Round 45: SoQL appended with AND, built for the scan's clock (a filter that names today's date). Literal, no user input. Montgomery's
+   * uncorrected-violation rule (viol-datasets.ts montgomeryUncorrectedWhere).
+   */
+  extraWhereAt?: (now: Date) => string;
+  /**
+   * Round 45, probation sources with a filter: when the window returns no row, ONE count of the window WITHOUT the filter tells "the
+   * filter matched nothing" from "the window is empty"; these words say what the filter drops ("every one has a corrected date").
+   */
+  windowCountWhy?: string;
   verifiedUrl: string;
   fieldSource: 'sourced' | 'assumed';
   note?: string;

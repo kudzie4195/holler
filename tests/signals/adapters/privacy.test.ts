@@ -271,6 +271,8 @@ beforeAll(() => vi.stubEnv('HOLLER_BUILDING_REF_SECRET', 'test-only-secret'));
 afterAll(() => vi.unstubAllEnvs());
 
 const KEEP_PASS: Record<string, Record<string, unknown>> = {
+  // Round 45: the heat-only HPD source keeps a heat or hot water order only (hpdHeatOnly).
+  'socrata-nyc-hpd-heat': { class: 'C', novdescription: '§ 27-2031 ADM CODE PROVIDE HOT WATER AT ALL HOT WATER FIXTURES' },
   'socrata-txsales-dallas-business': { taxpayer_organizational_type: 'Texas Limited Liability Company', outlet_naics_code: '722511' },
   'socrata-txsales-houston-business': { taxpayer_organizational_type: 'Texas Limited Liability Company', outlet_naics_code: '722511' },
   'socrata-tabc-dallas-business': { ownership_type: 'Corporation' },

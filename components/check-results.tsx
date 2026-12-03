@@ -4,6 +4,7 @@ import { ButtonLink } from './button';
 import { timeAgo } from './format';
 import { FamilyDot } from './page-header';
 import { kindFamily, sourceLabel } from './signal-meta';
+import { sourceAttribution } from '@/lib/signals/source-attribution';
 import { distanceFrom, groupItems, placeLine, safeUrl, type CheckItem } from '@/lib/check/group';
 import { CHECK_LIST_RADIUS_LABEL, CHECK_WINDOW_DAYS } from '@/lib/check/scope';
 import { FROM_MONTHLY, FROM_YEARLY, TRIAL_DAYS, TRIAL_PHRASE } from '@/lib/plan/price-copy';
@@ -363,6 +364,7 @@ export function CheckResults({
                           <span className="inline-flex min-h-11 items-center">{lang === 'en' ? `Public source: ${sourceLabel(it.source)}` : t(lang, 'chk.source', { label: sourceLabel(it.source, lang) })}</span>
                         )}
                       </p>
+                      {sourceAttribution(it.source, lang) ? <p className="text-sm text-muted">{sourceAttribution(it.source, lang)}</p> : null}
                     </article>
                   </li>
                 );

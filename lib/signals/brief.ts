@@ -103,6 +103,9 @@ const SOURCE_FAMILY: Record<string, BriefFamily> = {
   'spc': 'storm-report',
   // Round 33: NWS local storm reports (HOLLER_LSR_ENABLED), the same kind of record as an SPC report.
   'lsr': 'storm-report',
+  // Round 45: ids that do not end in their dataset kind. NYC HPD heat and hot water orders are code violations; Arlington VA permits.
+  'socrata-nyc-hpd-heat': 'violation',
+  'odata-arlingtonva-permits': 'permit',
   'fema': 'disaster',
   'usgs': 'quake',
   'faa': 'airport',
