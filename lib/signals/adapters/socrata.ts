@@ -891,6 +891,7 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
     ...(ds.probation ? { probation: true } : {}),
     // Round 45: a dataset behind a default-off switch (lib/signals/launch-switches.ts) is fetched only while it is on.
     ...(ds.flag ? { enabled: SOCRATA_FLAG_READERS[ds.flag] ?? (() => false), flag: ds.flag } : {}),
+    ...(ds.hpdHeatOnly ? { keepsRunNote: true } : {}),
     access: 'open-data-api',
     apiEndpoint: `https://${ds.domain}/resource/${ds.datasetId}.json`,
     sourceUrl: datasetPageUrl(ds),
@@ -969,8 +970,9 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           if (part.length < LIMIT) break;
           // Review P2-F: the last page allowed was full: older rows in the window were not read.
           if (ds.schemaUnverified && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
-          // Round 45: the live heat-only HPD source says so too (a cold snap can fill both pages), as a scan-log warning.
-          else if (ds.hpdHeatOnly && page === pages(ds) - 1) ctx.log(`warning: ${ds.id}: row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
+          // Round 45: the live heat-only HPD source says so too (a cold snap can fill both pages), as the same run note, which its adapter
+          // keeps on its scan_runs row (Adapter.keepsRunNote; run.ts).
+          else if (ds.hpdHeatOnly && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
         }
         const report = parseSocrataReport(body, ds, { now: ctx.now ?? new Date() });
         if (report.rows > 0 && report.items.length === 0) {

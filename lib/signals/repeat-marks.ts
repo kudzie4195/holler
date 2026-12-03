@@ -369,8 +369,8 @@ async function readPages<T>(build: (from: number, to: number) => PromiseLike<{ d
 const why = (e: unknown) => (e instanceof Error ? e.message.slice(0, 120) : 'unknown');
 
 /**
- * Round 45: the NYC 311 whole-building heat cards (HEAT_MARK) stored since `from`, as stored, marked season rows for heat AND hot water, so
- * seasonFirsts gives an HPD order at that building no heads-up in that season. Throws on a failed read (the caller fails closed).
+ * Round 45: the NYC 311 whole-building heat cards (HEAT_MARK) stored since `from`, as stored, marked HEAT season rows, so seasonFirsts gives
+ * an HPD heat order at that building no heads-up in that season (a hot water order is unaffected). Throws on a failed read.
  */
 async function heat311CardsSince(db: Db, from: string): Promise<SeasonRow[]> {
   const read = await readPages<{ external_id: string; lat: number | null; lon: number | null; occurred_at: string; bref: string | null }>((a, b) =>
@@ -388,42 +388,9 @@ async function heat311CardsSince(db: Db, from: string): Promise<SeasonRow[]> {
     const building = buildingKeyOf({ lat: r.lat, lon: r.lon, data: { bref: r.bref } });
     const season = heatingSeasonOf(r.occurred_at);
     if (!building || !season) return [];
-    return (['heat', 'hot-water'] as const).map((code) => ({ building, code, season, id: `311:${r.external_id}:${code}`, t: ms(r.occurred_at), stored: true, marked: true }));
+    // A 311 whole-building heat card is HVAC's urgent card (lead-rules.ts heat-per-building): it counts as a heat card only.
+    return [{ building, code: 'heat' as const, season, id: `311:${r.external_id}`, t: ms(r.occurred_at), stored: true, marked: true }];
   });
-}
-
-/**
- * Round 45: the arriving 311 heat triggers whose building already has an HPD season heads-up (either HPD source, heat or hot water) in the
- * same heating season. Throws on a failed read.
- */
-async function hpdSeasonCardsCover(db: Db, triggers: readonly SignalRowInput[]): Promise<Set<string>> {
-  const keyed = triggers.flatMap((r) => {
-    const building = buildingKeyOf(r);
-    const season = heatingSeasonOf(r.occurredAt);
-    return building && season ? [{ id: r.externalId, building, season }] : [];
-  });
-  if (!keyed.length) return new Set();
-  const from = seasonStartIso(keyed.map((k) => k.season).sort()[0]);
-  const notes = Object.values(HPD_SEASON_NOTES);
-  const read = await readPages<{ lat: number | null; lon: number | null; occurred_at: string; summary: string | null; bref: string | null }>((a, b) =>
-    db
-      .from('holler_signals')
-      .select('lat, lon, occurred_at, summary, bref:data->>bref')
-      .in('source', [...HPD_SOURCES])
-      .in('data->>hpd', ['heat', 'hot-water'])
-      .gte('occurred_at', from)
-      .order('occurred_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(a, b),
-  );
-  const covered = new Set<string>();
-  for (const r of read.rows) {
-    if (!notes.some((n) => (r.summary ?? '').split(' | ').some((p) => p.trim() === n))) continue;
-    const building = buildingKeyOf({ lat: r.lat, lon: r.lon, data: { bref: r.bref } });
-    const season = heatingSeasonOf(r.occurred_at);
-    if (building && season) covered.add(`${building}|${season}`);
-  }
-  return new Set(keyed.filter((k) => covered.has(`${k.building}|${k.season}`)).map((k) => k.id));
 }
 
 /**
@@ -447,8 +414,10 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
   let visitFollowers = 0;
 
   // NYC HPD orders (point 4 of the file comment). Round 45: switch off, each HPD source is marked from its OWN stored rows (as before).
-  // HOLLER_NYC_HEAT_LIVE on: one heating-season count per building across every heat source (crossHeatSeason): the two HPD sources together,
-  // and a building that already had a NYC 311 whole-building heat card this season gets no HPD heads-up. A write carries one source.
+  // HOLLER_NYC_HEAT_LIVE on (the commander's rule, one direction only): the two HPD sources are counted together, per code (a heat heads-up
+  // is HVAC's, a hot water heads-up plumbing's); a NYC 311 whole-building heat card at the building this season counts as a HEAT card only,
+  // so it holds back a later HPD heat (HVAC) heads-up and never a hot water one; and no HPD heads-up ever holds back a 311 card. If the 311
+  // cards cannot be read, the HPD heads-ups are still marked from the HPD count alone (a warning is logged). A write carries one source.
   let hpdSeasonFirsts = 0;
   const crossHeat = nycHeatLive();
   const hpdGroups: string[][] = crossHeat
@@ -486,8 +455,16 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
             ? [{ building, code: r.hpd, season, id: r.external_id, t: ms(r.occurred_at), stored: true, marked: notes.some((n) => (r.summary ?? '').split(' | ').some((p) => p.trim() === n)) }]
             : [];
         });
-        // Round 45 (switch on): a NYC 311 whole-building heat card at the building this season counts as its card, for heat and hot water.
-        const cards311 = crossHeat ? await heat311CardsSince(db, from) : [];
+        // Round 45 (switch on): a NYC 311 whole-building heat card at the building this season counts as its HEAT card (never hot water).
+        // Read apart from the HPD orders: a failed 311 read does not stop the HPD heads-ups (they keep the HPD-only count).
+        let cards311: SeasonRow[] = [];
+        if (crossHeat) {
+          try {
+            cards311 = await heat311CardsSince(db, from);
+          } catch (e) {
+            logs.push(`warning: hpd heat per building: NYC 311 heat cards not read (${why(e)}); HPD heads-ups marked from the HPD orders alone`);
+          }
+        }
         firsts = seasonFirsts([...stored, ...cards311, ...seasonRows]);
       } catch (e) {
         logs.push(`hpd heat per building: stored orders not read (${why(e)}); no heat or hot water order gets a card this scan`);
@@ -534,17 +511,7 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
         ...heatRows.map((r) => ({ key: buildingKeyOf(r) as string, t: ms(r.occurredAt), id: r.externalId, stored: false })),
       ];
       const hit = heatTriggers(timeline);
-      // Round 45 (HOLLER_NYC_HEAT_LIVE on): a building whose HPD heat or hot water order already got its heads-up this heating season gets
-      // no 311 card in that season. If the HPD orders cannot be read, the 311 card stays (the live card is never lost to a failed read).
-      if (crossHeat && hit.size) {
-        try {
-          const dropped = await hpdSeasonCardsCover(db, heatRows.filter((r) => hit.has(r.externalId)));
-          for (const id of dropped) hit.delete(id);
-          if (dropped.size) logs.push(`heat per building: ${dropped.size} building(s) already had an HPD heat or hot water heads-up this heating season; no 311 card`);
-        } catch (e) {
-          logs.push(`heat per building: HPD season cards not read (${why(e)}); 311 cards kept`);
-        }
-      }
+      // Round 45: no HPD heads-up ever holds back a 311 heat card (the 311 card is the urgent one; see the HPD block above).
       if (hit.size) {
         out = out.map((r) => (isWholeBuildingHeat(r) && hit.has(r.externalId) ? { ...r, summary: withHeatMark(r.summary) } : r));
         heatMarked = hit.size;

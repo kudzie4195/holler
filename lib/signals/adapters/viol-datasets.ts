@@ -80,8 +80,10 @@ export function montgomeryText(get: (field: string) => string): string {
  * to stay at 0 rows until the county publishes uncorrected violations. windowCountWhy makes a quiet run say so (one count of the window).
  */
 export function montgomeryUncorrectedWhere(now: Date): string {
-  // The county's calendar day (en-CA formats as yyyy-mm-dd).
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  // The county's calendar day, from its parts (never from a locale's date layout).
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (t: 'year' | 'month' | 'day') => parts.find((p) => p.type === t)?.value ?? '';
+  const day = `${part('year')}-${part('month')}-${part('day')}`;
   return `corrected IS NULL OR corrected > '${day}T23:59:59'`;
 }
 

@@ -171,13 +171,13 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
     const buildingRef = () => refCache ?? (refCache = hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT)])[0].data?.bref as string);
     const markedHpd = (src: string, code: 'heat' | 'hot-water', iso: string) => ({ external_id: `old-${src}-${code}`, lat: LAT, lon: LON, occurred_at: iso, summary: withHpdNotes('NOV SENT OUT', code, true), bref: buildingRef(), hpd: code, source: src });
 
-    it('311 then HPD: a building that had a 311 heat card this season gets no HPD heads-up (heat or hot water)', async () => {
+    it('311 then HPD heat: a building that had a 311 heat card this season gets no HPD heat (HVAC) heads-up', async () => {
       vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
       vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
       const d = dbBy((q) => (has(q, 'eq', 'source', 'socrata-nyc-311') ? [{ external_id: '311-old', lat: LAT, lon: LON, occurred_at: '2026-11-10T14:00:00Z', bref: buildingRef() }] : []));
-      const out = await markRepeats(d as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT), hpdRow(HOT_WATER)]));
+      const out = await markRepeats(d as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT)]));
       expect(out.hpdSeasonFirsts).toBe(0);
-      expect(out.rows.map((r) => hpdFactsOf(r.summary).seasonFirst)).toEqual([false, false]);
+      expect(hpdFactsOf(out.rows[0].summary)).toEqual({ code: 'heat', seasonFirst: false });
       // The HPD read covers both HPD sources; the 311 read asks only for marked complaints since Oct 1.
       expect(d.calls.some((q) => has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]))).toBe(true);
       const read311 = d.calls.find((q) => has(q, 'eq', 'source', 'socrata-nyc-311'))!;
@@ -188,25 +188,46 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
       expect((await markRepeats(lastSeason as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT)]))).hpdSeasonFirsts).toBe(1);
     });
 
-    it('HPD then 311: a building whose HPD order had its heads-up this season gets no 311 heat card', async () => {
+    it('311 then HPD hot water: the plumbing heads-up is kept (a 311 heat card counts for heat only)', async () => {
       vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
-      const rows = [complaint311(1, '2026-12-02T10:00:00Z'), complaint311(2, '2026-12-02T12:00:00Z'), complaint311(3, '2026-12-02T14:00:00Z')];
-      // Switch off: the 311 check alone, a card on the third complaint (live behaviour, unchanged).
-      const off = await markRepeats(dbBy(() => []) as never, rows);
-      expect(off.heatMarked).toBe(1);
       vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
-      const on = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [markedHpd(NYC_HPD_HEAT_SOURCE, 'heat', '2026-11-20T05:00:00Z')] : []));
-      const out = await markRepeats(on as never, rows);
-      expect(out.heatMarked).toBe(0);
-      expect(out.logs.join('\n')).toContain('already had an HPD heat or hot water heads-up this heating season; no 311 card');
-      // An HPD order without the season note (feed only) does not hold the 311 card back.
-      const unmarked = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [{ ...markedHpd(NYC_HPD_HEAT_SOURCE, 'heat', '2026-11-20T05:00:00Z'), summary: withHpdNotes('NOV SENT OUT', 'heat', false) }] : []));
-      expect((await markRepeats(unmarked as never, rows)).heatMarked).toBe(1);
-      // The HPD read fails: the live 311 card is kept.
-      const failing = { from: () => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'ilike', 'gte', 'lte', 'in', 'order', 'range']) q[m] = (...a: unknown[]) => { if (m === 'in' && a[0] === 'source') (q as { bad?: boolean }).bad = true; return q; }; q.then = (res: (v: unknown) => unknown) => Promise.resolve((q as { bad?: boolean }).bad ? { data: null, error: { message: 'down' } } : { data: [], error: null }).then(res); return q; } };
-      const kept = await markRepeats(failing as never, rows);
-      expect(kept.heatMarked).toBe(1);
-      expect(kept.logs.join('\n')).toContain('HPD season cards not read');
+      const d = dbBy((q) => (has(q, 'eq', 'source', 'socrata-nyc-311') ? [{ external_id: '311-old', lat: LAT, lon: LON, occurred_at: '2026-11-10T14:00:00Z', bref: buildingRef() }] : []));
+      const out = await markRepeats(d as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT), hpdRow(HOT_WATER)]));
+      expect(out.rows.map((r) => hpdFactsOf(r.summary))).toEqual([
+        { code: 'heat', seasonFirst: false },
+        { code: 'hot-water', seasonFirst: true },
+      ]);
+      expect(labelFor({ source: NYC_HPD_HEAT_SOURCE, kind: 'civic', subtype: 'violation', title: out.rows[1].title, summary: out.rows[1].summary }, 'plumbing')).toBe('coming_soon');
+    });
+
+    it('HPD heads-up then 311: the urgent 311 heat card is kept, and no HPD read is made for it', async () => {
+      vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+      vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
+      const rows = [complaint311(1, '2026-12-02T10:00:00Z'), complaint311(2, '2026-12-02T12:00:00Z'), complaint311(3, '2026-12-02T14:00:00Z')];
+      const d = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [markedHpd(NYC_HPD_HEAT_SOURCE, 'heat', '2026-11-20T05:00:00Z')] : []));
+      const out = await markRepeats(d as never, rows);
+      expect(out.heatMarked).toBe(1);
+      expect(d.calls.some((q) => q.some((c) => c[0] === 'in' && c[1] === 'source'))).toBe(false);
+      // Switch off: the same answer (live behaviour unchanged).
+      vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '');
+      expect((await markRepeats(dbBy(() => []) as never, rows)).heatMarked).toBe(1);
+    });
+
+    it('the 311 cards cannot be read: HPD heads-ups are still marked from the HPD count alone, with a warning', async () => {
+      vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+      vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
+      const failing311 = {
+        from: () => {
+          const q: Record<string, unknown> = {};
+          let is311 = false;
+          for (const m of ['select', 'eq', 'ilike', 'gte', 'lte', 'in', 'order', 'range']) q[m] = (...a: unknown[]) => { if (m === 'eq' && a[1] === 'socrata-nyc-311') is311 = true; return q; };
+          q.then = (res: (v: unknown) => unknown) => Promise.resolve(is311 ? { data: null, error: { message: 'down' } } : { data: [], error: null }).then(res);
+          return q;
+        },
+      };
+      const out = await markRepeats(failing311 as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT)]));
+      expect(out.hpdSeasonFirsts).toBe(1);
+      expect(out.logs.join('\n')).toContain('warning: hpd heat per building: NYC 311 heat cards not read');
     });
 
     it('both HPD sources: an order already marked by one HPD source is not a second heads-up from the other', async () => {
@@ -274,7 +295,7 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
     expect(CITY_FEEDS['new-york-city-ny']).toContain('violation');
   });
 
-  it('reads 2 pages of 500 and warns in the scan log when the last page is full', async () => {
+  it('reads 2 pages of 500 and keeps a full last page as a run note on its scan_runs row', async () => {
     vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
     expect(HEAT_DS.maxPages).toBe(2);
     const logs: string[] = [];
@@ -282,7 +303,20 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
     const fetch = vi.fn(async () => new Response(JSON.stringify(page), { status: 200 }));
     await buildSocrataAdapter(HEAT_DS).fetch(ctx(fetch as never, logs));
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(logs).toContain('warning: socrata-nyc-hpd-heat: row cap reached: 1000 rows read (limit 1000); older rows in the window were not read');
+    expect(logs).toContain('probation note: row cap reached: 1000 rows read (limit 1000); older rows in the window were not read');
+    // The adapter keeps its note like a probation source (run.ts writes SourceResult.note to holler_scan_runs.error, read as a note).
+    expect(buildSocrataAdapter(HEAT_DS).keepsRunNote).toBe(true);
+    expect(buildSocrataAdapter(SOCRATA_DATASETS.find((d) => d.id === 'socrata-nyc-311')!).keepsRunNote).toBeUndefined();
+    // The scan keeps it on the LIVE source's result (written to holler_scan_runs.error): runScan, dry, with the switch on.
+    vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
+    const { runScan } = await import('@/lib/signals/run');
+    const live = buildSocrataAdapter({ ...HEAT_DS, probation: false });
+    const report = await runScan({ dry: true, now: NOW, adapters: [live], fetchImpl: fetch as never });
+    expect(report.sources[0].status).toBe('ok');
+    expect(report.sources[0].note).toBe('probation note: row cap reached: 1000 rows read (limit 1000); older rows in the window were not read');
+    // A live source without keepsRunNote keeps no note (unchanged).
+    const plain = await runScan({ dry: true, now: NOW, adapters: [{ ...live, keepsRunNote: undefined }], fetchImpl: fetch as never });
+    expect(plain.sources[0].note).toBeUndefined();
   });
 });
 
@@ -317,6 +351,11 @@ describe('DC 311 (arcgis-dc-311, HOLLER_DC_311_LIVE)', () => {
     expect(caps.CITY_FEEDS['washington-dc'] ?? []).not.toContain('311');
     const { localSourcesNear } = await import('@/lib/check/coverage');
     expect(localSourcesNear(38.8951, -77.0364).map((x) => x.id)).not.toContain('arcgis-dc-311');
+    // Nor in the 311 guide's feed list (lib/seo/guide-data.ts datasetIds).
+    const { GUIDE_DATA_SPECS } = await import('@/lib/seo/guide-data');
+    const guide311 = GUIDE_DATA_SPECS['what-311-requests-tell-local-service-businesses'];
+    expect(guide311.sources.length).toBeGreaterThan(0);
+    expect(guide311.sources).not.toContain('arcgis-dc-311');
     const sig = (title: string) => ({ source: 'arcgis-dc-311', kind: 'civic', subtype: '311', title, summary: 'OPEN', lat: 38.9, lon: -77.03, state: 'DC' });
     for (const [title, trades] of Object.entries(DC_TITLES)) {
       for (const t of [...trades, null]) expect(rules.labelFor(sig(title), t as never), `${title} / ${t}`).toBe('context');
