@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getUser } from '@/lib/auth/session';
 import { replyStates, type ReplyState } from '@/lib/requests/service';
 import { saveFeedback } from '@/lib/feedback/service';
+import { actOnCardEnabled } from '@/lib/act/switch';
+import { markOnIt, saveOutcome } from '@/lib/act/outcome';
 
 const STATUSES = ['new', 'saved', 'done', 'dismissed'] as const;
 type Status = (typeof STATUSES)[number];
@@ -11,6 +13,8 @@ type Status = (typeof STATUSES)[number];
 /** Updates one of the signed-in user's matches. RLS also restricts this to the owner. */
 export async function setMatchStatus(matchId: number, status: string): Promise<{ ok: boolean }> {
   if (!Number.isInteger(matchId) || !STATUSES.includes(status as Status)) return { ok: false };
+  // Round 44 (HOLLER_ACT_ON_CARD): "I'm on it" also stamps when. Off: the calls below are exactly what they were.
+  if (actOnCardEnabled()) return setMatchStatusAct(matchId, status as Status);
   const user = await getUser();
   if (!user) return { ok: false };
   const supabase = await createClient();
@@ -37,6 +41,63 @@ export async function getRequestReplyStates(matchIds: number[]): Promise<Record<
     return await replyStates(createAdminClient(), user.id, ids);
   } catch {
     return {};
+  }
+}
+
+/**
+ * Round 44: the same update under the member's own client (RLS), reading back the match's record so "I'm on it" (status 'saved') can stamp
+ * holler_act_outcomes.on_it_at with the service role. The stamp is best effort: before migration 0046 it fails and the status still saves.
+ */
+async function setMatchStatusAct(matchId: number, status: Status): Promise<{ ok: boolean }> {
+  const user = await getUser();
+  if (!user) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('holler_matches')
+    .update({ status })
+    .eq('id', matchId)
+    .eq('user_id', user.id)
+    .select('signal_id');
+  if (error) return { ok: false };
+  const row = Array.isArray(data) ? (data[0] as { signal_id?: unknown } | undefined) : undefined;
+  if (!row) return { ok: false };
+  if (status === 'saved' && typeof row.signal_id === 'number') {
+    try {
+      const { createAdminClient } = await import('@/lib/supabase/admin');
+      await markOnIt(createAdminClient(), { userId: user.id, matchId, signalId: row.signal_id, now: new Date() });
+    } catch {
+      // the status is saved; only the follow-up timing is lost
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * Round 44: the answer to "How did it go?" from a Done card: 'job' (with an optional whole-dollar amount), 'quote' or 'no_luck'. The match
+ * must be the member's own (checked with the member's RLS client); the row is written with the service role (lib/act/outcome.ts). A new
+ * answer replaces the old one. Off: refused.
+ */
+export async function submitOutcome(
+  matchId: number,
+  outcome: string,
+  valueUsd?: number | null,
+): Promise<{ ok: boolean; error?: 'signed_out' | 'invalid' | 'no_match' | 'not_ready' | 'failed'; outcome?: string; valueUsd?: number | null }> {
+  if (!actOnCardEnabled()) return { ok: false, error: 'invalid' };
+  if (!Number.isSafeInteger(matchId) || matchId <= 0) return { ok: false, error: 'invalid' };
+  const user = await getUser();
+  if (!user) return { ok: false, error: 'signed_out' };
+  const supabase = await createClient();
+  const { data: m, error: mErr } = await supabase.from('holler_matches').select('id, signal_id').eq('id', matchId).eq('user_id', user.id).maybeSingle();
+  if (mErr) return { ok: false, error: 'failed' };
+  const signalId = (m as { signal_id?: unknown } | null)?.signal_id;
+  if (!m || typeof signalId !== 'number') return { ok: false, error: 'no_match' };
+  try {
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const r = await saveOutcome(createAdminClient(), { userId: user.id, matchId, signalId, outcome, valueUsd, via: 'feed', now: new Date(), replace: true });
+    if (r === 'recorded' || r === 'already') return { ok: true, outcome, valueUsd: outcome === 'job' && typeof valueUsd === 'number' ? valueUsd : null };
+    return { ok: false, error: r === 'invalid' ? 'invalid' : r === 'not_ready' ? 'not_ready' : 'failed' };
+  } catch {
+    return { ok: false, error: 'failed' };
   }
 }
 

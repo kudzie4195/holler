@@ -22,6 +22,10 @@ import { summaryForCard } from '@/lib/signals/brief';
 import type { FeedbackState } from '@/lib/feedback/types';
 import type { OpportunityLabel } from '@/lib/signals/lead-rules';
 import type { ShownHold } from '@/lib/signals/alert-gate';
+import type { ActCard } from '@/lib/act/next-step';
+import type { ActState } from '@/lib/act/outcome';
+import { ActRow } from './feed/act-row';
+import { ActOutcomeQuestion } from './feed/act-outcome';
 
 export type MatchStatus = 'new' | 'saved' | 'done' | 'dismissed';
 
@@ -90,6 +94,11 @@ export interface FeedItem {
    * line text is written on the server in the member's language ("12 permitted addresses near this hail report"). Never for a locked member.
    */
   listLink?: { href: string; text: string; open: string } | null;
+  /**
+   * Round 44 (HOLLER_ACT_ON_CARD): the card's next step (built on the server, lib/act/next-step.ts; null for a card with none) and the
+   * member's answer to "How did it go?". Set only while the switch is on; never for a locked member.
+   */
+  act?: { card: ActCard | null; outcome: ActState | null };
 }
 
 type Filter = 'all' | 'ask' | 'signals';
@@ -151,6 +160,7 @@ export function Feed({
   cityPage,
   firstRun = false,
   lang = 'en',
+  actOn = false,
 }: {
   items: FeedItem[];
   cityPage: { href: string; label: string } | null;
@@ -158,6 +168,8 @@ export function Feed({
   firstRun?: boolean;
   /** The member's language (profile.language). Defaults to English. */
   lang?: Lang;
+  /** Round 44: HOLLER_ACT_ON_CARD, decided on the server (app/app/page.tsx). Off: the card is exactly what it was. */
+  actOn?: boolean;
 }) {
   const [items, setItems] = useState(initial);
   const [filter, setFilter] = useState<Filter>('all');
@@ -342,6 +354,7 @@ export function Feed({
                 replyState={replyStates[item.id]}
                 onReplied={markReplied}
                 lang={lang}
+                {...(actOn ? { actOn: true } : {})}
               />
             </li>
           ))}
@@ -358,6 +371,7 @@ function MatchCard({
   replyState,
   onReplied,
   lang,
+  actOn = false,
 }: {
   lang: Lang;
   item: FeedItem;
@@ -365,7 +379,9 @@ function MatchCard({
   onDraft: (id: number, draft: string) => void;
   replyState?: RequestReplyState;
   onReplied?: (id: number) => void;
+  actOn?: boolean;
 }) {
+  if (actOn) return <ActMatchCard item={item} onStatus={onStatus} onDraft={onDraft} replyState={replyState} onReplied={onReplied} lang={lang} />;
   const closed = item.status === 'done' || item.status === 'dismissed';
   // A resident request has no outside source page and is answered through Holler, so it gets Reply instead of the source link and draft.
   const isRequest = item.source === REQUEST_SOURCE;
@@ -449,6 +465,111 @@ function MatchCard({
       {item.kind === 'ask' && !isRequest && item.draft ? <DraftPanel key={item.draft} item={item} lang={lang} /> : null}
 
       {typeof item.signalId === 'number' ? <FeedbackButtons signalId={item.signalId} initial={item.feedback ?? null} lang={lang} /> : null}
+    </Card>
+  );
+}
+
+/**
+ * Round 44 (HOLLER_ACT_ON_CARD): the card with three states ("I'm on it" = saved, "Not for me" = dismissed, "Done"), one next step per card
+ * kind (ActRow) and, on a Done card, "How did it go?" in place of "Was this helpful?". Everything else on the card is as MatchCard draws it.
+ * People asking keep the Draft reply flow; resident requests keep Reply.
+ */
+function ActMatchCard({
+  item,
+  onStatus,
+  onDraft,
+  replyState,
+  onReplied,
+  lang,
+}: {
+  lang: Lang;
+  item: FeedItem;
+  onStatus: (id: number, status: MatchStatus) => void;
+  onDraft: (id: number, draft: string) => void;
+  replyState?: RequestReplyState;
+  onReplied?: (id: number) => void;
+}) {
+  const closed = item.status === 'done' || item.status === 'dismissed';
+  const isRequest = item.source === REQUEST_SOURCE;
+  const cardSummary = localizeSummary(summaryForCard({ source: item.source, kind: item.kind, subtype: item.subtype, title: item.title, summary: item.summary, jobValue: item.jobValue }), lang, item.source) ?? null;
+  const act = item.act?.card ?? null;
+  // A storm card whose main button is already its address list does not print the list line again.
+  const listShown = item.listLink && !(act?.primary && act.primary.href === item.listLink.href);
+  return (
+    <Card as="article" className={closed ? 'opacity-70' : ''}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <Badge kind={item.kind} label={item.subtype === 'bid' ? t(lang, 'bid.label') : undefined} lang={lang} />
+        <time dateTime={item.occurredAt} className="font-mono text-xs tabular-nums">
+          {item.ago}
+        </time>
+        {item.approxNote ? null : item.distance ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-xs tabular-nums">{item.distance}</span>
+          </>
+        ) : item.place ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{item.place}</span>
+          </>
+        ) : null}
+        {item.status === 'saved' ? <StatusBadge tone="brand">{t(lang, 'act.badge.on_it')}</StatusBadge> : null}
+        {item.status === 'done' ? <StatusBadge tone="success">{t(lang, 'act.badge.done')}</StatusBadge> : null}
+        {item.status === 'dismissed' ? <StatusBadge>{t(lang, 'act.badge.not_for_me')}</StatusBadge> : null}
+      </div>
+
+      {item.approxNote ? <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p> : null}
+      <OpportunityChip label={item.label} deadline={item.deadline} lang={lang} hold={item.hold} isLicense={item.subtype === 'business'} />
+      {item.bidLine ? <p className="mt-1 text-sm font-medium text-ink" data-testid="bid-line">{item.bidLine}</p> : null}
+      {item.aiNote ? (
+        <p className="mt-1 break-words text-sm text-ink">
+          <span className="font-semibold">{`${t(lang, 'brief.h.note')}: `}</span>
+          {item.aiNote}
+        </p>
+      ) : null}
+      <h2 className="h-plain mt-2 text-lg leading-snug text-ink">{localizeTitle(item.title, lang, item.source)}</h2>
+      {cardSummary ? <p className="mt-1 line-clamp-2 text-muted">{cardSummary}</p> : null}
+
+      <BriefBlock item={item} lang={lang} hideNext={!!act} />
+      {act && !closed ? <ActRow matchId={item.id} card={act} lang={lang} /> : null}
+
+      {listShown && item.listLink ? (
+        <p className="mt-3 text-sm text-ink" data-testid="list-link">
+          {item.listLink.text}.{' '}
+          <Link href={item.listLink.href} className="font-semibold text-brand-text underline">
+            {item.listLink.open}
+          </Link>
+        </p>
+      ) : null}
+
+      {isRequest ? null : <WhoToContact item={item} contacts={item.contacts} lang={lang} />}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {isRequest ? (
+          <RequestReply matchId={item.id} state={replyState} onReplied={(id) => onReplied?.(id)} lang={lang} />
+        ) : item.kind === 'ask' ? (
+          <DraftControls item={item} onDraft={onDraft} lang={lang} />
+        ) : null}
+        {item.status === 'new' ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => onStatus(item.id, 'saved')}>{t(lang, 'act.on_it')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => onStatus(item.id, 'dismissed')}>{t(lang, 'act.not_for_me')}</Button>
+          </>
+        ) : null}
+        {item.status === 'saved' ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => onStatus(item.id, 'done')}>{t(lang, 'act.done')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => onStatus(item.id, 'dismissed')}>{t(lang, 'act.not_for_me')}</Button>
+          </>
+        ) : null}
+        {closed ? (
+          <Button size="sm" variant="ghost" onClick={() => onStatus(item.id, 'new')}>{t(lang, 'card.move_back')}</Button>
+        ) : null}
+      </div>
+
+      {item.kind === 'ask' && !isRequest && item.draft ? <DraftPanel key={item.draft} item={item} lang={lang} /> : null}
+
+      {item.status === 'done' ? <ActOutcomeQuestion matchId={item.id} initial={item.act?.outcome ?? null} lang={lang} /> : null}
     </Card>
   );
 }

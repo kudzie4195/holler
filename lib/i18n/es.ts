@@ -3,6 +3,7 @@ import { ES_ACCOUNT } from './es-account';
 import { ES_SAM } from './es-sam';
 import { ES_ALERTS } from './es-alerts';
 import { ES_COVERAGE } from './es-coverage';
+import { ES_ACT } from './es-act';
 
 /**
  * Latin American business Spanish: "usted", short sentences, plain words. The brand name stays "Holler". Wording rules are in
@@ -1469,4 +1470,5 @@ export const es: Record<DictKey, string> = {
   ...ES_ALERTS,
   // Ronda 43: el mapa de cobertura (/coverage) y los enlaces a él (lib/i18n/es-coverage.ts).
   ...ES_COVERAGE,
+  ...ES_ACT,
 };

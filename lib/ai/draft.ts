@@ -80,12 +80,94 @@ function gatewayCost(providerMetadata: unknown): number | null {
 }
 
 export async function generateDraft(i: DraftInput, deps: DraftDeps): Promise<DraftOutcome> {
+  const lang: Lang = i.lang === 'es' ? 'es' : 'en';
+  return runDraftModel(
+    {
+      instructions: () => instructionsFor(lang),
+      prompt: () => promptFor(i, lang),
+      fallback: () => fallbackDraft(i),
+      accept: (draft) => !violatesDraftRules(draft, lang) && draft.split(i.businessName).length - 1 === 1,
+    },
+    deps,
+  );
+}
+
+/**
+ * Round 44 (HOLLER_ACT_ON_CARD): "Copy a short message" on a permit that names a builder. The same drafter as the reply drafts: the same model,
+ * the same monthly cap and spend books (kind 'draft'), one call with no retries, the same wording check (violatesDraftRules: no links, no
+ * em dashes, no hype words, no emoji, at most 4 sentences) and the business name exactly once, and the same fixed fallback when anything
+ * fails. Holler never sends the message: the member copies it and sends it themselves.
+ */
+export async function generateMessage(i: MessageInput, deps: DraftDeps): Promise<DraftOutcome> {
+  const lang: Lang = i.lang === 'es' ? 'es' : 'en';
+  return runDraftModel(
+    {
+      instructions: () => t(lang, 'act.msg.instructions', { banned: (lang === 'es' ? ES_BANNED_DRAFT_WORDS : BANNED_WORDS).join(', ') }),
+      prompt: () => messagePromptFor(i, lang),
+      fallback: () => fallbackMessage(i),
+      accept: (text) => !violatesDraftRules(text, lang) && text.split(i.businessName).length - 1 === 1 && text.split('\n').filter((l) => l.trim()).length <= 4,
+    },
+    deps,
+  );
+}
+
+export interface MessageInput {
+  businessName: string;
+  categories: string[];
+  /** The builder the permit names (a company, checked by lib/contacts). */
+  builder: string;
+  /** The permit's own title ("New construction permit in Austin"). */
+  title: string;
+  city?: string | null;
+  lang?: Lang;
+}
+
+function tradeWords(categories: string[], lang: Lang): string {
+  const id = categories[0];
+  if (!id) return t(lang, 'draft.trade_fallback');
+  const key = `trade.${id}`;
+  const label = hasKey(key) ? t(lang, key as 'trade.roofing') : id.replace(/-/g, ' ');
+  // "Roofing" reads "roofing" in a sentence; an all-caps label ("HVAC") stays as it is.
+  return /^[A-Z0-9]{2,}\b/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+export function messagePromptFor(i: MessageInput, lang: Lang): string {
+  return [
+    t(lang, 'act.msg.p.business', { value: i.businessName }),
+    t(lang, 'draft.p.does', { value: tradeWords(i.categories, lang) }),
+    i.city ? t(lang, 'draft.p.area', { value: i.city }) : '',
+    t(lang, 'act.msg.p.builder', { value: i.builder }),
+    t(lang, 'act.msg.p.permit', { value: i.title }),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** The fixed 3-line message when the model is not used or its text fails the check. */
+export function fallbackMessage(i: MessageInput): string {
+  const lang: Lang = i.lang === 'es' ? 'es' : 'en';
+  const where = i.city ? t(lang, 'act.msg.where', { city: i.city }) : '';
+  return [
+    t(lang, 'act.msg.fb1', { builder: i.builder }),
+    t(lang, 'act.msg.fb2', { business: i.businessName, trade: tradeWords(i.categories, lang), where }),
+    t(lang, 'act.msg.fb3'),
+  ].join('\n');
+}
+
+interface DraftJob {
+  instructions: () => string;
+  prompt: () => string;
+  fallback: () => string;
+  /** True when the model's (trimmed, non-empty) text may be shown. */
+  accept: (text: string) => boolean;
+}
+
+async function runDraftModel(job: DraftJob, deps: DraftDeps): Promise<DraftOutcome> {
   const env = deps.env ?? process.env;
   const price = priceFor(DRAFT_MODEL);
-  if ((!deps.model && !gatewayAuthAvailable(env)) || !price) return { ok: true, draft: fallbackDraft(i), source: 'fallback' };
-  const lang: Lang = i.lang === 'es' ? 'es' : 'en';
-  const instructions = instructionsFor(lang);
-  const prompt = promptFor(i, lang);
+  if ((!deps.model && !gatewayAuthAvailable(env)) || !price) return { ok: true, draft: job.fallback(), source: 'fallback' };
+  const instructions = job.instructions();
+  const prompt = job.prompt();
 
   const res = await reserve(deps.db, {
     month: monthKey(deps.now ?? new Date()),
@@ -130,9 +212,8 @@ export async function generateDraft(i: DraftInput, deps: DraftDeps): Promise<Dra
       });
     }
     const draft = r.text.trim();
-    const mentions = draft.split(i.businessName).length - 1;
-    if (!draft || violatesDraftRules(draft, lang) || mentions !== 1) {
-      return { ok: true, draft: fallbackDraft(i), source: 'fallback' };
+    if (!draft || !job.accept(draft)) {
+      return { ok: true, draft: job.fallback(), source: 'fallback' };
     }
     return { ok: true, draft, source: 'ai' };
   } catch (e) {
@@ -140,7 +221,7 @@ export async function generateDraft(i: DraftInput, deps: DraftDeps): Promise<Dra
     // Only an error status or a connection error failed before any response (nothing billed, settled at 0). A timeout, or any other
     // error (it may come after the provider answered, such as an invalid body), keeps the reserved worst case (verify-v1 decision 5).
     if (id !== null) await settle(deps.db, id, !ac.signal.aborted && failedBeforeResponse(e) ? { kind: 'no_response' } : { kind: 'unknown' });
-    return { ok: true, draft: fallbackDraft(i), source: 'fallback' };
+    return { ok: true, draft: job.fallback(), source: 'fallback' };
   } finally {
     clearTimeout(timer);
   }

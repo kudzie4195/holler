@@ -8,6 +8,7 @@ import { EN_ACCOUNT } from './en-account';
 import { EN_SAM } from './en-sam';
 import { EN_ALERTS } from './en-alerts';
 import { EN_COVERAGE } from './en-coverage';
+import { EN_ACT } from './en-act';
 
 export const en = {
   // ---- language names (shown in the Settings picker, always in their own language) ----
@@ -1514,6 +1515,8 @@ export const en = {
   ...EN_ALERTS,
   // Round 43: the coverage map (/coverage) and the links to it (lib/i18n/en-coverage.ts).
   ...EN_COVERAGE,
+  // Round 44: acting on a card (lib/i18n/en-act.ts).
+  ...EN_ACT,
 } as const;
 
 export type DictKey = keyof typeof en;

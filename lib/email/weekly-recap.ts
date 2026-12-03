@@ -36,6 +36,7 @@ import { memberTimeZone, wallClock } from './member-time';
 import { signUnsubscribeToken } from './token';
 import { RECAP_ACTIONS, recapLink, type RecapAction, type RecapAnswer } from './recap-token';
 import { EMAIL_COLORS as C, EMAIL_FONTS as F, EMAIL_STYLE as S, cardTableHtml, digestDarkModeCss, wrapOpen, WRAP_CLOSE } from './theme';
+import { readActResults, type ActResults } from '@/lib/act/results';
 
 const DAY_MS = 86_400_000;
 export const RECAP_DAYS = 7;
@@ -176,6 +177,11 @@ export interface RecapRenderOptions {
   trialDays?: number;
   /** The member already chose recap only: the footer offers every alert again instead. */
   recapOnly: boolean;
+  /**
+   * Round 44 (HOLLER_ACT_ON_CARD, lib/act/results.ts): "Your results this month" from the member's own answers. Absent (switch off, or no
+   * answer this month): no line, and the recap is exactly what it was.
+   */
+  results?: ActResults | null;
 }
 
 const ts = (size: number, color: string, extra = '') => `font-family:${F.body};font-size:${size}px;line-height:1.5;color:${color};${extra}`;
@@ -198,6 +204,22 @@ export function renderRecap(o: RecapRenderOptions): Rendered {
   const tiles = counts
     .map((c) => `<td class="h-quote" style="background:${C.paper};border-radius:8px;padding:10px 12px;vertical-align:top;width:33%"><div class="h-head" style="${ts(22, C.ink, 'font-weight:700')}">${c.count}</div><div class="h-meta" style="${ts(12, C.muted)}">${escapeHtml(label(c.group, c.count))}</div></td>`)
     .join('<td style="width:8px;font-size:0">&nbsp;</td>');
+  // Round 44: the member's own results this month (only when they gave at least one answer).
+  const r = o.results ?? null;
+  const resultTiles: Array<[number, string]> = r
+    ? [
+        [r.onIt, t(lang, 'act.recap.on_it')],
+        [r.quotes, t(lang, 'act.recap.quotes')],
+        [r.jobs, r.amountUsd > 0 ? t(lang, 'act.recap.jobs_amount', { amount: formatMoney(r.amountUsd) }) : t(lang, 'act.recap.jobs')],
+      ]
+    : [];
+  const resultsHtml = r
+    ? `<div class="h-head" style="${ts(15, C.ink, 'font-weight:700;margin:0 0 8px 0')}">${escapeHtml(t(lang, 'act.recap.h'))}</div>` +
+      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 6px 0;border-collapse:separate"><tr>${resultTiles
+        .map(([n, l]) => `<td class="h-quote" style="background:${C.paper};border-radius:8px;padding:10px 12px;vertical-align:top;width:33%"><div class="h-head" style="${ts(22, C.ink, 'font-weight:700')}">${n}</div><div class="h-meta" style="${ts(12, C.muted)}">${escapeHtml(l)}</div></td>`)
+        .join('<td style="width:8px;font-size:0">&nbsp;</td>')}</tr></table>` +
+      `<div class="h-meta" style="${ts(12, C.muted, 'margin:0 0 14px 0')}">${escapeHtml(t(lang, 'act.recap.note'))}</div>`
+    : '';
   const picksHtml = picks
     .map((p, i) =>
       `<div role="listitem" style="margin:0 0 10px 0">${cardTableHtml(
@@ -220,6 +242,7 @@ export function renderRecap(o: RecapRenderOptions): Rendered {
     `<p class="h-link" style="margin:0 0 6px 0;${S.eyebrow}">${escapeHtml(eyebrow)}</p>` +
     `<h1 class="h-h1" style="${S.h1};font-size:23px;margin:0 0 12px 0">${escapeHtml(h1)}</h1>` +
     (tiles ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 14px 0;border-collapse:separate"><tr>${tiles}</tr></table>` : '') +
+    resultsHtml +
     (picks.length ? `<div class="h-head" style="${ts(15, C.ink, 'font-weight:700;margin:0 0 8px 0')}">${escapeHtml(t(lang, 'recap.first.h'))}</div><div role="list" style="margin:0;padding:0">${picksHtml}</div>` : '') +
     `<p style="margin:6px 0 0 0"><a class="h-link" href="${escapeHtml(o.appUrl)}" style="${S.link};font-size:15px">${escapeHtml(t(lang, 'email.open_feed'))}</a></p>` +
     fbHtml +
@@ -233,6 +256,7 @@ export function renderRecap(o: RecapRenderOptions): Rendered {
   const text =
     `${eyebrow}\n\n${h1}\n\n` +
     (counts.length ? counts.map((c) => `${c.count} ${label(c.group, c.count)}`).join(' · ') + '\n\n' : '') +
+    (r ? `${t(lang, 'act.recap.h')}\n${resultTiles.map(([n, l]) => `${n} ${l}`).join(' · ')}\n${t(lang, 'act.recap.note')}\n\n` : '') +
     (picks.length ? `${t(lang, 'recap.first.h')}\n\n` + picks.map((p, i) => `${i + 1}. ${pickLabel(p.kind)}\n${p.title}\n${p.body ? `${p.body}\n` : ''}${p.linkLabel}: ${p.href}`).join('\n\n') + '\n\n' : '') +
     `${t(lang, 'email.open_feed')}: ${o.appUrl}\n\n` +
     `${t(lang, 'recap.fb.q')}\n` +
@@ -271,6 +295,8 @@ export interface RecapDeps {
   >;
   cap: number;
   outOfTime: () => boolean;
+  /** Round 44: HOLLER_ACT_ON_CARD is on (the results line). Absent: off. */
+  act?: boolean;
 }
 
 export interface RecapCounts {
@@ -460,6 +486,7 @@ export async function sendWeeklyRecaps(deps: RecapDeps): Promise<RecapCounts> {
       const unsubscribeUrl = `${deps.siteUrl}/api/cron/notify/unsubscribe?t=${encodeURIComponent(signUnsubscribeToken(p.user_id, deps.secret))}`;
       const links = Object.fromEntries(RECAP_ACTIONS.map((a) => [a, recapLink(deps.siteUrl, a, p.user_id, deps.secret, deps.now)])) as Record<RecapAction, string>;
       const created = p.created_at ? Date.parse(p.created_at) : NaN;
+      const results = deps.act ? await readActResults(deps.db, p.user_id, deps.now, memberTimeZone(p.state)) : null;
       const mail = renderRecap({
         businessName: p.business_name,
         rows,
@@ -473,6 +500,7 @@ export async function sendWeeklyRecaps(deps: RecapDeps): Promise<RecapCounts> {
         trialDay: trialDayOf(p, deps.now, TRIAL_DAYS),
         trialDays: TRIAL_DAYS,
         recapOnly: p.alert_mode === 'recap_only',
+        ...(results ? { results } : {}),
       });
       const res = await deps.send({
         to,
