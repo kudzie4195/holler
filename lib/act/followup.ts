@@ -227,7 +227,9 @@ export async function runActFollowUps(args: { db: Db; now: Date; dry: boolean; s
     const byUser = new Map<string, typeof cands>();
     // Newest first inside each member's list: at most ACT_EMAIL_MAX a week, the freshest cards first.
     for (const c of cands.sort((x, y) => y.dueAt - x.dueAt)) byUser.set(c.m.user_id, [...(byUser.get(c.m.user_id) ?? []), c]);
-    const userIds = [...byUser.keys()].slice(0, MAX_USERS);
+    // Every member with a due card is checked (review 2): members who cannot be emailed or were asked this week are skipped first, and the
+    // cap of MAX_USERS applies to the emails sent, so they can never take the places of members who can be asked.
+    const userIds = [...byUser.keys()];
     counts.users = userIds.length;
     if (userIds.length === 0) return counts;
 
@@ -253,6 +255,7 @@ export async function runActFollowUps(args: { db: Db; now: Date; dry: boolean; s
     }
 
     for (const userId of userIds) {
+      if (counts.emailed >= MAX_USERS) break;
       try {
         const prof = profiles.get(userId);
         if (!prof || !decideNotify(prof, now, 0).ok) {

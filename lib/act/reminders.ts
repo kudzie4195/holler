@@ -72,12 +72,16 @@ export async function readBidReminders(db: Db, userId: string, now: Date, tz: st
   }
 }
 
-/** Marks the reminders as sent (after the email went out). Best effort. */
+/**
+ * Marks the reminders as sent (after the email went out), with the bid's due day: a bid saved before the switch has no row until now, and
+ * the due day is what the follow-up's bids read looks for, so it is asked the day after the due date like any other (review 2 item 1).
+ * Best effort.
+ */
 export async function stampBidReminders(db: Db, userId: string, list: readonly BidReminder[], now: Date): Promise<void> {
   if (list.length === 0) return;
   try {
     await db.from(ACT_TABLE).upsert(
-      list.map((b) => ({ user_id: userId, match_id: b.matchId, signal_id: b.signalId, reminded_at: now.toISOString() })),
+      list.map((b) => ({ user_id: userId, match_id: b.matchId, signal_id: b.signalId, due_on: b.dueDay, reminded_at: now.toISOString() })),
       { onConflict: 'user_id,match_id' },
     );
   } catch {

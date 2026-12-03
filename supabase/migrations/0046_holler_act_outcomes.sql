@@ -56,6 +56,9 @@ create table if not exists public.holler_act_outcomes (
 );
 
 create index if not exists holler_act_outcomes_user_answered_idx on public.holler_act_outcomes (user_id, answered_at);
+-- A table made by an earlier draft of this file (before due_on) gets the column; a no-op otherwise.
+alter table public.holler_act_outcomes add column if not exists due_on date;
+
 -- The follow-up's two candidate reads (lib/act/followup.ts): unanswered, never asked, by "I'm on it" time and by a bid's due day.
 create index if not exists holler_act_outcomes_on_it_idx on public.holler_act_outcomes (on_it_at) where outcome is null and asked_at is null;
 create index if not exists holler_act_outcomes_due_idx on public.holler_act_outcomes (due_on) where outcome is null and asked_at is null;

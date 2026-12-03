@@ -16,7 +16,7 @@ export function makeFake(tables: Record<string, Row[]>, opts: { users?: Record<s
       const rows = (tables[table] ??= []);
       const filters: Array<(r: Row) => boolean> = [];
       const names: string[] = [];
-      let mode: 'select' | 'update' | 'upsert' = 'select';
+      let mode: 'select' | 'update' | 'upsert' | 'delete' = 'select';
       let patch: Row = {};
       const out: Row[] = [];
       let lim = Infinity;
@@ -35,6 +35,12 @@ export function makeFake(tables: Record<string, Row[]>, opts: { users?: Record<s
           return { data: hit.map((r) => ({ ...r })), error: null };
         }
         if (mode === 'upsert') return { data: out, error: null };
+        if (mode === 'delete') {
+          const hit = rows.filter((r) => filters.every((f) => f(r)));
+          for (const r of hit) rows.splice(rows.indexOf(r), 1);
+          writes.push({ table, op: 'delete', payload: null, filters: names });
+          return { data: null, error: null };
+        }
         let res = rows.filter((r) => filters.every((f) => f(r)));
         if (orders.length)
           res = [...res].sort((a, b) => {
@@ -61,6 +67,7 @@ export function makeFake(tables: Record<string, Row[]>, opts: { users?: Record<s
         range: (from: number, to: number) => (names.push(`range ${from}-${to}`), (offset = from), (lim = to - from + 1), q),
         maybeSingle: () => ((single = true), q),
         update: (p: Row) => ((mode = 'update'), (patch = p), q),
+        delete: () => ((mode = 'delete'), q),
         upsert: (p: Row | Row[], o: { onConflict?: string; ignoreDuplicates?: boolean } = {}) => {
           mode = 'upsert';
           const list = Array.isArray(p) ? p : [p];

@@ -4,8 +4,10 @@
  * the match is the member's own (app/app/actions.ts with the member's RLS client) or holds a signed link (app/api/act/outcome).
  *
  * "Got the job" is also written to the existing feedback table (holler_signal_feedback: led_to_work, with the amount when one is given), so
- * the owner's conversion view keeps counting jobs. That row is never rewritten away from led_to_work (review P1-1: moving it back to useful
- * re-opened the old "Did you get work?" follow-up), and an answer with no amount never erases an amount stored earlier (review P2-4).
+ * the owner's conversion view keeps counting jobs, and an answer with no amount never erases an amount stored earlier (review P2-4). When
+ * the member takes "Got the job" back (a later answer from the card that is not a job), that led_to_work row is deleted, so a retracted job
+ * stops counting (review 2 item 2). It is deleted rather than moved back to useful, which would re-open the old "Did you get work?" ask
+ * if the switch were ever turned off (review P1-1).
  *
  * Every function here fails soft: before 0046 a read gives nothing and a write says 'not_ready'. Nothing throws.
  */
@@ -87,14 +89,16 @@ export async function saveOutcome(
     );
     if (up.error) return actTableMissing(up.error) ? 'not_ready' : 'failed';
     // The existing feedback row (best effort: the answer above is already saved). Only ever towards led_to_work, never away from it.
-    if (a.outcome === 'job') {
-      try {
+    try {
+      if (a.outcome === 'job') {
         await admin
           .from('holler_signal_feedback')
           .upsert({ user_id: a.userId, signal_id: signalId, verdict: 'led_to_work', ...(valueUsd !== null ? { job_value_usd: valueUsd } : {}) }, { onConflict: 'user_id,signal_id' });
-      } catch {
-        // the answer stands
+      } else if (before === 'job') {
+        await admin.from('holler_signal_feedback').delete().eq('user_id', a.userId).eq('signal_id', signalId).eq('verdict', 'led_to_work');
       }
+    } catch {
+      // the answer stands
     }
     return 'recorded';
   } catch {

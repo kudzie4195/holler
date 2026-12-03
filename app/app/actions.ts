@@ -5,7 +5,7 @@ import { getUser } from '@/lib/auth/session';
 import { replyStates, type ReplyState } from '@/lib/requests/service';
 import { saveFeedback } from '@/lib/feedback/service';
 import { actOnCardEnabled } from '@/lib/act/switch';
-import { markOnIt, saveOutcome } from '@/lib/act/outcome';
+import { loadOutcomes, markOnIt, saveOutcome } from '@/lib/act/outcome';
 import { actKindOf, bidDueDay } from '@/lib/act/next-step';
 
 const STATUSES = ['new', 'saved', 'done', 'dismissed'] as const;
@@ -104,7 +104,15 @@ export async function submitOutcome(
   try {
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const r = await saveOutcome(createAdminClient(), { userId: user.id, matchId, signalId, outcome, valueUsd, via: 'feed', now: new Date(), replace: true });
-    if (r === 'recorded' || r === 'already') return { ok: true, outcome, valueUsd: outcome === 'job' && typeof valueUsd === 'number' ? valueUsd : null };
+    if (r === 'recorded' || r === 'already') {
+      // "Got the job" with no amount keeps an amount stored earlier (lib/act/outcome.ts): the card shows the one that is stored.
+      let stored: number | null = outcome === 'job' && typeof valueUsd === 'number' ? valueUsd : null;
+      if (outcome === 'job' && stored === null) {
+        const got = (await loadOutcomes(supabase, user.id, [matchId])).get(matchId);
+        stored = got?.outcome === 'job' ? got.valueUsd : null;
+      }
+      return { ok: true, outcome, valueUsd: stored };
+    }
     return { ok: false, error: r === 'invalid' ? 'invalid' : r === 'not_ready' ? 'not_ready' : 'failed' };
   } catch {
     return { ok: false, error: 'failed' };

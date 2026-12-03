@@ -45,13 +45,18 @@ describe('saveOutcome', () => {
     expect(await saveOutcome(db, { ...email, userId: 'u2', outcome: 'job' })).toBe('none');
   });
 
-  it('"Got the job" also writes led_to_work with the amount; another answer later never rewrites it (review P1-1)', async () => {
-    const db = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [] });
+  it('"Got the job" also writes led_to_work with the amount; taking it back deletes that row, never moving it to useful (review 2)', async () => {
+    const db = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [{ user_id: 'u2', signal_id: 70, verdict: 'led_to_work', job_value_usd: 50 }] });
     await saveOutcome(db, { ...base, outcome: 'job', valueUsd: 1200 });
-    expect(db.tables.holler_signal_feedback).toEqual([{ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 1200 }]);
+    expect(db.tables.holler_signal_feedback[1]).toEqual({ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 1200 });
     await saveOutcome(db, { ...base, outcome: 'quote' });
-    expect(db.tables.holler_signal_feedback[0]).toEqual({ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 1200 });
-    expect(db.writes.filter((w: { table: string }) => w.table === 'holler_signal_feedback')).toHaveLength(1);
+    // Only this member's row goes; another member's job on the same record stays.
+    expect(db.tables.holler_signal_feedback).toEqual([{ user_id: 'u2', signal_id: 70, verdict: 'led_to_work', job_value_usd: 50 }]);
+    expect(db.writes.some((w: { op: string; payload: unknown }) => w.op === 'update')).toBe(false);
+    // A quote after a quote (no job before) deletes nothing.
+    const n = db.writes.length;
+    await saveOutcome(db, { ...base, outcome: 'no_luck' });
+    expect(db.writes.slice(n).some((w: { op: string; table: string }) => w.table === 'holler_signal_feedback')).toBe(false);
     // A quote never touches a feedback row that is not led_to_work.
     const db2 = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [{ user_id: 'u1', signal_id: 70, verdict: 'not_relevant', job_value_usd: null }] });
     await saveOutcome(db2, { ...base, outcome: 'quote' });
@@ -158,6 +163,15 @@ describe('server actions with the switch on', () => {
     expect(await actions.submitOutcome(41, 'job', 500)).toEqual({ ok: true, outcome: 'job', valueUsd: 500 });
     expect(admin.tables.holler_act_outcomes[0]).toMatchObject({ match_id: 41, outcome: 'job', value_usd: 500, answered_via: 'feed' });
     expect(await actions.submitOutcome(41, 'maybe')).toEqual({ ok: false, error: 'invalid' });
+  });
+
+  it('submitOutcome with "Got the job" and no amount returns the amount that is stored (review 2)', async () => {
+    const { actions, member, admin } = await load([{ id: 41, user_id: 'u1', signal_id: 70 }]);
+    admin.tables.holler_act_outcomes.push({ user_id: 'u1', match_id: 41, signal_id: 70, outcome: 'job', value_usd: 900 });
+    // The member's own client reads their row (RLS select own); here both fakes share the table.
+    member.tables.holler_act_outcomes = admin.tables.holler_act_outcomes;
+    expect(await actions.submitOutcome(41, 'job', null)).toEqual({ ok: true, outcome: 'job', valueUsd: 900 });
+    expect(await actions.submitOutcome(41, 'quote', null)).toEqual({ ok: true, outcome: 'quote', valueUsd: null });
   });
 
   it('switch off: submitOutcome refuses and writes nothing', async () => {
