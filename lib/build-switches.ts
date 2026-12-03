@@ -24,7 +24,9 @@
  */
 // Round 35: HOLLER_PW_RULES_ENABLED (lib/signals/pw-switch.ts): the pw card reason line (brief.ts) and the sign-up hint (profile-form.tsx) run in the browser.
 // Round 41: HOLLER_CARTO_COVERAGE_ENABLED (lib/signals/carto-coverage-switch.ts): read when capabilities.ts loads (CITY_FEEDS), a shared module.
-export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED'] as const;
+// Round 45: HOLLER_NYC_HEAT_LIVE and HOLLER_DC_311_LIVE (lib/signals/launch-switches.ts): read when the dataset configs and lead-rules.ts load,
+// shared modules (capabilities.ts CITY_FEEDS, the feed card's labels).
+export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED', 'HOLLER_NYC_HEAT_LIVE', 'HOLLER_DC_311_LIVE'] as const;
 
 export type InlinedSwitch = (typeof INLINED_SWITCHES)[number];
 
@@ -66,6 +68,9 @@ export const OTHER_SWITCHES: Readonly<Record<string, SwitchReading>> = {
   HOLLER_LOOKUP_DRY_RUN: 'on-words', // lib/enrich/business-lookup.ts lookupSettings
   HOLLER_PREVIEW_FIXTURES: 'one-raw', // lib/seo/home-live.ts previewFixturesEnabled
   REVENUECAT_ALLOW_SANDBOX: 'one', // lib/storebilling/revenuecat.ts
+  // Round 45: named by the round 45 brief (not HOLLER_..._ENABLED); both inlined (INLINED_SWITCHES above).
+  HOLLER_NYC_HEAT_LIVE: 'on-words', // lib/signals/launch-switches.ts nycHeatLive
+  HOLLER_DC_311_LIVE: 'on-words', // lib/signals/launch-switches.ts dc311Live
 };
 
 /** An on/off switch name: HOLLER_<WORDS>_ENABLED, or one of OTHER_SWITCHES. Nothing else may be inlined into the bundles. */

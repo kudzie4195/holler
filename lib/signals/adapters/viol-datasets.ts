@@ -1,5 +1,7 @@
 import type { CategoryRule, SocrataDataset } from './socrata-datasets';
 import type { ArcgisDataset } from './arcgis-datasets';
+import { NYC_HPD_HEAT_SOURCE } from '@/lib/signals/hpd-orders';
+import { NYC_HEAT_LIVE_FLAG, dc311Live, nycHeatLive } from '@/lib/signals/launch-switches';
 
 /**
  * ROUND 20 VIOL: code-violation and building-problem 311 feeds for metros that lacked them (New York HPD and rodent findings, Washington DC
@@ -70,6 +72,32 @@ export function montgomeryText(get: (field: string) => string): string {
   return [item, keep].filter(Boolean).join(' | ');
 }
 
+/**
+ * Round 45: Montgomery's uncorrected-violation rule, read in code (keepRow) instead of the server-side `corrected IS NULL` it replaced.
+ * Kept: no corrected date, or a corrected date still in the future. Dropped (and counted, so an all-dropped run says "corrected date
+ * set"): a corrected date today or earlier, or a value that is not a date (fails closed).
+ */
+export function montgomeryUncorrected(get: (field: string) => string, now: number = Date.now()): boolean {
+  const c = get('corrected').trim();
+  if (!c) return true;
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(c);
+  const t = m ? Date.parse(`${m[1]}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) && t > now;
+}
+
+/**
+ * Round 45 (HOLLER_NYC_HEAT_LIVE): server-side narrowing of the HPD dataset to heat and hot water orders (Adm. Code 27-2028 to 27-2031 by
+ * section number, or by the order's own words). The adapter re-reads every row (hpd-orders.ts hpdCodeOf) and keeps only codes 'heat' and
+ * 'hot-water' (hpdHeatOnly), so a heating-access order (27-2033) or a water-heater repair the words also match is dropped. Literal SoQL.
+ */
+export const HPD_HEAT_WHERE = [
+  "violationstatus = 'Open'",
+  "class IN ('B','C')",
+  `(${['27-2028', '27-2029', '27-2030', '27-2031'].map((n) => `novdescription like '%${n}%'`).concat(
+    ['PROVIDE HEAT', 'ADEQUATE HEAT', 'SUFFICIENT HEAT', 'SUPPLY OF HEAT', 'HOT WATER'].map((w) => `upper(novdescription) like '%${w}%'`),
+  ).join(' OR ')})`,
+].join(' AND ');
+
 export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
   // ---- New York --------------------------------------------------------------------------------------------------------------------
   {
@@ -81,6 +109,19 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
     lookbackOverride: 2, maxPages: 6, windowForwardDays: 0, cadenceMinutes: 360, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: D(NYC, 'wvxf-dwi5'), fieldSource: 'assumed',
     note: 'ON PROBATION (round 20 VIOL). HPD Housing Maintenance Code Violations, "updated daily", last modified 2026-11-17 [O]. Columns from HPD\'s own data dictionary [O]; their SODA spelling (lower case, no spaces) and latitude/longitude are [A]. Classes B (hazardous) and C (immediately hazardous) only: class A includes paperwork orders ("FILE ANNUAL BEDBUG REPORT") and I is informational. NOVDescription is the order number\'s fixed text plus a location tail ("AT NORTH WALL IN THE BATHROOM LOCATED AT APT 2A"): classified, never printed. Apartment and Story are never requested. About 7,000 B and C violations a week [A]: 2 day window, 6 pages; a full last page is reported as "row cap reached".',
+  },
+  {
+    // Round 45: HPD heat and hot water orders as a LIVE source behind HOLLER_NYC_HEAT_LIVE (default off: probation, never fetched).
+    id: NYC_HPD_HEAT_SOURCE, city: 'New York City', state: 'NY', tz: 'America/New_York', domain: NYC, datasetId: 'wvxf-dwi5',
+    label: 'New York City open data: HPD heat and hot water orders',
+    kind: 'civic', subtype: 'violation', idField: 'violationid', dateField: 'novissueddate', latField: 'latitude', lonField: 'longitude',
+    titleFields: ['novdescription'], textFields: ['novdescription'], freeTextFields: ['novdescription'], summaryFields: ['currentstatus'], extraRules: HPD_EXTRA_RULES,
+    hpdOrders: true, hpdHeatOnly: true, keepFields: ['class'],
+    addressFields: ['housenumber', 'streetname'], zipField: 'zip', strictAddress: true, addressRule: 'nyc',
+    extraWhere: HPD_HEAT_WHERE,
+    lookbackOverride: 3, windowForwardDays: 0, cadenceMinutes: 360, verified: true, probation: !nycHeatLive(), selectOnly: true, flag: NYC_HEAT_LIVE_FLAG,
+    verifiedUrl: D(NYC, 'wvxf-dwi5'), fieldSource: 'sourced',
+    note: 'Round 45, behind HOLLER_NYC_HEAT_LIVE (off: on probation and never fetched; on: LIVE, read when the configs load, so set it before a deploy). The HPD dataset of socrata-nyc-hpd-violations (which stays on probation), narrowed to open class B and C heat and hot water orders (HPD_HEAT_WHERE). Every column read here is one socrata-nyc-hpd-violations has returned in production since 2026-11-24 (1,500 samples, data.hpd present since 2026-11-30). Each row is kept only when its order is a heat or hot water order (hpdHeatOnly) and tagged with ONE trade: heat hvac, hot water plumbing. Labels: lead-rules.ts nyc-hpd-per-building (the first heat or hot water order at a building in a heating season is a heads-up, any other is feed only). Location: the block (New York rule), never a house number, an apartment or a story (Apartment and Story are never requested; the order text, which can name an apartment, is classified and never printed). selectOnly keeps the column allow-list.',
   },
   {
     id: 'socrata-nyc-rodent-violations', city: 'New York City', state: 'NY', tz: 'America/New_York', domain: NYC, datasetId: 'p937-wjvj',
@@ -103,10 +144,12 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
     kind: 'civic', subtype: 'violation', idField: 'violation_id', dateField: 'inspection_date', latField: 'latitude', lonField: 'longitude',
     titleFields: ['item', 'condition'], textFields: ['item', 'condition'], textOf: montgomeryText, summaryFields: ['condition'],
     addressFields: ['street_address'], zipField: 'zip_code', strictAddress: true,
-    extraWhere: 'corrected IS NULL',
+    // Round 45: `corrected IS NULL` returned no row at all since the 2026-12-01 remap while the dataset's newest inspection_date (2026-11-24)
+    // was inside the 30 day window: the filter dropped every row. The rule is now read in code (montgomeryUncorrected).
+    keepRow: montgomeryUncorrected, keepFields: ['corrected'], keepRuleWhy: 'corrected date set',
     lookbackOverride: 30, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: D(MONTGOMERY, 'k9nj-z35d'), fieldSource: 'sourced',
-    note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). Montgomery County MD "Housing Code Violations", rowsUpdatedAt 2026-11-15 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/k9nj-z35d.json, 32 columns) [O]: violation_id (number), inspection_date (calendar_date; was the guessed date_inspected, which the portal refused), corrected (calendar_date; the old date_corrected does not exist), item, condition, street_address, zip_code, latitude, longitude. There is no violation_category column (dropped from the summary). unit_number and location_description are never requested; the dataset has no owner or person-name column [O]. A violation appears once per linked service request (same violation_id): duplicates collapse on the external id. Some rows carry latitude/longitude "0": those are read as no coordinates (the county anchor places them). Uncorrected violations only (corrected IS NULL): a "No Violations Observed" visit is marked corrected the same day. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
+    note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). Montgomery County MD "Housing Code Violations", rowsUpdatedAt 2026-11-15 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/k9nj-z35d.json, 32 columns) [O]: violation_id (number), inspection_date (calendar_date; was the guessed date_inspected, which the portal refused), corrected (calendar_date; the old date_corrected does not exist), item, condition, street_address, zip_code, latitude, longitude. There is no violation_category column (dropped from the summary). unit_number and location_description are never requested; the dataset has no owner or person-name column [O]. A violation appears once per linked service request (same violation_id): duplicates collapse on the external id. Some rows carry latitude/longitude "0": those are read as no coordinates (the county anchor places them). Uncorrected violations only (round 45: read in code by montgomeryUncorrected, not by a server filter; the server filter corrected IS NULL matched nothing in the window): a "No Violations Observed" visit is marked corrected the same day. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
   },
 ];
 
@@ -127,7 +170,9 @@ export const VIOL_ARCGIS_DATASETS: ArcgisDataset[] = [
     titleFields: ['SERVICECODEDESCRIPTION'], textFields: ['SERVICECODEDESCRIPTION', 'SERVICETYPECODEDESCRIPTION'],
     summaryFields: ['SERVICECODEDESCRIPTION', 'SERVICEORDERSTATUS'], zipField: 'ZIPCODE',
     extraWhere: DC_311_TYPE_WHERE,
-    lookbackOverride: 2, windowForwardDays: 0, cadenceMinutes: 180, verified: true, probation: true, schemaUnverified: true,
+    // Round 45: HOLLER_DC_311_LIVE takes it off probation (read when the configs load). Its labels: lead-rules.ts SOURCE_DEFAULTS context
+    // and rule dc-311-city-work; only a request on PRIVATE property (soon-private-property-311, act-private-graffiti) reaches a member.
+    lookbackOverride: 2, windowForwardDays: 0, cadenceMinutes: 180, verified: true, probation: !dc311Live(), schemaUnverified: true,
     verifiedUrl: M(DC_311_LAYER), checkedOn: CHECKED, fieldSource: 'assumed',
     note: 'ON PROBATION (round 20 VIOL). DC 311 "All Service Requests - Last 90 Days", MapServer layer 13 (a rolling layer: no yearly swap). Field names [O] from the 2026 layer (21) of the same service; that layer 13 has the same names is [A] (the service says it matches the current fiscal year layer). INSPECTORNAME (staff) and DETAILS (resident free text) are never requested. Request types were not read [A]: most are city work (rodent baiting, bulk pickup, dumping), which the current 311 rules leave as context; only types that name a building problem reach a member. 311 summaries carry no address.',
   },

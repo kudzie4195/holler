@@ -25,7 +25,8 @@ import {
 import { carriedTrades, permitLabelsOf, routeFor, routeKindsOf, summaryParts, type RouteKind } from './permit-routing';
 import { jobValueOf } from './permit-value';
 import { ruleChoice, type RuleChoices } from './rule-choices';
-import { HPD_SOURCE, hpdFactsOf } from './hpd-orders';
+import { HPD_SOURCE, NYC_HPD_HEAT_SOURCE, hpdFactsOf } from './hpd-orders';
+import { dc311Live, nycHeatLive } from './launch-switches';
 import { isSoleSourceSetAside, samLabelsEnabled } from './sam-labels-switch';
 import { businessTagFixEnabled } from './mapping/business-flag';
 import { weatherFactsOf, type WeatherFacts } from './weather-hazard';
@@ -597,6 +598,17 @@ export const RULES: readonly LabelRule[] = [
 
   // ---- 311: named requests (lines 6 to 12). Every other 311 request is city work: the 311 sources default to context (line 10). ---------
   {
+    // Round 45 (HOLLER_DC_311_LIVE): DC 311 types that say the city does the work. Measured in 1,283 samples (2026-11-23 to 12-03):
+    // "Vacant Lot - Public Property Only" (5) and "Grass Mowing Services Missed (DGS)" (3, the city's own mowing). Listed first so no later
+    // 311 rule can make them an alert. Illegal Dumping, DC Health Rodent & Vector Control and Graffiti Removal are context by SOURCE_DEFAULTS.
+    id: 'dc-311-city-work',
+    label: 'context',
+    subtypes: ['311'],
+    sources: ['arcgis-dc-311'],
+    title: /\bpublic property\b|\(dgs\)/i,
+    why: 'DC 311: a request the record itself marks as public property or the city\'s own mowing (DGS) is city work.',
+  },
+  {
     id: 'ctx-graffiti-cleaning',
     label: 'context',
     subtypes: ['311'],
@@ -709,7 +721,8 @@ export const RULES: readonly LabelRule[] = [
     // NYC HPD (lib/signals/hpd-orders.ts; PROPOSED_RULES nyc-hpd-per-building, reviewed in LAUNCH.md "Round 20 violations").
     id: 'nyc-hpd-per-building',
     label: 'market_insight',
-    sources: [HPD_SOURCE],
+    // Round 45: the live heat-only source (HOLLER_NYC_HEAT_LIVE) carries only heat and hot water codes, each tagged with its own trade.
+    sources: [HPD_SOURCE, NYC_HPD_HEAT_SOURCE],
     subtypes: ['violation'],
     pick: (s, t) => hpdLabel(s, t),
     why: 'NYC HPD: heat (HVAC) and hot water (plumbing) get one heads-up per building per heating season; an apartment\'s order, a class B building-wide order, a heating-access order and an order whose location is not stated are feed only; a class C building-wide order keeps the violation rules below (one card per building per trade per day), painting at most a heads-up, never urgent without a known trade.',
@@ -1281,6 +1294,9 @@ export const SOURCE_DEFAULTS: Readonly<Record<string, OpportunityLabel>> = {
   'socrata-kansascity-311': 'context',
   'socrata-cambridge-311': 'context',
   'socrata-oakland-311': 'context',
+  // Round 45: DC 311 (arcgis-dc-311), live only while HOLLER_DC_311_LIVE is on (read when the configs load, like its probation flag). City
+  // work by default, like every 311 source. Off: no entry, exactly as before (it is on probation and pending, lib/signals/probation.ts).
+  ...(dc311Live() ? { 'arcgis-dc-311': 'context' as const } : {}),
   // Code violations (act_now: an owner has been told to fix something)
   'socrata-chicago-violations': 'act_now',
   'socrata-austin-violations': 'act_now',
@@ -1304,6 +1320,10 @@ export const SOURCE_DEFAULTS: Readonly<Record<string, OpportunityLabel>> = {
   'carto-phl-permits': 'coming_soon',
   'carto-phl-violations': 'act_now',
   'carto-phl-business': 'coming_soon',
+  // Round 45: NYC HPD heat and hot water orders (socrata-nyc-hpd-heat), live only while HOLLER_NYC_HEAT_LIVE is on. Rule nyc-hpd-per-building
+  // decides every row first (a heads-up for the first order at a building in a heating season, else feed only); this default is never read.
+  // Off: no entry (on probation and pending). Arlington County VA permits (odata-arlingtonva-permits) stay pending: coming_soon at promotion.
+  ...(nycHeatLive() ? { 'socrata-nyc-hpd-heat': 'market_insight' as const } : {}),
   // Washington certificates of occupancy (lib/signals/adapters/next-datasets.ts), LIVE since 2026-12-01: a new occupant is a heads-up.
   'arcgis-dc-occupancy-permits': 'coming_soon',
   // Federal contracts and big events

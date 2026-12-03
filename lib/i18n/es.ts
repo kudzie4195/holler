@@ -902,6 +902,9 @@ export const es: Record<DictKey, string> = {
   'srcl.type.sales_permits': 'permisos nuevos de impuesto sobre las ventas',
   'srcl.type.liquor_pending': 'solicitudes pendientes de licencia de bebidas alcohólicas',
   'srcl.type.liquor': 'licencias de bebidas alcohólicas de restaurantes',
+  'srcl.type.hpd_heat': 'órdenes de calefacción y agua caliente de HPD',
+  // Round 45: the Arlington County notice in Spanish, with the required English sentence kept word for word.
+  'srcl.attr.arlingtonva': 'Usamos la API de datos del Condado de Arlington, que no respalda ni certifica este uso. Arlington County Data API was used for this purpose, but it is not endorsed or certified by Arlington County.',
   'srcl.fixed.html-houston-permits': 'Ciudad de Houston: informe semanal de permisos',
   'srcl.fixed.nws': 'Alertas del Servicio Meteorológico Nacional',
   'srcl.fixed.spc': 'Reportes de tormenta del Centro de Predicción de Tormentas de NOAA',

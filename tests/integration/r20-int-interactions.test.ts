@@ -73,8 +73,8 @@ describe('1. probation holds for every new id of every round 20 branch', () => {
     // The union, exactly: round 19's eleven, VIOL's five, SALES' four; round 21 adds NEXT's ten and WATCH's twelve registered pages
     // (tests/integration/r21-int-interactions.test.ts).
     const pw = Object.keys(WATCH_PROPOSED_LABELS);
-    expect(PROBATION_SOURCE_IDS.size).toBe(9 /* round 19's 11 less the two Philadelphia feeds live since 2026-12-01 */ + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length + pw.length + 1 /* round 41 carto-phl-311 */);
-    expect(new Set(LABEL_PENDING_INTEGRATION)).toEqual(new Set([...[...COVERAGE_R19_SOURCES, ...VIOL_R20_SOURCES, ...NEXT_R20_SOURCES].map((s) => s.id), ...pw, 'carto-phl-311']));
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 /* round 19's 11 less the two Philadelphia feeds live since 2026-12-01 */ + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length + pw.length + 1 /* round 41 carto-phl-311 */ + 2 /* round 45, switches off: socrata-nyc-hpd-heat, odata-arlingtonva-permits */);
+    expect(new Set(LABEL_PENDING_INTEGRATION)).toEqual(new Set([...[...COVERAGE_R19_SOURCES, ...VIOL_R20_SOURCES, ...NEXT_R20_SOURCES].map((s) => s.id), ...pw, 'carto-phl-311', 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat']));
   });
 
   it('samples table present: one scan of all nine writes samples only (real ids and probation flags, records with an address and a business)', async () => {

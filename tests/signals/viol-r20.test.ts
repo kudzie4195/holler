@@ -173,7 +173,8 @@ describe('round 20 VIOL sources are declared on probation, like round 19 coverag
       expect(LABEL_PENDING_INTEGRATION, id).toContain(id);
       expect(PROBATION_SOURCE_IDS.has(id), id).toBe(true);
     }
-    expect([...VIOL_SOCRATA_DATASETS, ...VIOL_ARCGIS_DATASETS].map((d) => d.id).sort()).toEqual([...IDS].sort());
+    // Round 45 adds socrata-nyc-hpd-heat to the same file (the HPD dataset, heat only, live behind HOLLER_NYC_HEAT_LIVE).
+    expect([...VIOL_SOCRATA_DATASETS, ...VIOL_ARCGIS_DATASETS].map((d) => d.id).filter((id) => id !== 'socrata-nyc-hpd-heat').sort()).toEqual([...IDS].sort());
   });
 
   it('metros listing: NYC feeds under New York, Montgomery County and DC 311 under Washington DC, NSD under Phoenix', () => {
@@ -316,7 +317,9 @@ describe('queries ask only for configured columns (no person column is ever down
     expect(w).toContain("novissueddate > '2026-11-20T07:00:00'"); // two days back, New York wall clock
     expect(HPD.maxPages).toBe(6);
     expect(buildSocrataQuery(RODENT, NOW).get('$where')).toContain("upper(result) like '%RAT%'");
-    expect(buildSocrataQuery(MONT, NOW).get('$where')).toContain('(corrected IS NULL)');
+    // Round 45: the uncorrected rule is read in code (montgomeryUncorrected); the server filter matched no row.
+    expect(buildSocrataQuery(MONT, NOW).get('$where')).not.toContain('corrected IS NULL');
+    expect(MONT.keepFields).toContain('corrected');
   });
 });
 

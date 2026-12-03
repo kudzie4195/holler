@@ -259,7 +259,8 @@ describe('label audit cases (table-driven)', () => {
       if (r) used.add(r.id);
     }
     // decided by an ingest mark or a location, tested in tests/signals/rules-audit.test.ts (nyc-hpd-per-building: tests/signals/hpd-per-building.test.ts)
-    for (const id of ['ctx-undeliverable', 'closed-case', 'heat-per-building', 'stage-finished-downstream', 'nyc-hpd-per-building']) used.add(id);
+    // dc-311-city-work: the DC 311 source is live only with HOLLER_DC_311_LIVE (tests/signals/launch-r45.test.ts runs its cases).
+    for (const id of ['ctx-undeliverable', 'closed-case', 'heat-per-building', 'stage-finished-downstream', 'nyc-hpd-per-building', 'dc-311-city-work']) used.add(id);
     const unused = RULES.map((r) => r.id).filter((id) => !used.has(id));
     expect(unused).toEqual([]);
   });
@@ -316,12 +317,14 @@ describe('the label is pure and deterministic', () => {
     const src = readFileSync('lib/signals/lead-rules.ts', 'utf8');
     const imports = [...src.matchAll(/^import [^;]*? from '([^']+)'/gm)].map((m) => m[1]);
     // each of these is pure too: no server import, no clock (permit-routing.ts: tests/signals/permit-routing.test.ts; the others below)
-    expect(imports).toEqual(['./categories', './carry', './permit-routing', './permit-value', './rule-choices', './hpd-orders', './sam-labels-switch', './mapping/business-flag', './weather-hazard', './pw-switch']);
+    expect(imports).toEqual(['./categories', './carry', './permit-routing', './permit-value', './rule-choices', './hpd-orders', './launch-switches', './sam-labels-switch', './mapping/business-flag', './weather-hazard', './pw-switch']);
     // NYC HPD notes (round 20 per-building rule): no imports at all.
     expect(readFileSync('lib/signals/hpd-orders.ts', 'utf8')).not.toMatch(/^import /m);
     // round 33: the licence switch reader has no imports at all (round 35: nor has the pw switch reader)
     expect(readFileSync('lib/signals/mapping/business-flag.ts', 'utf8')).not.toMatch(/^import /m);
     expect(readFileSync('lib/signals/pw-switch.ts', 'utf8')).not.toMatch(/^import /m);
+    // round 45: nor has the launch switch reader (HOLLER_NYC_HEAT_LIVE, HOLLER_DC_311_LIVE)
+    expect(readFileSync('lib/signals/launch-switches.ts', 'utf8')).not.toMatch(/^import /m);
     // Round 33: weather-hazard.ts reads HOLLER_HAIL_ROUTING_ENABLED at call time (hailRoutingEnabled); nothing else in it is impure.
     for (const f of ['carry', 'rule-choices', 'permit-value', 'sam-labels-switch', 'weather-hazard']) {
       const dep = readFileSync(`lib/signals/${f}.ts`, 'utf8');

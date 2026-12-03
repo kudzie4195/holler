@@ -6,6 +6,8 @@ import { CARTO_DATASETS } from './adapters/carto-datasets';
 import { SALES_DATASETS } from './adapters/sales-datasets';
 import { HOUSTON_PERMITS_DS } from './adapters/houston-permits-config';
 import { PAGE_WATCH_DATASETS } from './adapters/page-watch-datasets';
+import { ARLINGTONVA_PERMITS_DS } from './adapters/odata-arlingtonva-config';
+import { nycHeatLive } from './launch-switches';
 
 const PAGE_WATCH_IDS: ReadonlySet<string> = new Set(PAGE_WATCH_DATASETS.map((d) => d.id));
 
@@ -16,7 +18,7 @@ const PAGE_WATCH_IDS: ReadonlySet<string> = new Set(PAGE_WATCH_DATASETS.map((d) 
  * owner instead of silently storing nothing. Pure: rows in, rows out.
  */
 
-export type ProbationPlatform = 'socrata' | 'arcgis' | 'carto' | 'html' | 'page-watch';
+export type ProbationPlatform = 'socrata' | 'arcgis' | 'carto' | 'html' | 'page-watch' | 'odata';
 
 /** One source added by round 19 COVERAGE: where it is, what it can carry, and how sure the schema is (COVERAGE-research.md tags). */
 export interface CoverageSource {
@@ -144,6 +146,14 @@ export const NEXT_R20_SOURCES: readonly CoverageSource[] = [
 export const LAUNCH_R41_SOURCES: readonly string[] = ['carto-phl-311'];
 
 /**
+ * Round 45: Arlington County, Virginia permits (lib/signals/adapters/odata-arlingtonva.ts), on probation, fetched only while
+ * HOLLER_ARLINGTONVA_PERMITS_ENABLED is on. It gets a SOURCE_DEFAULTS label (coming_soon, like every permit feed) only at promotion.
+ */
+export const LAUNCH_R45_SOURCES: readonly string[] = [ARLINGTONVA_PERMITS_DS.id];
+/** Round 45: NYC HPD heat (socrata-nyc-hpd-heat) is pending only while HOLLER_NYC_HEAT_LIVE is off (on: live, with a SOURCE_DEFAULTS entry). */
+export const NYC_HEAT_PENDING: readonly string[] = nycHeatLive() ? [] : ['socrata-nyc-hpd-heat'];
+
+/**
  * Sources that are registered but have no SOURCE_DEFAULTS entry yet, because lib/signals/lead-rules.ts belongs to another unit this round.
  * tests/signals/lead-rules.test.ts lets ONLY these ids, and only while they are on probation, go without an entry (they reach no member,
  * so no label is ever computed for them). At integration: add each id with COVERAGE_R19_SOURCES[].label to SOURCE_DEFAULTS.
@@ -153,6 +163,8 @@ export const LABEL_PENDING_INTEGRATION: readonly string[] = [
   ...VIOL_R20_SOURCES.map((s) => s.id),
   ...NEXT_R20_SOURCES.map((s) => s.id),
   ...LAUNCH_R41_SOURCES,
+  ...LAUNCH_R45_SOURCES,
+  ...NYC_HEAT_PENDING,
   // Round 20 page watch: proposed labels in lib/signals/proposed-labels.ts (urgent when due 3+ days out, else heads-up), not yet in lead-rules.ts.
   ...PAGE_WATCH_DATASETS.filter((d) => d.verified && d.probation).map((d) => d.id),
 ];
@@ -237,6 +249,7 @@ const PROMOTE_FILE: Record<ProbationPlatform, string> = {
   arcgis: 'lib/signals/adapters/coverage-datasets.ts',
   carto: 'lib/signals/adapters/carto-datasets.ts and buildCartoAdapter (lib/signals/adapters/carto.ts)',
   html: 'lib/signals/adapters/houston-permits.ts (HOUSTON_PERMITS_DS and buildHoustonPermitsAdapter)',
+  odata: 'lib/signals/adapters/odata-arlingtonva.ts (BASE and buildArlingtonVaAdapter)',
 };
 
 /** Round 20 NEXT: where a NEXT_R20_SOURCES entry is promoted. */
@@ -248,6 +261,7 @@ function platformOf(id: string): ProbationPlatform | null {
   if (id.startsWith('arcgis-')) return 'arcgis';
   if (id.startsWith('carto-')) return 'carto';
   if (id.startsWith('html-')) return 'html';
+  if (id.startsWith('odata-')) return 'odata';
   return null;
 }
 
@@ -349,7 +363,11 @@ export function monitoredSourceIds(adapters: ReadonlyArray<{ id: string; probati
  * paid lookup. It is independent of the contact gate (alert_hold): neither rule reads or relaxes the other.
  */
 export const PROBATION_SOURCE_IDS: ReadonlySet<string> = new Set(
-  [...SOCRATA_DATASETS, ...ARCGIS_DATASETS, ...CARTO_DATASETS, ...SALES_DATASETS, HOUSTON_PERMITS_DS, ...PAGE_WATCH_DATASETS.filter((d) => d.verified)].filter((d) => d.probation === true).map((d) => d.id),
+  [
+    ...SOCRATA_DATASETS, ...ARCGIS_DATASETS, ...CARTO_DATASETS, ...SALES_DATASETS, HOUSTON_PERMITS_DS, ...PAGE_WATCH_DATASETS.filter((d) => d.verified),
+    // Round 45: Arlington County VA permits, always on probation.
+    ARLINGTONVA_PERMITS_DS,
+  ].filter((d) => d.probation === true).map((d) => d.id),
 );
 
 /** True when the record's source is on probation. Source ids are exact (no case folding). */

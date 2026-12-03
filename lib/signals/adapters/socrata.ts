@@ -16,6 +16,7 @@ import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-re
 import { cleanAddress } from '@/lib/contacts/sanitize';
 import { nycBlockAddress, nycBuildingAddress, nameBeforeStreet } from './nyc-address';
 import { hpdCodeOf, isSeasonCode } from '@/lib/signals/hpd-orders';
+import { NYC_HEAT_LIVE_FLAG, nycHeatLive } from '@/lib/signals/launch-switches';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildingRefOf, isWholeBuildingHeat } from '@/lib/signals/building-ref';
 import { nycWholeBuildingContact, site311Contact } from '@/lib/signals/site-311';
@@ -537,6 +538,12 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
         report.keptOut = (report.keptOut ?? 0) + 1;
         continue;
       }
+      // Round 45 (HOLLER_NYC_HEAT_LIVE): the heat-only HPD source keeps heat and hot water orders and nothing else.
+      const heatOnlyCode = ds.hpdOrders && ds.hpdHeatOnly ? hpdCodeOf(s(row, 'class'), s(row, 'novdescription')) : null;
+      if (ds.hpdOrders && ds.hpdHeatOnly && !isSeasonCode(heatOnlyCode)) {
+        report.keptOut = (report.keptOut ?? 0) + 1;
+        continue;
+      }
       // Round 33 (same switch): a business licence whose own coordinates or ZIP lie outside the dataset's area is not placed in its city.
       if (businessTagFix && ds.subtype === 'business' && outsideAreaGuard(row, ds)) {
         report.keptOut = (report.keptOut ?? 0) + 1;
@@ -550,7 +557,11 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
       if (seen.has(externalId)) continue;
 
       const permitClass = ds.subtype === 'permit' ? classifyPermitRow(ds, (f) => s(row, f)) : null;
-      const classified = permitClass ? { categories: permitClass.categories, severity: 1 as Severity } : categorize(ds, text, { businessTagFix });
+      const classified = permitClass
+        ? { categories: permitClass.categories, severity: 1 as Severity }
+        : isSeasonCode(heatOnlyCode)
+          ? { categories: [heatOnlyCode === 'heat' ? 'hvac' : 'plumbing'] as CategoryId[], severity: 1 as Severity }
+          : categorize(ds, text, { businessTagFix });
       // Round 20 (NEXT): a certificate of occupancy is a heads-up for the trades that work on a finished, newly occupied building.
       const categories = ds.occupancy && ds.subtype === 'permit' ? [...new Set([...classified.categories, ...OCCUPANCY_TRADES])] : classified.categories;
       const severity = classified.severity;
@@ -847,6 +858,9 @@ const LABEL_SUFFIX: Record<SocrataDataset['subtype'], string> = {
   'event-permit': 'special event permits',
 };
 
+/** Round 45: the reader of each default-off switch a Socrata dataset can name (SocrataDataset.flag). An unknown name is off. */
+const SOCRATA_FLAG_READERS: Record<string, () => boolean> = { [NYC_HEAT_LIVE_FLAG]: () => nycHeatLive() };
+
 export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
   const label = ds.label ?? `${ds.city} open data: ${LABEL_SUFFIX[ds.subtype]}`;
   return {
@@ -855,6 +869,8 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
     kind: ds.kind,
     cadenceMinutes: ds.cadenceMinutes,
     ...(ds.probation ? { probation: true } : {}),
+    // Round 45: a dataset behind a default-off switch (lib/signals/launch-switches.ts) is fetched only while it is on.
+    ...(ds.flag ? { enabled: SOCRATA_FLAG_READERS[ds.flag] ?? (() => false), flag: ds.flag } : {}),
     access: 'open-data-api',
     apiEndpoint: `https://${ds.domain}/resource/${ds.datasetId}.json`,
     sourceUrl: datasetPageUrl(ds),
@@ -943,7 +959,8 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
             ctx.log(`error: parsed 0 of ${report.rows} rows, shape may have changed (${ds.id})`);
           } else if (report.keptOut && report.keptOut === report.shapeOk) {
             // Review fix P1-1: every row was dropped by the keep rule (organisation type, NAICS, new-business flag): said as such.
-            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, all dropped by the keep rule`) : `${ds.id}: ${report.rows} rows read, all dropped by the keep rule`);
+            const why = ds.keepRuleWhy ? ` (${ds.keepRuleWhy})` : '';
+            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, all dropped by the keep rule${why}`) : `${ds.id}: ${report.rows} rows read, all dropped by the keep rule${why}`);
           } else if (report.tooOld && report.tooOld === report.shapeOk) {
             // Review P2-D: every row is older than the age limit (a republished dataset, or a feed that stopped): broken, not quiet.
             ctx.log(`error: ${ds.id}: no rows in the last ${ds.maxRecordAgeDays} days: newest is ${(report.newestTooOld ?? '').slice(0, 10)} (${report.rows} rows read)`);

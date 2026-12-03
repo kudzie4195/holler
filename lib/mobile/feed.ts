@@ -26,6 +26,7 @@ import { VALUE_SELECT, jobValueOf } from '@/lib/signals/permit-value';
 import { STAGE_SELECT } from '@/lib/signals/stage';
 import { WEATHER_SELECT, weatherCardFields, weatherFactsOf } from '@/lib/signals/weather-hazard';
 import { FEED_PAGE_SIZE, type AlertDto, type BriefDto, type ContactDto, type MatchStatus } from './types';
+import { sourceAttribution } from '@/lib/signals/source-attribution';
 
 /**
  * The member's alerts for the app, built the way the web feed (app/app/page.tsx) builds them: the member's own matches read with
@@ -188,6 +189,8 @@ function briefDto(s: SignalRow, label: OpportunityLabel, deps: BuildDeps): Brief
     valueLine: b.valueLine,
     ...(b.stageLine ? { stageLine: b.stageLine } : {}),
     ...(b.alertLine ? { alertLine: b.alertLine } : {}),
+    // Round 45: the notice a source's terms require (Arlington County, VA). Absent for every other source (additive).
+    ...(sourceAttribution(s.source) ? { attribution: sourceAttribution(s.source) as string } : {}),
   };
 }
 

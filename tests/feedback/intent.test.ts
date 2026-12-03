@@ -55,6 +55,7 @@ const FIXED: Record<string, Intent> = {
   'carto-phl-sales': 'demand',
   'arcgis-miamidade-sales': 'demand',
   'html-houston-permits': 'spending', // Round 20 NEXT: the Houston permit report page reader (kind permit), not in the dataset tables
+  'odata-arlingtonva-permits': 'spending', // Round 45: Arlington County VA permits (kind permit), a dedicated OData adapter
 };
 
 const datasets = new Map<string, { subtype: string; kind: string }>([

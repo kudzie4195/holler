@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Card } from '@/components/card';
 import { timeAgo } from '@/components/format';
 import { sourceLabel } from '@/components/signal-meta';
+import { sourceAttribution } from '@/lib/signals/source-attribution';
 import { getProfile } from '@/lib/auth/session';
 import { distanceFrom, groupItems, placeLine, safeUrl } from '@/lib/check/group';
 import { CHECK_RADIUS_LABEL } from '@/lib/check/scope';
@@ -99,6 +100,7 @@ export function EmptyFeedView({ data, now, recent }: { data: EmptyFeedData; now:
                             <>Public source: {sourceLabel(it.source)}</>
                           )}
                         </p>
+                        {sourceAttribution(it.source) ? <p className="mt-1 text-sm text-muted">{sourceAttribution(it.source)}</p> : null}
                       </Card>
                     </li>
                   );

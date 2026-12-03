@@ -6,6 +6,7 @@ import { fmtItemTime } from '@/lib/seo/view';
 import { FamilyMark, H2, Ledger, linkClass, type Family } from './ui';
 import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
 import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
+import { sourceAttribution } from '@/lib/signals/source-attribution';
 
 /**
  * Round 21 final review P3: business sources whose summary ends with the premises address (round 20 NEXT `premises`). The two-line clamp
@@ -70,6 +71,7 @@ export function ItemRow({ item, ask, asOf }: { item: SectionItem; ask: boolean; 
           )}
         </span>
       </p>
+      {sourceAttribution(item.source) ? <p className="mt-1 text-sm text-muted">{sourceAttribution(item.source)}</p> : null}
     </li>
   );
 }

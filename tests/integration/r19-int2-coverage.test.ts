@@ -286,6 +286,9 @@ describe('7. metros and the label exemption', () => {
       ...Object.fromEntries(NEXT_R20_SOURCES.map((s) => [s.id, s.metro])),
       // Round 41: Philadelphia 311 (lib/signals/probation.ts LAUNCH_R41_SOURCES).
       'carto-phl-311': 'philadelphia',
+      // Round 45 (switches off): NYC HPD heat (probation until HOLLER_NYC_HEAT_LIVE) and Arlington County, Virginia permits.
+      'socrata-nyc-hpd-heat': 'new-york',
+      'odata-arlingtonva-permits': 'washington-dc',
     };
     for (const [id, metro] of Object.entries(want)) expect(places.get(id), id).toBe(metro);
     // Round 20 page watch: its own probation ids (PW_REGISTERED, exact ids) sit under their metros too (tests/signals/page-watch/adapter.test.ts).
@@ -296,7 +299,7 @@ describe('7. metros and the label exemption', () => {
   it('the eight ids have no label yet and are exempt only while on probation', () => {
     // Round 20 VIOL and NEXT add their probation sources to the exemption (no SOURCE_DEFAULTS entry this round; proposals in lib/signals/proposed-labels.ts);
     // round 20 page watch adds its registered pages (PW_REGISTERED, exact ids).
-    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_R20_SOURCES.map((s) => s.id), 'carto-phl-311' /* round 41 */].sort());
+    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_R20_SOURCES.map((s) => s.id), 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */].sort());
     expect([...LABEL_PENDING_INTEGRATION].filter((id) => PW_REGISTERED.has(id)).sort()).toEqual([...PW_REGISTERED].sort());
     for (const id of IDS) {
       expect(SOURCE_DEFAULTS[id], id).toBeUndefined();

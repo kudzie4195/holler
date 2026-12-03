@@ -9,7 +9,7 @@ import { ruleChoice } from './rule-choices';
 export { HEAT_MARK, hasHeatMark, withHeatMark };
 import type { SignalRowInput } from './store';
 import { BUILDING_REF_RE, HEAT_SOURCE, buildingRefOf, isWholeBuildingHeat, onPrivacyGrid } from './building-ref';
-import { HPD_SEASON_NOTES, HPD_SOURCE, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, seasonStartIso, withHpdNotes, type SeasonRow } from './hpd-orders';
+import { HPD_SEASON_NOTES, HPD_SOURCES, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, seasonStartIso, withHpdNotes, type SeasonRow } from './hpd-orders';
 
 /**
  * Two counts across records that a single record cannot see, decided ONCE when a row is stored (lib/signals/run.ts calls markRepeats right
@@ -387,11 +387,13 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
   let spcRepeats = 0;
   let visitFollowers = 0;
 
-  // NYC HPD orders (point 4 of the file comment).
+  // NYC HPD orders (point 4 of the file comment). Round 45: each HPD source (the probation one and the live heat-only one behind
+  // HOLLER_NYC_HEAT_LIVE) is marked from its OWN stored rows, one after the other; a write carries one source, so this is one read.
   let hpdSeasonFirsts = 0;
-  if (out.some((r) => r.source === HPD_SOURCE)) {
+  for (const hpdSource of HPD_SOURCES) {
+    if (!out.some((r) => r.source === hpdSource)) continue;
     const seasonRows = out.flatMap((r) => {
-      const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+      const code = r.source === hpdSource ? r.data?.hpd : null;
       const building = isSeasonCode(code) ? buildingKeyOf(r) : null;
       const season = isSeasonCode(code) ? heatingSeasonOf(r.occurredAt) : null;
       return isSeasonCode(code) && building && season && Number.isFinite(ms(r.occurredAt))
@@ -407,7 +409,7 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
           db
             .from('holler_signals')
             .select('external_id, lat, lon, occurred_at, summary, bref:data->>bref, hpd:data->>hpd')
-            .eq('source', HPD_SOURCE)
+            .eq('source', hpdSource)
             .in('data->>hpd', ['heat', 'hot-water'])
             .gte('occurred_at', from)
             .order('occurred_at', { ascending: false })
@@ -427,9 +429,9 @@ export async function markRepeats(db: Db, rowsIn: SignalRowInput[]): Promise<Mar
         logs.push(`hpd heat per building: stored orders not read (${why(e)}); no heat or hot water order gets a card this scan`);
       }
     }
-    hpdSeasonFirsts = firsts.size;
+    hpdSeasonFirsts += firsts.size;
     out = out.map((r) => {
-      const code = r.source === HPD_SOURCE ? r.data?.hpd : null;
+      const code = r.source === hpdSource ? r.data?.hpd : null;
       return isHpdCode(code) ? { ...r, summary: withHpdNotes(r.summary, code, firsts.has(r.externalId)) } : r;
     });
   }

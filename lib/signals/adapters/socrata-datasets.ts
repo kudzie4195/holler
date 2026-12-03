@@ -105,6 +105,19 @@ export interface SocrataDataset {
   verified: boolean;
   /** Probation: the adapter built from this config keeps its rows in holler_source_samples only (Adapter.probation) and is not listed as live anywhere. */
   probation?: boolean;
+  /**
+   * Round 45: a default-off switch (lib/signals/launch-switches.ts). The adapter is fetched only while the switch is on (Adapter.enabled,
+   * read at call time); off, the scan reports it as skipped with the switch's name.
+   */
+  flag?: string;
+  /**
+   * Round 45 (HOLLER_NYC_HEAT_LIVE), with hpdOrders: keep ONLY heat and hot water orders (data.hpd 'heat' or 'hot-water'; any other order is
+   * dropped by the keep rule and counted as such) and tag each with its own trade only (heat: hvac, hot water: plumbing), whatever else the
+   * order text names.
+   */
+  hpdHeatOnly?: true;
+  /** Round 45: a few words that say what the keep rule drops, added to the "all dropped by the keep rule" note ("corrected date set"). */
+  keepRuleWhy?: string;
   verifiedUrl: string;
   fieldSource: 'sourced' | 'assumed';
   note?: string;

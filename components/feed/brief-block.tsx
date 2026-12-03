@@ -1,6 +1,7 @@
 import type { CardBrief } from '@/lib/signals/brief';
 import { cardBriefLang } from '@/lib/signals/brief-i18n';
 import { t, type Lang } from '@/lib/i18n';
+import { sourceAttribution } from '@/lib/signals/source-attribution';
 import type { OpportunityLabel } from '@/lib/signals/lead-rules';
 
 /** What the block needs from a feed item. Everything is already on FeedItem. */
@@ -116,6 +117,12 @@ export function BriefBlock({ item, lang = 'en', hideNext = false }: { item: Brie
           </>
         ) : null}
       </p>
+      {/* Round 45: a source whose terms require a notice (Arlington County, VA) shows it under its source line. Null for every other source. */}
+      {sourceAttribution(item.source, lang) ? (
+        <p className={ROW} data-testid="brief-attribution">
+          {sourceAttribution(item.source, lang)}
+        </p>
+      ) : null}
       <p className={ROW} data-testid="brief-uncertain">
         <span className="font-semibold">{`${t(lang, 'brief.h.uncertain')}: `}</span>
         {b.uncertain}
