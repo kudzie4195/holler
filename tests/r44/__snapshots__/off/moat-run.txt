@@ -1,0 +1,78 @@
+{
+ "counts": {
+  "dry": false,
+  "candidates": 3,
+  "users": 2,
+  "emailed": 1,
+  "emailed_alerts": 2,
+  "feed_only_asks": 1,
+  "skipped_gap": 0,
+  "skipped_ineligible": 1,
+  "send_failed": 0,
+  "failed": 0
+ },
+ "sent": [
+  {
+   "to": "u1@example.test",
+   "subject": "Did any of these alerts turn into work?",
+   "html": "<div style=\"font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;max-width:560px;margin:0 auto;padding:16px;color:#14201A;background:#F5F4EF;line-height:1.5\"><div style=\"background:#1E3A2C;border-radius:10px 10px 0 0;padding:14px 24px;line-height:30px\"><img src=\"https://localholler.com/email-mark.png\" width=\"30\" height=\"30\" alt=\"\" style=\"display:inline-block;width:30px;height:30px;border:0;border-radius:6px;vertical-align:middle;margin:0 10px 0 0\"><span style=\"font-family:'HelveticaNeue-CondensedBold','Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,Arial,sans-serif;font-size:26px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em;line-height:30px;vertical-align:middle;color:#F5F4EF\">HOLLER</span></div><div style=\"background:#FFFFFF;border:1px solid #DEDCD2;border-top:0;border-radius:0 0 10px 10px;padding:24px 20px\"><p style=\"margin:0 0 6px 0;font-family:'JetBrains Mono', Menlo, Consolas, monospace;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#2E5A41\">Holler for Acme Roofing</p><h1 style=\"font-family:'HelveticaNeue-CondensedBold','Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,Arial,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:0.01em;line-height:1.15;text-wrap:balance;color:#14201A;font-size:24px;margin:0 0 16px 0\">Did any of these alerts turn into work?</h1><p>About a week ago you marked the alerts below as useful, and we would like to know how they turned out. Did any of them turn into work? Tap Yes or No under each one. It takes a few seconds per alert, and you do not need to log in or know your password to answer. Your answers help us learn which kinds of alerts pay off for people in your trade.</p><ul style=\"margin:16px 0;padding:0\"><li style=\"margin:0 0 20px 0;padding:0;list-style:none\"><div style=\"font-size:13px;color:#5B635D\">Weather alert | Marietta, GA | 12 days ago</div><div style=\"font-size:16px;font-weight:600;margin:2px 0 10px 0\">Storm 1</div><a href=\"https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwxfHllczoxNzk3NjgxNjAwMDAw.l4QG9iNXjMK3AZsqX_wbRIiB38H2XmPLFf3W0y_d07o\" style=\"background:#1E3A2C;color:#F5F4EF;text-decoration:none;padding:13px 22px;line-height:18px;font-size:16px;min-height:44px;box-sizing:border-box;border-radius:10px;display:inline-block;font-weight:600;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;margin-right:8px\">Yes</a><a href=\"https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwxfG5vOjE3OTc2ODE2MDAwMDA.GiaycGN_F-tZp6P69JYisuUGUlgizbEawCrkF2J5JBc\" style=\"background:#FFFFFF;color:#14201A;text-decoration:none;padding:12px 22px;line-height:18px;font-size:16px;min-height:44px;box-sizing:border-box;border-radius:10px;display:inline-block;font-weight:600;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;border:1px solid #7C847E\">No</a></li><li style=\"margin:0 0 20px 0;padding:0;list-style:none\"><div style=\"font-size:13px;color:#5B635D\">Building permit | Austin, TX | 12 days ago</div><div style=\"font-size:16px;font-weight:600;margin:2px 0 10px 0\">New construction permit in Austin</div><a href=\"https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwyfHllczoxNzk3NjgxNjAwMDAw.omiULirUgV47mQ_1UmvnpibO2hYdxGZ_LI5B2yhhzt4\" style=\"background:#1E3A2C;color:#F5F4EF;text-decoration:none;padding:13px 22px;line-height:18px;font-size:16px;min-height:44px;box-sizing:border-box;border-radius:10px;display:inline-block;font-weight:600;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;margin-right:8px\">Yes</a><a href=\"https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwyfG5vOjE3OTc2ODE2MDAwMDA.MEesUO_zLqhnIZu4wwmriCYFvxZKYuTAmonB6AJh4Rw\" style=\"background:#FFFFFF;color:#14201A;text-decoration:none;padding:12px 22px;line-height:18px;font-size:16px;min-height:44px;box-sizing:border-box;border-radius:10px;display:inline-block;font-weight:600;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;border:1px solid #7C847E\">No</a></li></ul><p>That is all.</p><p style=\"font-size:13px;color:#5B635D;margin-top:32px\">You get this because email alerts are on for your Holler account. <a href=\"https://example.test/api/cron/notify/unsubscribe?t=dTEudW5zdWI.Rj2usF9u8HJhQZV4UYyKXLQi5Oo-9VVakprWJnzaHGk\" style=\"color:#5B635D\">Turn off email alerts</a>. Questions? <a href=\"mailto:support@localholler.com\" style=\"color:#5B635D\">Contact us</a>.</p></div><p style=\"font-size:13px;color:#5B635D;margin:16px 0 0 0\">Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.</p></div>",
+   "text": "Holler for Acme Roofing\n\nDid any of these alerts turn into work?\n\nAbout a week ago you marked the alerts below as useful, and we would like to know how they turned out. Did any of them turn into work? Tap Yes or No under each one. It takes a few seconds per alert, and you do not need to log in or know your password to answer. Your answers help us learn which kinds of alerts pay off for people in your trade.\n\nWeather alert | Marietta, GA | 12 days ago\nStorm 1\nYes: https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwxfHllczoxNzk3NjgxNjAwMDAw.l4QG9iNXjMK3AZsqX_wbRIiB38H2XmPLFf3W0y_d07o\nNo: https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwxfG5vOjE3OTc2ODE2MDAwMDA.GiaycGN_F-tZp6P69JYisuUGUlgizbEawCrkF2J5JBc\n\nBuilding permit | Austin, TX | 12 days ago\nNew construction permit in Austin\nYes: https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwyfHllczoxNzk3NjgxNjAwMDAw.omiULirUgV47mQ_1UmvnpibO2hYdxGZ_LI5B2yhhzt4\nNo: https://example.test/api/feedback/outcome?t=b3V0Y29tZTp1MXwyfG5vOjE3OTc2ODE2MDAwMDA.MEesUO_zLqhnIZu4wwmriCYFvxZKYuTAmonB6AJh4Rw\n\nThat is all.\n\nYou get this because email alerts are on for your Holler account.\nTurn off email alerts: https://example.test/api/cron/notify/unsubscribe?t=dTEudW5zdWI.Rj2usF9u8HJhQZV4UYyKXLQi5Oo-9VVakprWJnzaHGk\nQuestions? Contact us: support@localholler.com\n\nHoller is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.\n",
+   "headers": {
+    "List-Unsubscribe": "<https://example.test/api/cron/notify/unsubscribe?t=dTEudW5zdWI.Rj2usF9u8HJhQZV4UYyKXLQi5Oo-9VVakprWJnzaHGk>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+   }
+  }
+ ],
+ "writes": [
+  {
+   "table": "holler_outcome_asks",
+   "op": "upsert",
+   "payload": [
+    {
+     "user_id": "u1",
+     "signal_id": 1,
+     "channel": "email",
+     "asked_at": "2026-11-19T12:00:00.000Z"
+    },
+    {
+     "user_id": "u1",
+     "signal_id": 2,
+     "channel": "email",
+     "asked_at": "2026-11-19T12:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "table": "holler_outcome_asks",
+   "op": "upsert",
+   "payload": [
+    {
+     "user_id": "u2",
+     "signal_id": 3,
+     "channel": "feed",
+     "asked_at": "2026-11-19T12:00:00.000Z"
+    }
+   ]
+  }
+ ],
+ "asks": [
+  {
+   "user_id": "u1",
+   "signal_id": 1,
+   "channel": "email",
+   "asked_at": "2026-11-19T12:00:00.000Z"
+  },
+  {
+   "user_id": "u1",
+   "signal_id": 2,
+   "channel": "email",
+   "asked_at": "2026-11-19T12:00:00.000Z"
+  },
+  {
+   "user_id": "u2",
+   "signal_id": 3,
+   "channel": "feed",
+   "asked_at": "2026-11-19T12:00:00.000Z"
+  }
+ ]
+}
