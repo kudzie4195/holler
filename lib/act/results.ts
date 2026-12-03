@@ -5,7 +5,7 @@
  * "This month" starts on the 1st on the member's clock.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { localDay } from '@/lib/email/member-time';
+import { localDay, localHourMs } from '@/lib/email/member-time';
 import { ACT_TABLE, isActOutcome } from './outcome';
 
 type Db = { from(table: string): unknown };
@@ -18,9 +18,10 @@ export interface ActResults {
   amountUsd: number;
 }
 
-/** 00:00 UTC on the 1st of the member's current month (as an ISO string). */
+/** Midnight on the 1st of the member's current month, on the member's clock (as an ISO instant). */
 export function monthStartIso(now: Date, tz: string): string {
-  return `${localDay(now.getTime(), tz).slice(0, 7)}-01T00:00:00.000Z`;
+  const day = Number(localDay(now.getTime(), tz).slice(8, 10));
+  return new Date(localHourMs(now.getTime(), tz, 0, -(day - 1))).toISOString();
 }
 
 /** Pure: the counts from the member's rows. Null when there is no answer in the month. */

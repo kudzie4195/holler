@@ -1,11 +1,12 @@
 /**
- * Round 44 (HOLLER_ACT_ON_CARD): the follow-up for "I'm on it" cards, run by the daily moat cron (app/api/cron/moat) after the existing
- * Useful follow-up, only while the switch is on. It asks the same one question as the Done card ("How did it go?") by email, once per
- * match, and only for a match that is still "I'm on it" (status saved) with no answer:
+ * Round 44 (HOLLER_ACT_ON_CARD): the follow-up for "I'm on it" cards, run by the daily moat cron (app/api/cron/moat) only while the switch
+ * is on (and then in place of the old Useful follow-up: one question, review P1-1). It asks the same one question as the Done card ("How did
+ * it go?") by email, once per match, and only for a match that is still "I'm on it" (status saved) with no answer. The candidates come from
+ * holler_act_outcomes, newest first, by two bounded reads (review P1-3):
  *  - permit, code violation, 311 and storm cards (and any other card with a next step): 7 days after the member tapped "I'm on it"
- *    (holler_act_outcomes.on_it_at). A card saved before the switch has no such time and is not asked;
- *  - bids: the day after the bid's due date (data.dueDate, else expires_at), whether or not on_it_at is known.
- * A card older than the window (37 days after its time) is not asked: a backlog never becomes a flood.
+ *    (on_it_at). A card saved before the switch has no row and is not asked;
+ *  - bids: the day after the bid's due day (due_on, copied from the record when the member tapped "I'm on it").
+ * A card more than 30 days past its time is not asked: a backlog never becomes a flood, and never hides a card that is due now.
  *
  * The ask is claimed first (asked_at is written for exactly the chosen matches, only where it is still empty), then the email goes out; a
  * send that fails clears the claim so the next run can try again. At most 5 cards per email and one email per member per 7 days. Only
@@ -37,7 +38,8 @@ export const ACT_ASK_AFTER_DAYS = 7;
 export const ACT_ASK_WINDOW_DAYS = 37;
 export const ACT_EMAIL_MAX = 5;
 export const ACT_EMAIL_GAP_DAYS = 7;
-const MAX_MATCHES = 2000;
+/** Candidate rows read per run, per read (two reads), newest first: a backlog of old rows can never hide a card that is due now. */
+const MAX_ROWS = 5000;
 const PAGE = 1000;
 const MAX_USERS = 100;
 
@@ -55,10 +57,11 @@ export interface ActFollowUpCounts {
 }
 
 interface ActRow {
+  user_id: string;
   match_id: number;
+  signal_id: number;
   on_it_at: string | null;
-  outcome: string | null;
-  asked_at: string | null;
+  due_on: string | null;
 }
 interface MatchSig {
   id: number;
@@ -83,13 +86,13 @@ interface MatchRow {
 
 /**
  * When the follow-up for one card is due, or null when it never is (no next step, no time to count from). Pure: the tests drive it.
- * Bids: 00:00 UTC the day after the due day. Others: on_it_at + 7 days.
+ * Bids: 00:00 UTC the day after the due day (the row's due_on, else the record's). Others: on_it_at + 7 days.
  */
-export function actAskDueAt(s: Pick<MatchSig, 'source' | 'kind' | 'subtype' | 'title' | 'summary' | 'dueDate' | 'expires_at'>, onItAt: string | null): number | null {
+export function actAskDueAt(s: Pick<MatchSig, 'source' | 'kind' | 'subtype' | 'title' | 'summary' | 'dueDate' | 'expires_at'>, onItAt: string | null, dueOn?: string | null): number | null {
   const kind = actKindOf({ ...s, contacts: null });
   if (!kind) return null;
   if (kind === 'bid') {
-    const day = bidDueDay({ dueDate: s.dueDate, expiresAt: s.expires_at });
+    const day = typeof dueOn === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dueOn) ? dueOn.slice(0, 10) : bidDueDay({ dueDate: s.dueDate, expiresAt: s.expires_at });
     if (day) {
       const due = Date.parse(`${day}T00:00:00Z`);
       return Number.isFinite(due) ? due + DAY : null;
@@ -171,43 +174,59 @@ export async function runActFollowUps(args: { db: Db; now: Date; dry: boolean; s
   const { db, now, dry, siteUrl, secret, send } = args;
   const counts: ActFollowUpCounts = { dry, candidates: 0, users: 0, emailed: 0, emailed_cards: 0, skipped_gap: 0, skipped_ineligible: 0, send_failed: 0, failed: 0 };
   try {
-    // 1. Every "I'm on it" match (oldest first), with the record's public fields. A resident request is never asked about.
+    // 1. The candidates, from holler_act_outcomes only (review P1-3): rows never answered and never asked whose time falls in the window,
+    //    newest first. Bids by their due day (asked the day after it); every other card by its "I'm on it" time (asked 7 days after it).
+    //    Rows outside the window, answered or asked are never read, so a backlog of old saved cards cannot starve a card due now.
+    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const rows: ActRow[] = [];
+    const readRows = async (q: () => ReturnType<Db['from']>) => {
+      for (let from = 0; from < MAX_ROWS; from += PAGE) {
+        const r = await (q() as unknown as { range(a: number, b: number): PromiseLike<{ data: unknown; error: { message: string } | null }> }).range(from, from + PAGE - 1);
+        if (r.error) return r.error;
+        const got = (r.data ?? []) as ActRow[];
+        rows.push(...got);
+        if (got.length === 0) break;
+      }
+      return null;
+    };
+    const cols = 'user_id, match_id, signal_id, on_it_at, due_on';
+    const window = (ACT_ASK_WINDOW_DAYS - ACT_ASK_AFTER_DAYS) * DAY;
+    const e1 = await readRows(() =>
+      db.from(ACT_TABLE).select(cols).is('outcome', null).is('asked_at', null).is('due_on', null).gte('on_it_at', new Date(now.getTime() - ACT_ASK_WINDOW_DAYS * DAY).toISOString()).lte('on_it_at', new Date(now.getTime() - ACT_ASK_AFTER_DAYS * DAY).toISOString()).order('on_it_at', { ascending: false }) as never,
+    );
+    const e2 = e1 ? null : await readRows(() =>
+      db.from(ACT_TABLE).select(cols).is('outcome', null).is('asked_at', null).gte('due_on', day(now.getTime() - DAY - window)).lte('due_on', day(now.getTime() - DAY)).order('due_on', { ascending: false }) as never,
+    );
+    const readErr = e1 ?? e2;
+    if (readErr) {
+      if (actTableMissing(readErr)) return { ...counts, error: 'not_ready' };
+      throw new Error(`act read failed: ${readErr.message}`);
+    }
+    if (rows.length === 0) return counts;
+    const acts = new Map<number, ActRow>(rows.map((a) => [a.match_id, a]));
+    // 2. Their matches (still "I'm on it"), with the record's public fields. A resident request is never asked about.
     const matches: MatchRow[] = [];
-    for (let from = 0; from < MAX_MATCHES; from += PAGE) {
+    for (const ids of chunk([...acts.keys()])) {
       const r = await db
         .from('holler_matches')
         .select('id, user_id, status, signal_id, signal:holler_signals(id, source, kind, subtype:data->>subtype, title, summary, city, state, occurred_at, expires_at, dueDate:data->>dueDate)')
-        .eq('status', 'saved')
-        .order('id', { ascending: true })
-        .range(from, from + PAGE - 1);
+        .in('id', ids)
+        .eq('status', 'saved');
       if (r.error) throw new Error(`matches read failed: ${r.error.message}`);
-      const rows = (r.data ?? []) as unknown as MatchRow[];
-      matches.push(...rows);
-      if (rows.length === 0) break;
-    }
-    if (matches.length === 0) return counts;
-    // 2. Their rows in holler_act_outcomes (on_it_at, an answer, an earlier ask).
-    const acts = new Map<number, ActRow>();
-    for (const ids of chunk(matches.map((m) => m.id))) {
-      const r = await db.from(ACT_TABLE).select('match_id, on_it_at, outcome, asked_at').in('match_id', ids);
-      if (r.error) {
-        if (actTableMissing(r.error)) return { ...counts, error: 'not_ready' };
-        throw new Error(`act read failed: ${r.error.message}`);
-      }
-      for (const a of (r.data ?? []) as unknown as ActRow[]) acts.set(a.match_id, a);
+      matches.push(...((r.data ?? []) as unknown as MatchRow[]));
     }
     const cands: Array<{ m: MatchRow; s: MatchSig; dueAt: number }> = [];
     for (const m of matches) {
       const s = Array.isArray(m.signal) ? m.signal[0] : m.signal;
-      if (!s || m.status !== 'saved' || s.source === HOLLER_REQUEST_SOURCE) continue;
       const a = acts.get(m.id);
-      if (a && (a.outcome || a.asked_at)) continue;
-      const dueAt = actAskDueAt(s, a?.on_it_at ?? null);
+      if (!s || !a || m.status !== 'saved' || a.user_id !== m.user_id || s.source === HOLLER_REQUEST_SOURCE) continue;
+      const dueAt = actAskDueAt(s, a.on_it_at, a.due_on);
       if (actAskNow(dueAt, now)) cands.push({ m, s, dueAt: dueAt as number });
     }
     counts.candidates = cands.length;
     const byUser = new Map<string, typeof cands>();
-    for (const c of cands.sort((x, y) => x.dueAt - y.dueAt)) byUser.set(c.m.user_id, [...(byUser.get(c.m.user_id) ?? []), c]);
+    // Newest first inside each member's list: at most ACT_EMAIL_MAX a week, the freshest cards first.
+    for (const c of cands.sort((x, y) => y.dueAt - x.dueAt)) byUser.set(c.m.user_id, [...(byUser.get(c.m.user_id) ?? []), c]);
     const userIds = [...byUser.keys()].slice(0, MAX_USERS);
     counts.users = userIds.length;
     if (userIds.length === 0) return counts;
@@ -250,14 +269,9 @@ export async function runActFollowUps(args: { db: Db; now: Date; dry: boolean; s
           counts.emailed_cards += chosen.length;
           continue;
         }
-        // Claim: a row for every chosen match (created if the member never tapped "I'm on it" after the switch, as a bid saved before it),
-        // then asked_at only where it is still empty. Only the matches this run claimed are emailed.
+        // Claim: asked_at only where it is still empty and no answer came in since the read (another run, or the member on the card).
+        // Only the matches this run claimed are emailed.
         const stamp = now.toISOString();
-        const missing = chosen.filter((c) => !acts.has(c.m.id));
-        if (missing.length > 0) {
-          const ins = await db.from(ACT_TABLE).upsert(missing.map((c) => ({ user_id: userId, match_id: c.m.id, signal_id: c.m.signal_id })), { onConflict: 'user_id,match_id', ignoreDuplicates: true });
-          if (ins.error) throw new Error(ins.error.message);
-        }
         const claim = await db.from(ACT_TABLE).update({ asked_at: stamp }).eq('user_id', userId).in('match_id', chosen.map((c) => c.m.id)).is('asked_at', null).is('outcome', null).select('match_id');
         if (claim.error) throw new Error(claim.error.message);
         const claimed = new Set(((claim.data ?? []) as Array<{ match_id: number }>).map((r) => r.match_id));
@@ -280,7 +294,7 @@ export async function runActFollowUps(args: { db: Db; now: Date; dry: boolean; s
           source: s.source,
           place: [s.city, s.state].filter(Boolean).join(', ') || null,
           occurredAt: s.occurred_at,
-          dueDay: actKindOf({ ...s, contacts: null }) === 'bid' ? bidDueDay({ dueDate: s.dueDate, expiresAt: s.expires_at }) : null,
+          dueDay: actKindOf({ ...s, contacts: null }) === 'bid' ? (acts.get(m.id)?.due_on?.slice(0, 10) ?? bidDueDay({ dueDate: s.dueDate, expiresAt: s.expires_at })) : null,
           links: Object.fromEntries(ACT_OUTCOMES.map((a) => [a, actLink(siteUrl, a, userId, m.id, secret, now, lang)])) as Record<ActOutcome, string>,
         }));
         const unsubscribeUrl = `${siteUrl}/api/cron/notify/unsubscribe?t=${encodeURIComponent(signUnsubscribeToken(userId, secret))}`;

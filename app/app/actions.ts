@@ -6,6 +6,7 @@ import { replyStates, type ReplyState } from '@/lib/requests/service';
 import { saveFeedback } from '@/lib/feedback/service';
 import { actOnCardEnabled } from '@/lib/act/switch';
 import { markOnIt, saveOutcome } from '@/lib/act/outcome';
+import { actKindOf, bidDueDay } from '@/lib/act/next-step';
 
 const STATUSES = ['new', 'saved', 'done', 'dismissed'] as const;
 type Status = (typeof STATUSES)[number];
@@ -63,8 +64,17 @@ async function setMatchStatusAct(matchId: number, status: Status): Promise<{ ok:
   if (!row) return { ok: false };
   if (status === 'saved' && typeof row.signal_id === 'number') {
     try {
+      // A bid's due day, from the member's own record (RLS), so the follow-up can find it by due day (lib/act/followup.ts).
+      let dueOn: string | null = null;
+      const { data: sig } = await supabase
+        .from('holler_signals')
+        .select('source, kind, subtype:data->>subtype, title, summary, expires_at, dueDate:data->>dueDate, deadline:data->>deadline')
+        .eq('id', row.signal_id)
+        .maybeSingle();
+      const s = sig as { source: string; kind: string; subtype?: string | null; title: string; summary?: string | null; expires_at?: string | null; dueDate?: string | null; deadline?: string | null } | null;
+      if (s && actKindOf({ ...s, contacts: null }) === 'bid') dueOn = bidDueDay({ dueDate: s.dueDate, deadline: s.deadline, expiresAt: s.expires_at });
       const { createAdminClient } = await import('@/lib/supabase/admin');
-      await markOnIt(createAdminClient(), { userId: user.id, matchId, signalId: row.signal_id, now: new Date() });
+      await markOnIt(createAdminClient(), { userId: user.id, matchId, signalId: row.signal_id, now: new Date(), dueOn });
     } catch {
       // the status is saved; only the follow-up timing is lost
     }

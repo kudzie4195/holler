@@ -54,6 +54,8 @@ export interface HangerAct {
   trade?: string;
   /** True for a code violation or 311 card: the footer names public city records, not building permits. */
   records?: boolean;
+  /** The block and trade in each card language: switching the card's language switches them too, until the member edits the field. */
+  byLang?: Record<Lang, { block?: string; trade?: string }>;
 }
 
 /** The printed card's sentences, filled. Exported for tests. */
@@ -79,6 +81,14 @@ export function DoorHanger({ lang, initialBusiness = '', storm = false, act }: {
   const [withStorm, setWithStorm] = useState(storm);
   const [block, setBlock] = useState(act?.block ?? '');
   const [trade, setTrade] = useState(act?.trade ?? '');
+  const [edited, setEdited] = useState({ block: false, trade: false });
+  function pickLang(l: Lang) {
+    setCardLang(l);
+    const words = act?.byLang?.[l];
+    if (!words) return;
+    if (!edited.block) setBlock(words.block ?? '');
+    if (!edited.trade) setTrade(words.trade ?? '');
+  }
   const lines = hangerLines(cardLang, business, phone, withStorm, act ? { block, trade, records: act.records } : undefined);
 
   return (
@@ -104,8 +114,8 @@ export function DoorHanger({ lang, initialBusiness = '', storm = false, act }: {
         />
         {act ? (
           <>
-            <Input label={t(lang, 'act.hanger.block')} value={block} maxLength={80} onChange={(e) => setBlock(e.target.value)} />
-            <Input label={t(lang, 'act.hanger.trade')} value={trade} maxLength={40} onChange={(e) => setTrade(e.target.value)} />
+            <Input label={t(lang, 'act.hanger.block')} value={block} maxLength={80} onChange={(e) => (setBlock(e.target.value), setEdited((x) => ({ ...x, block: true })))} />
+            <Input label={t(lang, 'act.hanger.trade')} value={trade} maxLength={40} onChange={(e) => (setTrade(e.target.value), setEdited((x) => ({ ...x, trade: true })))} />
             <p className="text-sm text-muted sm:col-span-2">{t(lang, 'act.hanger.phone_hint')}</p>
           </>
         ) : null}
@@ -114,7 +124,7 @@ export function DoorHanger({ lang, initialBusiness = '', storm = false, act }: {
           <div className="flex gap-4">
             {(['en', 'es'] as const).map((l) => (
               <label key={l} className="inline-flex min-h-11 items-center gap-2 text-ink">
-                <input type="radio" name="hanger-lang" value={l} checked={cardLang === l} onChange={() => setCardLang(l)} />
+                <input type="radio" name="hanger-lang" value={l} checked={cardLang === l} onChange={() => (act ? pickLang(l) : setCardLang(l))} />
                 {t(l, `lang.${l}`)}
               </label>
             ))}

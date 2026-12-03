@@ -1,11 +1,12 @@
 // Round 44 (HOLLER_ACT_ON_CARD): with the switch off, the app feed, the alert emails, the recap, the follow-up cron, the door hanger page
 // and the database writes are byte-for-byte what they were. The snapshot files under __snapshots__/off were written by this test against
 // untouched main at 653eb3a (before any round 44 change) and are committed as they came out. A change to any of them fails here.
-import { createElement } from 'react';
+// Review P2-2: every test goes through a real entry point (the notify route, the feed page app/app/page.tsx, the moat cron route, the
+// server actions, the door hanger page), and each one fails when the switch is forced on (checked by hand: see the PR notes).
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { loadFixtures, PROFILES, runNotify, type RunLog, type ScenarioProfile } from '../email/r40-harness';
-import { makeDb } from '../moat/fakedb';
+import { renderAppPage, runMoatRoute } from './page-harness';
 
 vi.mock('server-only', () => ({}));
 
@@ -46,20 +47,28 @@ describe('r44 off: the notify run (alert v2 and the Monday recap on) is unchange
     await expect(serialize(log)).toMatchFileSnapshot('./__snapshots__/off/notify-monday-recap.txt');
   });
 
-  it('switches all unset (legacy digest)', async () => {
-    const log = await runNotify({ matches: [...fx.a, ...fx.d], profiles: [PROFILES.a, PROFILES.d], now: fx.now, contacts: fx.contacts });
+  it('legacy digest (cards v2 off) with the Monday recap on', async () => {
+    const log = await runNotify({
+      matches: [...fx.a, ...fx.d],
+      profiles: [{ ...PROFILES.a, last_notified_at: '2026-11-29T21:00:00Z' }, PROFILES.d, { ...PROFILES.c, last_notified_at: '2026-11-29T21:00:00Z' }],
+      now: '2026-11-30T13:20:00.000Z',
+      env: { HOLLER_WEEKLY_RECAP: '1' },
+      contacts: fx.contacts,
+      recapMatches: fx.c,
+    });
     await expect(serialize(log)).toMatchFileSnapshot('./__snapshots__/off/notify-legacy.txt');
   });
 });
 
 describe('r44 off: the daily follow-up cron is unchanged', () => {
-  it('runMoat: one emailed member, one feed-only member, saved matches present', async () => {
-    const { runMoat } = await import('@/lib/moat/run');
+  it('the moat cron route: one emailed member, one feed-only member, saved matches present', async () => {
     const NOW = new Date('2026-11-19T12:00:00Z');
     const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
     const prof = (user_id: string, over: Record<string, unknown> = {}) => ({ user_id, business_name: 'Acme Roofing', alert_email: true, subscription_status: 'active', trial_ends_at: null, last_notified_at: daysAgo(1), email_verified_at: daysAgo(30), created_at: daysAgo(40), ...over });
-    const db = makeDb(
-      {
+    const run = await runMoatRoute({
+      now: NOW.toISOString(),
+      users: { u1: 'u1@example.test', u2: 'u2@example.test' },
+      tables: {
         holler_signal_feedback: [
           { user_id: 'u1', signal_id: 1, verdict: 'useful', updated_at: daysAgo(10) },
           { user_id: 'u1', signal_id: 2, verdict: 'useful', updated_at: daysAgo(9) },
@@ -78,25 +87,18 @@ describe('r44 off: the daily follow-up cron is unchanged', () => {
         holler_profiles: [prof('u1'), prof('u2', { alert_email: false })],
         holler_outcome_asks: [],
       },
-      { users: { u1: 'u1@example.test', u2: 'u2@example.test' } },
-    );
-    const sent: unknown[] = [];
-    const counts = await runMoat({ db, now: NOW, dry: false, siteUrl: 'https://example.test', secret: 'test-secret-value', send: async (m) => (sent.push(m), { ok: true as const }) });
-    const out = JSON.stringify({ counts, sent, writes: db.writes, asks: db.tables.holler_outcome_asks }, null, 1);
-    await expect(out).toMatchFileSnapshot('./__snapshots__/off/moat-run.txt');
+    });
+    await expect(JSON.stringify(run, null, 1)).toMatchFileSnapshot('./__snapshots__/off/moat-route.txt');
   });
 });
 
-describe('r44 off: the feed renders the same', () => {
-  it('every card kind and status, English and Spanish', async () => {
-    vi.doMock('@/app/app/actions', () => ({ setMatchStatus: async () => ({ ok: true }), getRequestReplyStates: async () => ({}), submitFeedback: async () => ({ ok: true }) }));
-    const { Feed } = await import('@/components/feed');
-    const { FEED_ITEMS } = await import('./feed-items');
-    for (const lang of ['en', 'es'] as const) {
-      const html = renderToStaticMarkup(createElement(Feed, { items: FEED_ITEMS, cityPage: null, lang }));
-      await expect(html.replace(/></g, '>\n<')).toMatchFileSnapshot(`./__snapshots__/off/feed-${lang}.html`);
+describe('r44 off: the feed page renders the same', () => {
+  it('app/app/page.tsx with every card kind and status, English and Spanish: the reads and the HTML', async () => {
+    const { PAGE_MATCHES } = await import('./feed-items');
+    for (const language of ['en', 'es'] as const) {
+      const run = await renderAppPage({ matches: PAGE_MATCHES, now: '2026-11-30T15:00:00Z', profile: { language } });
+      await expect(['## reads', ...run.reads, '## html', run.html].join('\n')).toMatchFileSnapshot(`./__snapshots__/off/page-${language}.html`);
     }
-    vi.doUnmock('@/app/app/actions');
   });
 });
 

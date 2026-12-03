@@ -167,3 +167,38 @@ export const FEED_ITEMS: FeedItem[] = [
     feedback: { verdict: 'led_to_work', jobValueUsd: 2400 },
   },
 ];
+
+/**
+ * The same cards as match rows for the REAL feed page (app/app/page.tsx): each with its holler_signals record, created newest first. The
+ * page computes the labels, the order and the card text itself.
+ */
+export const PAGE_MATCHES: Array<Record<string, unknown>> = FEED_ITEMS.map((i, n) => ({
+  id: i.id,
+  status: i.status,
+  distance_mi: 3.4 + n,
+  draft: i.draft,
+  created_at: new Date(Date.parse('2026-11-30T12:00:00Z') - n * 3_600_000).toISOString(),
+  alert_hold: null,
+  signal_id: i.signalId,
+  signal: {
+    id: i.signalId,
+    source: i.source,
+    kind: i.kind,
+    title: i.title,
+    summary: i.summary?.replace(/\. /g, ' | ') ?? null,
+    url: i.url,
+    city: i.city ?? null,
+    state: i.state ?? null,
+    county: i.county ?? null,
+    zip: i.zip ?? null,
+    lat: 33.95,
+    lon: -84.55,
+    occurred_at: new Date(Date.parse('2026-11-29T12:00:00Z') - n * 3_600_000).toISOString(),
+    expires_at: i.deadline ? `${i.deadline}T20:00:00+00:00` : null,
+    severity: 2,
+    categories: ['roofing', 'landscaping'],
+    subtype: i.subtype ?? null,
+    dueDate: i.deadline ?? null,
+    bidBuyer: i.id === 1 ? 'Gwinnett County Purchasing' : null,
+  },
+}));

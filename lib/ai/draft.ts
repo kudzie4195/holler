@@ -105,7 +105,7 @@ export async function generateMessage(i: MessageInput, deps: DraftDeps): Promise
       instructions: () => t(lang, 'act.msg.instructions', { banned: (lang === 'es' ? ES_BANNED_DRAFT_WORDS : BANNED_WORDS).join(', ') }),
       prompt: () => messagePromptFor(i, lang),
       fallback: () => fallbackMessage(i),
-      accept: (text) => !violatesDraftRules(text, lang) && text.split(i.businessName).length - 1 === 1 && text.split('\n').filter((l) => l.trim()).length <= 4,
+      accept: (text) => !violatesDraftRules(text, lang) && text.split(i.businessName).length - 1 === 1 && text.split('\n').filter((l) => l.trim()).length <= 3,
     },
     deps,
   );

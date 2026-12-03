@@ -26,7 +26,10 @@ function world(over: { acts?: Record<string, unknown>[]; matches?: Record<string
         { id: 42, user_id: 'u1', status: 'saved', signal_id: 71, signal: bidSig },
         { id: 43, user_id: 'u1', status: 'new', signal_id: 70, signal: permitSig },
       ],
-      holler_act_outcomes: over.acts ?? [{ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: new Date(T0).toISOString(), outcome: null, asked_at: null }],
+      holler_act_outcomes: over.acts ?? [
+        { user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: new Date(T0).toISOString(), due_on: null, outcome: null, asked_at: null },
+        { user_id: 'u1', match_id: 42, signal_id: 71, on_it_at: new Date(T0).toISOString(), due_on: '2026-11-20', outcome: null, asked_at: null },
+      ],
       holler_profiles: over.profiles ?? [profile('u1')],
     },
     { users: { u1: 'u1@example.test', u2: 'u2@example.test' } },
@@ -91,14 +94,75 @@ describe('runActFollowUps', () => {
     expect(permitMails).toHaveLength(1);
   });
 
-  it('the bid: asked the day after its due date (not on it), and a row is created for a bid saved before the switch', async () => {
-    const db = world({ acts: [] });
+  it('the bid: asked the day after its due day (due_on), not on it; a card saved before the switch (no row) is never asked', async () => {
+    const db = world({ acts: [{ user_id: 'u1', match_id: 42, signal_id: 71, on_it_at: '2026-11-01T00:00:00Z', due_on: '2026-11-20', outcome: null, asked_at: null }] });
     const send = okSend();
     expect((await run(db, new Date('2026-11-20T23:00:00Z'), send)).emailed).toBe(0);
     const c = await run(db, new Date('2026-11-21T00:00:00Z'), send);
     expect(c.emailed_cards).toBe(1);
     expect(send.mock.calls[0][0].text).toContain('Bid was due Nov 20, 2026');
-    expect(db.tables.holler_act_outcomes).toEqual([{ user_id: 'u1', match_id: 42, signal_id: 71, asked_at: '2026-11-21T00:00:00.000Z' }]);
+    expect(db.tables.holler_act_outcomes[0].asked_at).toBe('2026-11-21T00:00:00.000Z');
+    const none = world({ acts: [] });
+    expect((await run(none, new Date('2026-11-21T00:00:00Z'))).candidates).toBe(0);
+    expect(none.writes).toHaveLength(0);
+  });
+
+  it('review P1-3: thousands of older rows never starve a card that is due now', async () => {
+    const acts: Record<string, unknown>[] = [];
+    const matches: Record<string, unknown>[] = [];
+    // 2,500 rows On it 60 days ago (outside the window), 2,500 already asked, 2,500 answered: all still saved, all older than the new card.
+    for (let i = 0; i < 7500; i++) {
+      const id = 10_000 + i;
+      acts.push({ user_id: `old${i % 50}`, match_id: id, signal_id: 70, on_it_at: new Date(T0 - 60 * DAY).toISOString(), due_on: null, outcome: i >= 5000 ? 'quote' : null, asked_at: i >= 2500 && i < 5000 ? new Date(T0 - 40 * DAY).toISOString() : null });
+      matches.push({ id, user_id: `old${i % 50}`, status: 'saved', signal_id: 70, signal: permitSig });
+    }
+    acts.push({ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: new Date(T0).toISOString(), due_on: null, outcome: null, asked_at: null });
+    matches.push({ id: 41, user_id: 'u1', status: 'saved', signal_id: 70, signal: permitSig });
+    const db = world({ acts, matches });
+    const send = okSend();
+    const c = await run(db, at(7), send);
+    expect(c).toMatchObject({ candidates: 1, emailed: 1, emailed_cards: 1 });
+    expect(send.mock.calls[0][0].to).toBe('u1@example.test');
+    // The candidate reads filter in the database: never asked, never answered, inside the window.
+    const reads = db.reads.filter((r: string) => r.startsWith('holler_act_outcomes | user_id, match_id'));
+    expect(reads.length).toBeGreaterThanOrEqual(2);
+    for (const r of reads) expect(r).toMatch(/outcome is null asked_at is null/);
+  });
+
+  it('a card already asked never takes one of the 5 places (kills dropping the asked_at filter)', async () => {
+    const acts: Record<string, unknown>[] = [];
+    const matches: Record<string, unknown>[] = [];
+    for (let i = 0; i < 5; i++) {
+      // Asked 10 days ago (outside the 7-day gap), still unanswered, inside the window and due earlier than the new card.
+      acts.push({ user_id: 'u1', match_id: 100 + i, signal_id: 70, on_it_at: new Date(T0 - 13 * DAY).toISOString(), due_on: null, outcome: null, asked_at: at(-3).toISOString() });
+      matches.push({ id: 100 + i, user_id: 'u1', status: 'saved', signal_id: 70, signal: { ...permitSig, title: `Old permit ${i}` } });
+    }
+    acts.push({ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: new Date(T0).toISOString(), due_on: null, outcome: null, asked_at: null });
+    matches.push({ id: 41, user_id: 'u1', status: 'saved', signal_id: 70, signal: permitSig });
+    const send = okSend();
+    const c = await run(world({ acts, matches }), at(7), send);
+    expect(c.emailed_cards).toBe(1);
+    expect(send.mock.calls[0][0].text).toContain('New construction permit in Austin');
+    expect(send.mock.calls[0][0].text).not.toContain('Old permit');
+  });
+
+  it('the claim guard: a card asked or answered by another run between the read and the claim is not emailed again', async () => {
+    for (const late of [{ asked_at: at(6.99).toISOString() }, { outcome: 'job', answered_at: at(6.99).toISOString() }]) {
+      const db = world({ acts: [{ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: new Date(T0).toISOString(), due_on: null, outcome: null, asked_at: null }] });
+      // Another run (or the member on the card) writes right after this run's candidate read.
+      const from = db.from.bind(db);
+      let reads = 0;
+      db.from = (t: string) => {
+        const q = from(t);
+        if (t !== 'holler_matches') return q;
+        if (reads++ === 0) Object.assign(db.tables.holler_act_outcomes[0], late);
+        return q;
+      };
+      const send = okSend();
+      const c = await run(db, at(7), send);
+      expect(send).not.toHaveBeenCalled();
+      expect(c.emailed).toBe(0);
+    }
   });
 
   it('never asks an answered card, a card no longer On it, or a member who cannot be emailed', async () => {

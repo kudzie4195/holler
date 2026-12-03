@@ -117,6 +117,10 @@ interface MatchRow {
   signal: SignalRow | SignalRow[] | null;
 }
 
+/** Round 44: the feed's own column list, for the extra read of the member's "I'm on it" matches (the same columns as readFeed). */
+const SAVED_SELECT = (holdCol: string): string =>
+  `id,status,distance_mi,draft,created_at,${holdCol}signal:holler_signals(id,source,kind,title,summary,url,city,state,county,zip,lat,lon,occurred_at,expires_at,severity,categories,subtype:data->>subtype,approxLocation:data->>approxLocation,loc:data->>loc,alertId:data->>alertId,${DEADLINE_SELECT},${VALUE_SELECT},${STAGE_SELECT},${WEATHER_SELECT},bidBuyer:data->>buyer,${SAM_SELECT},${MANAGER_SELECT})`;
+
 /** Loads the feed. Kept out of the component so time-dependent values (trial days, "x min ago") are computed per request. */
 async function loadDashboard() {
   const { user, profile: loaded } = await requireProfile();
@@ -144,7 +148,27 @@ async function loadDashboard() {
     .order('created_at', { ascending: false })
     .limit(100);
   let { data, error } = await readFeed('alert_hold,');
-  if (error && missingHoldColumn(error)) ({ data, error } = await readFeed(''));
+  let holdCol = 'alert_hold,';
+  if (error && missingHoldColumn(error)) {
+    holdCol = '';
+    ({ data, error } = await readFeed(''));
+  }
+  // Round 44 (HOLLER_ACT_ON_CARD, review P1-2): "I'm on it" cards always stay in the feed, even once 100 newer matches have pushed them out
+  // of the read above. One more read of the member's own saved matches (at most 200), merged in; onItFirst below puts them on top. Off, or
+  // a locked account: no read. A failed read only leaves the older On it cards out.
+  if (!error && actOnCardEnabled() && !access.locked) {
+    const saved = await supabase
+      .from('holler_matches')
+      .select(SAVED_SELECT(holdCol))
+      .eq('user_id', user.id)
+      .eq('status', 'saved')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (!saved.error && Array.isArray(saved.data) && Array.isArray(data)) {
+      const have = new Set((data as unknown as Array<{ id: number }>).map((m) => m.id));
+      data = [...data, ...(saved.data as unknown as typeof data).filter((m) => !have.has((m as unknown as { id: number }).id))];
+    }
+  }
 
   const cityPage = cityPageFor(profile.lat, profile.lon);
 

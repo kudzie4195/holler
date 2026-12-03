@@ -10,7 +10,8 @@ import { parseLang, t, type DictKey, type Lang } from '@/lib/i18n';
  * Round 44 (HOLLER_ACT_ON_CARD): the one-tap answers in the "How did it go?" follow-up email (lib/act/followup.ts). The signed token names
  * the member, the match and the answer (lib/act/token.ts), so no session is needed. GET never writes (mail scanners open every link): it
  * shows a confirm page whose button POSTs back here. The first answer stands (an answer already given from the card or an earlier link is
- * "Already answered"; the member can still change it on the card). Off: 404, nothing read. Before migration 0046: "could not save".
+ * "Already answered"; the member can still change it on the card). A saved answer moves the card from "I'm on it" to Done, where the card shows
+ * it. Off: 404, nothing read. Before migration 0046: "could not save".
  * l=es only picks the words of the page; it is not signed.
  */
 
@@ -56,7 +57,17 @@ export async function POST(req: Request) {
   if (!ok || !outcome) return invalid(lang);
   let r;
   try {
-    r = await saveOutcome(createAdminClient(), { userId: ok.userId, matchId: ok.matchId, outcome, via: 'email', now: new Date(), replace: false });
+    const db = createAdminClient();
+    r = await saveOutcome(db, { userId: ok.userId, matchId: ok.matchId, outcome, via: 'email', now: new Date(), replace: false });
+    // Review P2-3: an answered card leaves "I'm on it" and becomes Done, where the card shows the answer and can change it. Only this
+    // member's match, and only from saved (a card the member already moved stays where it is). Best effort: the answer is saved.
+    if (r === 'recorded') {
+      try {
+        await db.from('holler_matches').update({ status: 'done' }).eq('id', ok.matchId).eq('user_id', ok.userId).eq('status', 'saved');
+      } catch {
+        // the answer stands
+      }
+    }
   } catch {
     r = 'failed' as const;
   }

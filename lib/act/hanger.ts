@@ -53,8 +53,13 @@ export async function hangerPrefill(db: Db, userId: string, matchId: number | nu
     if (!s) return null;
     const kind = actKindOf({ ...s, contacts: null });
     const place = [s.city, s.state].filter(Boolean).join(', ') || null;
-    const block = kind === 'permit' || kind === 'permit_named' ? null : blockOf({ ...s, place }, lang);
-    return { ...(block ? { block } : {}), trade: tradeWordsFor(profile.categories, lang), records: kind === 'violation' || kind === '311' };
+    const permit = kind === 'permit' || kind === 'permit_named';
+    const words = (l: Lang) => {
+      const block = permit ? null : blockOf({ ...s, place }, l);
+      return { ...(block ? { block } : {}), trade: tradeWordsFor(profile.categories, l) };
+    };
+    const byLang = { en: words('en'), es: words('es') } as Record<Lang, { block?: string; trade: string }>;
+    return { ...byLang[lang], records: kind === 'violation' || kind === '311', byLang };
   } catch {
     return null;
   }

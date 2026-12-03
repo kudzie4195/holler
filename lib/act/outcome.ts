@@ -3,8 +3,9 @@
  * (migration 0046, one row per member per match). Writes use the service-role client and are made only after the caller has checked that
  * the match is the member's own (app/app/actions.ts with the member's RLS client) or holds a signed link (app/api/act/outcome).
  *
- * "Got the job" is also written to the existing feedback table (holler_signal_feedback: led_to_work with the amount), so the owner's
- * conversion view keeps counting jobs; changing the answer away from "Got the job" moves that row back to useful (the member acted on it).
+ * "Got the job" is also written to the existing feedback table (holler_signal_feedback: led_to_work, with the amount when one is given), so
+ * the owner's conversion view keeps counting jobs. That row is never rewritten away from led_to_work (review P1-1: moving it back to useful
+ * re-opened the old "Did you get work?" follow-up), and an answer with no amount never erases an amount stored earlier (review P2-4).
  *
  * Every function here fails soft: before 0046 a read gives nothing and a write says 'not_ready'. Nothing throws.
  */
@@ -37,12 +38,16 @@ export function actTableMissing(e: { code?: string | null; message?: string | nu
   return e.code === '42P01' || e.code === 'PGRST205' || e.code === '42703' || /holler_act_outcomes|does not exist|could not find|schema cache/i.test(e.message ?? '');
 }
 
-/** Stamps "I'm on it" now for the member's match (a second tap moves the time). True when written. */
-export async function markOnIt(admin: Db, a: { userId: string; matchId: number; signalId: number; now: Date }): Promise<boolean> {
+/**
+ * Stamps "I'm on it" now for the member's match (a second tap moves the time). dueOn: a bid's due day (YYYY-MM-DD), so the follow-up can find
+ * bids by due day without reading every saved match. True when written.
+ */
+export async function markOnIt(admin: Db, a: { userId: string; matchId: number; signalId: number; now: Date; dueOn?: string | null }): Promise<boolean> {
   try {
+    const due = typeof a.dueOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.dueOn) ? a.dueOn : null;
     const { error } = await admin
       .from(ACT_TABLE)
-      .upsert({ user_id: a.userId, match_id: a.matchId, signal_id: a.signalId, on_it_at: a.now.toISOString() }, { onConflict: 'user_id,match_id' });
+      .upsert({ user_id: a.userId, match_id: a.matchId, signal_id: a.signalId, on_it_at: a.now.toISOString(), due_on: due }, { onConflict: 'user_id,match_id' });
     return !error;
   } catch {
     return false;
@@ -74,20 +79,22 @@ export async function saveOutcome(
     if (signalId === null) return 'none';
     const before = isActOutcome(row?.outcome) ? row.outcome : null;
     if (before && !a.replace) return 'already';
+    // "Got the job" with no amount keeps an amount given earlier; any other answer carries none (the table allows one with a job only).
+    const value = a.outcome === 'job' ? (valueUsd !== null ? { value_usd: valueUsd } : {}) : { value_usd: null };
     const up = await admin.from(ACT_TABLE).upsert(
-      { user_id: a.userId, match_id: a.matchId, signal_id: signalId, outcome: a.outcome, value_usd: valueUsd, answered_at: a.now.toISOString(), answered_via: a.via },
+      { user_id: a.userId, match_id: a.matchId, signal_id: signalId, outcome: a.outcome, ...value, answered_at: a.now.toISOString(), answered_via: a.via },
       { onConflict: 'user_id,match_id' },
     );
     if (up.error) return actTableMissing(up.error) ? 'not_ready' : 'failed';
-    // The existing feedback row (best effort: the answer above is already saved).
-    try {
-      if (a.outcome === 'job') {
-        await admin.from('holler_signal_feedback').upsert({ user_id: a.userId, signal_id: signalId, verdict: 'led_to_work', job_value_usd: valueUsd }, { onConflict: 'user_id,signal_id' });
-      } else if (before === 'job') {
-        await admin.from('holler_signal_feedback').update({ verdict: 'useful', job_value_usd: null }).eq('user_id', a.userId).eq('signal_id', signalId).eq('verdict', 'led_to_work');
+    // The existing feedback row (best effort: the answer above is already saved). Only ever towards led_to_work, never away from it.
+    if (a.outcome === 'job') {
+      try {
+        await admin
+          .from('holler_signal_feedback')
+          .upsert({ user_id: a.userId, signal_id: signalId, verdict: 'led_to_work', ...(valueUsd !== null ? { job_value_usd: valueUsd } : {}) }, { onConflict: 'user_id,signal_id' });
+      } catch {
+        // the answer stands
       }
-    } catch {
-      // the answer stands
     }
     return 'recorded';
   } catch {

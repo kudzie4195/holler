@@ -27,7 +27,14 @@ describe('door hanger from a card', () => {
     expect(matchParam(['7', '8'])).toBe(7);
   });
   it('the member\'s own violation: the block, the trade, the records footer', async () => {
-    expect(await hangerPrefill(db(), 'u1', 41, { categories: ['landscaping'] }, 'en')).toEqual({ block: '3500 block of Mcneil Dr', trade: 'landscaping', records: true });
+    expect(await hangerPrefill(db(), 'u1', 41, { categories: ['landscaping'] }, 'en')).toEqual({
+      block: '3500 block of Mcneil Dr',
+      trade: 'landscaping',
+      records: true,
+      byLang: { en: { block: '3500 block of Mcneil Dr', trade: 'landscaping' }, es: { block: 'cuadra 3500 de Mcneil Dr', trade: 'jardinería y paisajismo' } },
+    });
+    // A Spanish member starts in Spanish.
+    expect(await hangerPrefill(db(), 'u1', 41, { categories: ['landscaping'] }, 'es')).toMatchObject({ block: 'cuadra 3500 de Mcneil Dr', trade: 'jardinería y paisajismo' });
   });
   it('another member\'s match, an unknown id or no id: no prefill at all', async () => {
     expect(await hangerPrefill(db(), 'u1', 43, { categories: ['landscaping'] }, 'en')).toBeNull();
@@ -36,7 +43,8 @@ describe('door hanger from a card', () => {
   });
   it('a permit never prefills its exact address', async () => {
     const p = await hangerPrefill(db(), 'u1', 42, { categories: ['roofing'] }, 'en');
-    expect(p).toEqual({ trade: 'roofing', records: false });
+    expect(p).toMatchObject({ trade: 'roofing', records: false });
+    expect(p?.block).toBeUndefined();
     expect(JSON.stringify(p)).not.toMatch(/1601/);
   });
   it('trade words: lower case in a sentence, an acronym kept', () => {

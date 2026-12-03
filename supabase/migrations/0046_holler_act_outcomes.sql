@@ -11,6 +11,7 @@
 --
 -- holler_act_outcomes: one row per member per match.
 --   on_it_at     when the member last tapped "I'm on it" (the follow-up email is timed from it; bids from their due date).
+--   due_on       bids only: the bid's due day, copied from the record when the member tapped "I'm on it" (the follow-up asks the day after).
 --   outcome      the one answer to "How did it go?": job, quote or no_luck. value_usd: optional whole dollars, with job only.
 --   answered_at  when it was answered; answered_via 'feed' (the card) or 'email' (the signed follow-up link).
 --   asked_at     when the follow-up email asked (once per match: a set asked_at is never asked again).
@@ -38,6 +39,7 @@ create table if not exists public.holler_act_outcomes (
   match_id bigint not null references public.holler_matches (id) on delete cascade,
   signal_id bigint not null references public.holler_signals (id) on delete cascade,
   on_it_at timestamptz,
+  due_on date,
   outcome text,
   value_usd int,
   answered_at timestamptz,
@@ -54,7 +56,9 @@ create table if not exists public.holler_act_outcomes (
 );
 
 create index if not exists holler_act_outcomes_user_answered_idx on public.holler_act_outcomes (user_id, answered_at);
+-- The follow-up's two candidate reads (lib/act/followup.ts): unanswered, never asked, by "I'm on it" time and by a bid's due day.
 create index if not exists holler_act_outcomes_on_it_idx on public.holler_act_outcomes (on_it_at) where outcome is null and asked_at is null;
+create index if not exists holler_act_outcomes_due_idx on public.holler_act_outcomes (due_on) where outcome is null and asked_at is null;
 create index if not exists holler_act_outcomes_signal_idx on public.holler_act_outcomes (signal_id);
 
 drop trigger if exists holler_act_outcomes_set_updated_at on public.holler_act_outcomes;

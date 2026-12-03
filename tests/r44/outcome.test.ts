@@ -45,12 +45,13 @@ describe('saveOutcome', () => {
     expect(await saveOutcome(db, { ...email, userId: 'u2', outcome: 'job' })).toBe('none');
   });
 
-  it('"Got the job" also writes led_to_work with the amount; moving away from it sets the feedback back to useful', async () => {
+  it('"Got the job" also writes led_to_work with the amount; another answer later never rewrites it (review P1-1)', async () => {
     const db = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [] });
     await saveOutcome(db, { ...base, outcome: 'job', valueUsd: 1200 });
     expect(db.tables.holler_signal_feedback).toEqual([{ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 1200 }]);
     await saveOutcome(db, { ...base, outcome: 'quote' });
-    expect(db.tables.holler_signal_feedback[0]).toMatchObject({ verdict: 'useful', job_value_usd: null });
+    expect(db.tables.holler_signal_feedback[0]).toEqual({ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 1200 });
+    expect(db.writes.filter((w: { table: string }) => w.table === 'holler_signal_feedback')).toHaveLength(1);
     // A quote never touches a feedback row that is not led_to_work.
     const db2 = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [{ user_id: 'u1', signal_id: 70, verdict: 'not_relevant', job_value_usd: null }] });
     await saveOutcome(db2, { ...base, outcome: 'quote' });
@@ -76,11 +77,30 @@ describe('saveOutcome', () => {
     expect([...m.entries()]).toEqual([[41, { outcome: 'job', valueUsd: 800 }]]);
   });
 
-  it('markOnIt moves the time on a second tap and keeps one row', async () => {
+  it('markOnIt moves the time on a second tap and keeps one row; a bid keeps its due day', async () => {
     const db = makeFake({ holler_act_outcomes: [] });
     await markOnIt(db, { userId: 'u1', matchId: 41, signalId: 70, now: NOW });
     await markOnIt(db, { userId: 'u1', matchId: 41, signalId: 70, now: new Date('2026-12-01T00:00:00Z') });
-    expect(db.tables.holler_act_outcomes).toEqual([{ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: '2026-12-01T00:00:00.000Z' }]);
+    expect(db.tables.holler_act_outcomes).toEqual([{ user_id: 'u1', match_id: 41, signal_id: 70, on_it_at: '2026-12-01T00:00:00.000Z', due_on: null }]);
+    await markOnIt(db, { userId: 'u1', matchId: 42, signalId: 71, now: NOW, dueOn: '2026-12-03' });
+    await markOnIt(db, { userId: 'u1', matchId: 43, signalId: 72, now: NOW, dueOn: 'Dec 3' });
+    expect(db.tables.holler_act_outcomes.map((r: { due_on: unknown }) => r.due_on)).toEqual([null, '2026-12-03', null]);
+  });
+
+  it('"Got the job" with no amount never erases an amount given earlier (review P2-4)', async () => {
+    const db = makeFake({ holler_act_outcomes: [{ user_id: 'u1', match_id: 41, signal_id: 70, outcome: 'job', value_usd: 900 }], holler_signal_feedback: [{ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 900 }] });
+    expect(await saveOutcome(db, { ...base, outcome: 'job', valueUsd: null })).toBe('recorded');
+    expect(db.tables.holler_signal_feedback[0].job_value_usd).toBe(900);
+    expect(db.tables.holler_act_outcomes[0].value_usd).toBe(900);
+    // An amount from the old "Led to work" answer survives a first "Got the job" too.
+    const db2 = makeFake({ holler_act_outcomes: [], holler_signal_feedback: [{ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 4000 }] });
+    await saveOutcome(db2, { ...base, outcome: 'job' });
+    expect(db2.tables.holler_signal_feedback[0]).toEqual({ user_id: 'u1', signal_id: 70, verdict: 'led_to_work', job_value_usd: 4000 });
+    // A new amount does replace it; a non-job answer clears the card's own amount.
+    await saveOutcome(db2, { ...base, outcome: 'job', valueUsd: 4500 });
+    expect(db2.tables.holler_signal_feedback[0].job_value_usd).toBe(4500);
+    await saveOutcome(db2, { ...base, outcome: 'no_luck' });
+    expect(db2.tables.holler_act_outcomes[0].value_usd).toBeNull();
   });
 });
 
@@ -107,6 +127,7 @@ describe('server actions with the switch on', () => {
 
   it('"I\'m on it" saves the status and stamps on_it_at; other statuses stamp nothing', async () => {
     const { actions, member, admin } = await load([{ id: 41, user_id: 'u1', signal_id: 70 }]);
+    member.tables.holler_signals = [{ id: 70, source: 'socrata-austin-permits', kind: 'permit', subtype: 'permit', title: 'New construction permit in Austin' }];
     expect(await actions.setMatchStatus(41, 'saved')).toEqual({ ok: true });
     expect(member.tables.holler_matches[0].status).toBe('saved');
     expect(admin.tables.holler_act_outcomes).toHaveLength(1);
@@ -114,6 +135,14 @@ describe('server actions with the switch on', () => {
     expect(await actions.setMatchStatus(41, 'done')).toEqual({ ok: true });
     expect(await actions.setMatchStatus(41, 'dismissed')).toEqual({ ok: true });
     expect(admin.writes.filter((w: { table: string }) => w.table === 'holler_act_outcomes')).toHaveLength(1);
+    expect(admin.tables.holler_act_outcomes[0].due_on).toBeNull();
+  });
+
+  it('"I\'m on it" on a bid copies its due day from the member\'s own record', async () => {
+    const { actions, member, admin } = await load([{ id: 42, user_id: 'u1', signal_id: 71 }]);
+    member.tables.holler_signals = [{ id: 71, source: 'bids-gwinnett', kind: 'contract', subtype: 'bid', title: 'Open bid in Gwinnett County: Roof', dueDate: '2026-12-03', expires_at: '2026-12-03T20:00:00Z' }];
+    expect(await actions.setMatchStatus(42, 'saved')).toEqual({ ok: true });
+    expect(admin.tables.holler_act_outcomes[0]).toMatchObject({ match_id: 42, due_on: '2026-12-03' });
   });
 
   it('another member\'s match: nothing saved, nothing stamped', async () => {
