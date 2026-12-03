@@ -190,7 +190,8 @@ function briefDto(s: SignalRow, label: OpportunityLabel, deps: BuildDeps): Brief
     ...(b.stageLine ? { stageLine: b.stageLine } : {}),
     ...(b.alertLine ? { alertLine: b.alertLine } : {}),
     // Round 45: the notice a source's terms require (Arlington County, VA). Absent for every other source (additive).
-    ...(sourceAttribution(s.source) ? { attribution: sourceAttribution(s.source) as string } : {}),
+    // In the member's language: Spanish adds a translation in front of the required English sentence (lib/signals/source-attribution.ts).
+    ...(sourceAttribution(s.source, deps.lang ?? 'en') ? { attribution: sourceAttribution(s.source, deps.lang ?? 'en') as string } : {}),
   };
 }
 

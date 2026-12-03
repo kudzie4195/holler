@@ -46,6 +46,7 @@ import { weatherFactsOf } from '../lib/signals/weather-hazard';
 import { pwRulesEnabled, PW_PARTS, PW_TRADE } from '../lib/signals/pw-switch';
 import { pwCapTimeline, pwPlaceOf } from '../lib/signals/pw-caps';
 import { zoneFor } from '../lib/storms/zones';
+import { nycHeatLive } from '../lib/signals/launch-switches';
 import { HPD_SOURCES, heatingSeasonOf, isHpdCode, isSeasonCode, seasonFirsts, withHpdNotes } from '../lib/signals/hpd-orders';
 import { stripNotes } from '../lib/signals/carry';
 
@@ -106,8 +107,9 @@ const rowsBase: Row[] = BUSINESS_FIX
 const hpdFirsts = seasonFirsts(
   rowsBase.flatMap((r) => {
     const code = HPD_SOURCES.includes(r.source) ? r.data?.hpd : null;
-    // Round 45: each HPD source keeps its own season marks (repeat-marks.ts reads each source's own stored rows).
-    const building = isSeasonCode(code) && buildingKeyOf(r) ? `${r.source}|${buildingKeyOf(r)}` : null;
+    // Round 45: as the scan (repeat-marks.ts): switch off, each HPD source keeps its own season marks; HOLLER_NYC_HEAT_LIVE on, one count
+    // per building across both HPD sources. The scan's 311-versus-HPD season check is not replayed (the replay input holds no HPD row).
+    const building = isSeasonCode(code) && buildingKeyOf(r) ? (nycHeatLive() ? (buildingKeyOf(r) as string) : `${r.source}|${buildingKeyOf(r)}`) : null;
     const season = isSeasonCode(code) ? heatingSeasonOf(r.occurred_at) : null;
     return isSeasonCode(code) && building && season ? [{ building, code, season, id: String(r.id), t: Date.parse(r.occurred_at), stored: false }] : [];
   }),

@@ -116,8 +116,16 @@ export interface SocrataDataset {
    * order text names.
    */
   hpdHeatOnly?: true;
-  /** Round 45: a few words that say what the keep rule drops, added to the "all dropped by the keep rule" note ("corrected date set"). */
-  keepRuleWhy?: string;
+  /**
+   * Round 45: SoQL appended with AND, built for the scan's clock (a filter that names today's date). Literal, no user input. Montgomery's
+   * uncorrected-violation rule (viol-datasets.ts montgomeryUncorrectedWhere).
+   */
+  extraWhereAt?: (now: Date) => string;
+  /**
+   * Round 45, probation sources with a filter: when the window returns no row, ONE count of the window WITHOUT the filter tells "the
+   * filter matched nothing" from "the window is empty"; these words say what the filter drops ("every one has a corrected date").
+   */
+  windowCountWhy?: string;
   verifiedUrl: string;
   fieldSource: 'sourced' | 'assumed';
   note?: string;

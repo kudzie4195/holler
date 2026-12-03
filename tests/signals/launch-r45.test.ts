@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOCRATA_DATASETS, type SocrataDataset } from '@/lib/signals/adapters/socrata-datasets';
 import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
 import { buildSocrataAdapter, buildSocrataQuery, parseSocrataReport, socrataSelectColumns } from '@/lib/signals/adapters/socrata';
-import { HPD_HEAT_WHERE, montgomeryUncorrected } from '@/lib/signals/adapters/viol-datasets';
+import { HPD_HEAT_WHERE, montgomeryUncorrectedWhere } from '@/lib/signals/adapters/viol-datasets';
 import { HPD_SEASON_NOTES, NYC_HPD_HEAT_SOURCE, hpdFactsOf, withHpdNotes } from '@/lib/signals/hpd-orders';
 import { labelFor, ruleFor } from '@/lib/signals/lead-rules';
 import { markRepeats } from '@/lib/signals/repeat-marks';
@@ -34,6 +34,8 @@ import type { AdapterContext } from '@/lib/signals/types';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BriefBlock } from '@/components/feed/brief-block';
+
+vi.mock('server-only', () => ({}));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -138,6 +140,100 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
     expect(again.hpdSeasonFirsts).toBe(0);
   });
 
+  describe('one heads-up per building per heating season across the NYC heat sources (HOLLER_NYC_HEAT_LIVE on)', () => {
+    /** A fake db that answers each read by what it asks for (source filter and the HEAT_MARK ilike). */
+    function dbBy(answer: (q: unknown[][]) => unknown[]) {
+      const calls: unknown[][][] = [];
+      return {
+        calls,
+        from: () => {
+          const mine: unknown[][] = [];
+          calls.push(mine);
+          const q: Record<string, unknown> = {};
+          for (const m of ['select', 'eq', 'ilike', 'gte', 'lte', 'in', 'order', 'range']) q[m] = (...a: unknown[]) => (mine.push([m, ...a]), q);
+          q.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: answer(mine), error: null }).then(res);
+          return q;
+        },
+      };
+    }
+    const has = (q: unknown[][], m: string, ...a: unknown[]) => q.some((c) => c[0] === m && JSON.stringify(c.slice(1)) === JSON.stringify(a));
+    const HEAT_311_TITLE = 'HEAT/HOT WATER / ENTIRE BUILDING';
+    // The same building point for every source: a NYC 311 complaint and an HPD order at 2318 East 130 Street.
+    const LAT = 40.80951;
+    const LON = -73.94166;
+    const hpdRows = (src: string, rows: Record<string, unknown>[]) => {
+      const ds = SOCRATA_DATASETS.find((d) => d.id === src)! as SocrataDataset;
+      return parseSocrataReport(rows, ds, { now: NOW }).items.map((x) => ({ ...x, placeSlug: null }) as unknown as SignalRowInput);
+    };
+    const complaint311 = (i: number, iso: string): SignalRowInput =>
+      ({ source: 'socrata-nyc-311', externalId: `311-${i}`, kind: 'civic', title: `311 request in New York City: ${HEAT_311_TITLE}`, summary: 'HEAT/HOT WATER | ENTIRE BUILDING | MANHATTAN', lat: LAT, lon: LON, city: 'New York City', state: 'NY', zip: '10037', categories: ['hvac', 'plumbing'], severity: 2, occurredAt: iso, data: { subtype: '311', bref: buildingRef() }, placeSlug: null }) as unknown as SignalRowInput;
+    let refCache: string | undefined;
+    const buildingRef = () => refCache ?? (refCache = hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT)])[0].data?.bref as string);
+    const markedHpd = (src: string, code: 'heat' | 'hot-water', iso: string) => ({ external_id: `old-${src}-${code}`, lat: LAT, lon: LON, occurred_at: iso, summary: withHpdNotes('NOV SENT OUT', code, true), bref: buildingRef(), hpd: code, source: src });
+
+    it('311 then HPD: a building that had a 311 heat card this season gets no HPD heads-up (heat or hot water)', async () => {
+      vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+      vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
+      const d = dbBy((q) => (has(q, 'eq', 'source', 'socrata-nyc-311') ? [{ external_id: '311-old', lat: LAT, lon: LON, occurred_at: '2026-11-10T14:00:00Z', bref: buildingRef() }] : []));
+      const out = await markRepeats(d as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT), hpdRow(HOT_WATER)]));
+      expect(out.hpdSeasonFirsts).toBe(0);
+      expect(out.rows.map((r) => hpdFactsOf(r.summary).seasonFirst)).toEqual([false, false]);
+      // The HPD read covers both HPD sources; the 311 read asks only for marked complaints since Oct 1.
+      expect(d.calls.some((q) => has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]))).toBe(true);
+      const read311 = d.calls.find((q) => has(q, 'eq', 'source', 'socrata-nyc-311'))!;
+      expect(read311).toContainEqual(['ilike', 'summary', '%3+ heat complaints at this building in 48 hours%']);
+      expect(read311).toContainEqual(['gte', 'occurred_at', '2026-10-01T00:00:00Z']);
+      // Last season's 311 card does not count.
+      const lastSeason = dbBy((q) => (has(q, 'eq', 'source', 'socrata-nyc-311') ? [{ external_id: '311-old', lat: LAT, lon: LON, occurred_at: '2026-03-10T14:00:00Z', bref: buildingRef() }] : []));
+      expect((await markRepeats(lastSeason as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT)]))).hpdSeasonFirsts).toBe(1);
+    });
+
+    it('HPD then 311: a building whose HPD order had its heads-up this season gets no 311 heat card', async () => {
+      vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+      const rows = [complaint311(1, '2026-12-02T10:00:00Z'), complaint311(2, '2026-12-02T12:00:00Z'), complaint311(3, '2026-12-02T14:00:00Z')];
+      // Switch off: the 311 check alone, a card on the third complaint (live behaviour, unchanged).
+      const off = await markRepeats(dbBy(() => []) as never, rows);
+      expect(off.heatMarked).toBe(1);
+      vi.stubEnv('HOLLER_NYC_HEAT_LIVE', '1');
+      const on = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [markedHpd(NYC_HPD_HEAT_SOURCE, 'heat', '2026-11-20T05:00:00Z')] : []));
+      const out = await markRepeats(on as never, rows);
+      expect(out.heatMarked).toBe(0);
+      expect(out.logs.join('\n')).toContain('already had an HPD heat or hot water heads-up this heating season; no 311 card');
+      // An HPD order without the season note (feed only) does not hold the 311 card back.
+      const unmarked = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [{ ...markedHpd(NYC_HPD_HEAT_SOURCE, 'heat', '2026-11-20T05:00:00Z'), summary: withHpdNotes('NOV SENT OUT', 'heat', false) }] : []));
+      expect((await markRepeats(unmarked as never, rows)).heatMarked).toBe(1);
+      // The HPD read fails: the live 311 card is kept.
+      const failing = { from: () => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'ilike', 'gte', 'lte', 'in', 'order', 'range']) q[m] = (...a: unknown[]) => { if (m === 'in' && a[0] === 'source') (q as { bad?: boolean }).bad = true; return q; }; q.then = (res: (v: unknown) => unknown) => Promise.resolve((q as { bad?: boolean }).bad ? { data: null, error: { message: 'down' } } : { data: [], error: null }).then(res); return q; } };
+      const kept = await markRepeats(failing as never, rows);
+      expect(kept.heatMarked).toBe(1);
+      expect(kept.logs.join('\n')).toContain('HPD season cards not read');
+    });
+
+    it('both HPD sources: an order already marked by one HPD source is not a second heads-up from the other', async () => {
+      vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+      vi.stubEnv('HOLLER_NYC_HEAT_LIVE', 'on');
+      const d = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [markedHpd('socrata-nyc-hpd-violations', 'heat', '2026-11-15T05:00:00Z')] : []));
+      const out = await markRepeats(d as never, hpdRows(NYC_HPD_HEAT_SOURCE, [hpdRow(HEAT), hpdRow(HOT_WATER)]));
+      // Heat: the probation source's order had the heads-up; hot water at the same building is another trade's first.
+      expect(out.rows.map((r) => hpdFactsOf(r.summary))).toEqual([
+        { code: 'heat', seasonFirst: false },
+        { code: 'hot-water', seasonFirst: true },
+      ]);
+      // And the other way round: a heat-source card holds back the probation source's order of the same code.
+      const back = dbBy((q) => (has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]) ? [markedHpd(NYC_HPD_HEAT_SOURCE, 'hot-water', '2026-11-15T05:00:00Z')] : []));
+      const out2 = await markRepeats(back as never, hpdRows('socrata-nyc-hpd-violations', [hpdRow(HOT_WATER)]));
+      expect(out2.hpdSeasonFirsts).toBe(0);
+    });
+
+    it('switch off: each HPD source reads only its own rows and no 311 read is made (unchanged)', async () => {
+      vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+      const d = dbBy(() => []);
+      await markRepeats(d as never, hpdRows('socrata-nyc-hpd-violations', [hpdRow(HEAT)]));
+      expect(d.calls[0]).toContainEqual(['eq', 'source', 'socrata-nyc-hpd-violations']);
+      expect(d.calls.some((q) => has(q, 'eq', 'source', 'socrata-nyc-311') || has(q, 'in', 'source', ['socrata-nyc-hpd-violations', NYC_HPD_HEAT_SOURCE]))).toBe(false);
+    });
+  });
+
   it('labels: the first order at a building this season is a heads-up for its own trade only; any other is feed only', () => {
     const base = { source: NYC_HPD_HEAT_SOURCE, kind: 'civic', subtype: 'violation', title: 'Code violation in New York City: heating or cooling' };
     const first = { ...base, summary: withHpdNotes('NOV SENT OUT | 2300 block of EAST 130 STREET', 'heat', true) };
@@ -173,6 +269,20 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
     // The probation HPD source is untouched.
     expect(ds.find((d) => d.id === 'socrata-nyc-hpd-violations')!.probation).toBe(true);
     expect(sourcePlaces().get(NYC_HPD_HEAT_SOURCE)).toBe('new-york');
+    // Public claim when on (LAUNCH.md): New York City's feeds gain "violation" (HPD heat and hot water orders are code violations).
+    const { CITY_FEEDS } = await import('@/lib/signals/capabilities');
+    expect(CITY_FEEDS['new-york-city-ny']).toContain('violation');
+  });
+
+  it('reads 2 pages of 500 and warns in the scan log when the last page is full', async () => {
+    vi.stubEnv('HOLLER_BUILDING_REF_SECRET', SECRET);
+    expect(HEAT_DS.maxPages).toBe(2);
+    const logs: string[] = [];
+    const page = Array.from({ length: 500 }, () => hpdRow(HEAT));
+    const fetch = vi.fn(async () => new Response(JSON.stringify(page), { status: 200 }));
+    await buildSocrataAdapter(HEAT_DS).fetch(ctx(fetch as never, logs));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(logs).toContain('warning: socrata-nyc-hpd-heat: row cap reached: 1000 rows read (limit 1000); older rows in the window were not read');
   });
 });
 
@@ -201,6 +311,12 @@ describe('DC 311 (arcgis-dc-311, HOLLER_DC_311_LIVE)', () => {
     expect(ds.find((d) => d.id === 'arcgis-dc-311')!.probation).toBe(false);
     expect(rules.SOURCE_DEFAULTS['arcgis-dc-311']).toBe('context');
     expect(PROBATION_SOURCE_IDS.has('arcgis-dc-311')).toBe(false);
+    // Stored, never claimed while it adds no card: no "311" for DC in the city feeds (and so the titles), /check or the coverage map.
+    const caps = await import('@/lib/signals/capabilities');
+    expect(caps.enabledDatasets().map((d) => d.id)).not.toContain('arcgis-dc-311');
+    expect(caps.CITY_FEEDS['washington-dc'] ?? []).not.toContain('311');
+    const { localSourcesNear } = await import('@/lib/check/coverage');
+    expect(localSourcesNear(38.8951, -77.0364).map((x) => x.id)).not.toContain('arcgis-dc-311');
     const sig = (title: string) => ({ source: 'arcgis-dc-311', kind: 'civic', subtype: '311', title, summary: 'OPEN', lat: 38.9, lon: -77.03, state: 'DC' });
     for (const [title, trades] of Object.entries(DC_TITLES)) {
       for (const t of [...trades, null]) expect(rules.labelFor(sig(title), t as never), `${title} / ${t}`).toBe('context');
@@ -221,39 +337,55 @@ const montRow = (over: Record<string, unknown> = {}) => ({
 });
 const ctx = (fetch: typeof globalThis.fetch, logs: string[]): AdapterContext => ({ fetch, now: NOW, since: new Date(NOW.getTime() - 86_400_000), env: {}, log: (l: string) => logs.push(l) }) as unknown as AdapterContext;
 
-describe('Montgomery County violations: the uncorrected rule is read in code (round 45 regression)', () => {
-  it('the query no longer carries `corrected IS NULL` (it matched no row while the newest inspection, 2026-11-24, was in the window)', () => {
-    const q = buildSocrataQuery(MONT, NOW);
-    expect(q.get('$where')).toMatch(/^inspection_date > '/);
-    expect(q.get('$where')).not.toMatch(/corrected/);
-    expect(socrataSelectColumns(MONT)).toContain('corrected');
+describe('Montgomery County violations: diagnostic (round 45). Expected to stay at 0 rows until the county publishes uncorrected violations', () => {
+  it('the query keeps the uncorrected filter in SoQL (no corrected row uses the page budget): corrected IS NULL, or a correct-by date after today', () => {
+    const w = buildSocrataQuery(MONT, NOW).get('$where')!;
+    expect(w).toMatch(/^inspection_date > '/);
+    expect(w).toContain("(corrected IS NULL OR corrected > '2026-12-03T23:59:59')");
+    expect(montgomeryUncorrectedWhere(new Date('2026-12-04T03:30:00Z'))).toContain("'2026-12-03T23:59:59'"); // still Dec 3 in Maryland
+    expect(MONT.keepRow).toBeUndefined();
   });
 
-  it('montgomeryUncorrected: blank or a future date is kept; today, past or unreadable is dropped', () => {
-    const now = NOW.getTime();
-    expect(montgomeryUncorrected(() => '', now)).toBe(true);
-    expect(montgomeryUncorrected(() => '2026-12-20T00:00:00.000', now)).toBe(true);
-    expect(montgomeryUncorrected(() => '2026-11-24T00:00:00.000', now)).toBe(false);
-    expect(montgomeryUncorrected(() => '2026-12-03T00:00:00.000', now)).toBe(false);
-    expect(montgomeryUncorrected(() => 'N/A', now)).toBe(false);
-  });
-
-  it('an uncorrected violation in the window is kept (the old server filter returned none of these)', () => {
-    const r = parseSocrataReport([montRow(), montRow({ corrected: '2026-11-24T00:00:00.000' })], MONT, { now: NOW });
+  it('the only rows the old `corrected IS NULL` dropped that this query asks for: a corrected date after today (none has been seen)', () => {
+    // The old filter dropped every row with a corrected date. A past date (an actual correction) is still dropped by the server. A date after
+    // today, a correct-by deadline if the county ever writes one, is now asked for and parsed. No such row has been seen: every run since the
+    // 12-01 remap returned 0 rows with the newest inspection (2026-11-24) inside the window.
+    const w = buildSocrataQuery(MONT, NOW).get('$where')!;
+    expect(w).toContain("corrected > '2026-12-03T23:59:59'");
+    const r = parseSocrataReport([montRow({ corrected: '2026-12-20T00:00:00.000' })], MONT, { now: NOW });
     expect(r.items).toHaveLength(1);
     expect(r.items[0].categories).toContain('plumbing');
-    expect(r.keptOut).toBe(1);
   });
 
-  it('a run whose rows are all corrected says so (probation note), instead of "no rows in the last 30 days"', async () => {
+  it('a quiet run counts the window once without the filter and says every row there is already corrected', async () => {
     const logs: string[] = [];
-    const body = [montRow({ corrected: '2026-11-24T00:00:00.000' }), montRow({ corrected: '2026-11-25T00:00:00.000' })];
-    const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const urls: string[] = [];
+    const fetch = vi.fn(async (u: string) => {
+      urls.push(String(u));
+      const q = new URL(String(u)).searchParams;
+      if (q.get('$select') === 'count(*)') return new Response(JSON.stringify([{ count: '57' }]), { status: 200 });
+      if (q.get('$limit') === '1') return new Response(JSON.stringify([{ inspection_date: '2026-11-24T00:00:00.000' }]), { status: 200 });
+      return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+    });
     const items = await buildSocrataAdapter(MONT).fetch(ctx(fetch as never, logs));
     expect(items).toEqual([]);
-    expect(logs.join('\n')).toContain('socrata-montgomery-violations: 2 rows read, all dropped by the keep rule (corrected date set)');
-    const url = String((fetch.mock.calls[0] as unknown[])[0]);
-    expect(decodeURIComponent(url)).not.toContain('IS NULL');
+    expect(logs.join('\n')).toContain(
+      'probation note: socrata-montgomery-violations: no rows in the last 30 days pass the filter: the window holds 57 rows and every one has a corrected date (already corrected); the newest record in the dataset is 2026-11-24',
+    );
+    const countUrl = new URL(urls.find((u) => new URL(u).searchParams.get('$select') === 'count(*)')!);
+    const count = countUrl.searchParams.get('$where')!;
+    expect(count).toMatch(/^inspection_date > '/);
+    expect(count).not.toContain('corrected');
+    // An empty window still says "no rows in the last 30 days" (the count is 0).
+    const logs2: string[] = [];
+    const empty = vi.fn(async (u: string) => {
+      const q = new URL(String(u)).searchParams;
+      if (q.get('$select') === 'count(*)') return new Response(JSON.stringify([{ count: '0' }]), { status: 200 });
+      if (q.get('$limit') === '1') return new Response(JSON.stringify([{ inspection_date: '2026-09-30T00:00:00.000' }]), { status: 200 });
+      return new Response('[]', { status: 200 });
+    });
+    await buildSocrataAdapter(MONT).fetch(ctx(empty as never, logs2));
+    expect(logs2.join('\n')).toContain('no rows in the last 30 days; the newest record in the dataset is 2026-09-30');
   });
 });
 
@@ -370,6 +502,29 @@ describe('the Arlington notice on the feed card (EN and ES), and nowhere else', 
   it('prints nothing new for any other source (same markup as before)', () => {
     expect(card('socrata-chicago-permits', 'en')).not.toContain('brief-attribution');
     expect(card('arcgis-arlington-permits', 'es')).not.toContain('brief-attribution');
+  });
+});
+
+describe('the Arlington notice on the trade pages and the mobile card (EN and ES)', () => {
+  it('the public trade page row prints it under the source line', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('app/for/[trade]/page.tsx', 'utf8');
+    expect(src).toContain("import { sourceAttribution } from '@/lib/signals/source-attribution';");
+    expect(src).toMatch(/\{sourceAttribution\(item\.source\) \? <p className="mt-1 text-sm text-muted">\{sourceAttribution\(item\.source\)\}<\/p> : null\}/);
+  });
+  it('the mobile card carries it in the member\'s language, and only for Arlington', async () => {
+    const { buildAlerts } = await import('@/lib/mobile/feed');
+    const row = (id: number, source: string) => ({
+      id, status: 'new', distance_mi: 1, draft: null, created_at: '2026-12-03T12:00:00Z',
+      signal: { id, source, kind: 'permit', subtype: 'permit', title: 'Permit in Arlington County: kitchen remodel', summary: 'Alteration | 2100 N VERNON ST', url: arlingtonVaRecordUrl('B1'), city: 'Arlington County', state: 'VA', county: null, zip: null, severity: 1, categories: ['electrical'], occurred_at: '2026-12-01T14:30:00Z', expires_at: null },
+    });
+    const deps = (lang: 'en' | 'es') => ({ userId: 'u1', locked: false, db: {} as never, admin: {} as never, siteUrl: 'https://localholler.com', now: NOW.getTime(), lang });
+    const en = await buildAlerts([row(1, 'odata-arlingtonva-permits'), row(2, 'socrata-chicago-permits')] as never, deps('en'));
+    expect(en[0].brief.attribution).toBe(ARLINGTONVA_ATTRIBUTION);
+    expect(en[1].brief.attribution).toBeUndefined();
+    const es = await buildAlerts([row(1, 'odata-arlingtonva-permits')] as never, deps('es'));
+    expect(es[0].brief.attribution).toMatch(/^Usamos la API de datos del Condado de Arlington/);
+    expect(es[0].brief.attribution).toContain(ARLINGTONVA_ATTRIBUTION);
   });
 });
 

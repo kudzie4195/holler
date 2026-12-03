@@ -73,6 +73,12 @@ export interface ArcgisDataset {
   verified: boolean;
   /** Probation: the adapter built from this config keeps its rows in holler_source_samples only (Adapter.probation) and is not listed as live anywhere. */
   probation?: boolean;
+  /**
+   * Round 45: false keeps a LIVE source out of every coverage claim (capabilities.ts enabledDatasets: /check, CITY_FEEDS and the city titles,
+   * the coverage map; guide-data.ts): its rows are stored, but it adds no card for any trade, so it is not advertised (DC 311 with
+   * HOLLER_DC_311_LIVE on). Absent: claimed as usual.
+   */
+  coverageClaim?: false;
   verifiedUrl: string;
   /** Date the layer was checked. */
   checkedOn: string;

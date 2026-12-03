@@ -317,9 +317,8 @@ describe('queries ask only for configured columns (no person column is ever down
     expect(w).toContain("novissueddate > '2026-11-20T07:00:00'"); // two days back, New York wall clock
     expect(HPD.maxPages).toBe(6);
     expect(buildSocrataQuery(RODENT, NOW).get('$where')).toContain("upper(result) like '%RAT%'");
-    // Round 45: the uncorrected rule is read in code (montgomeryUncorrected); the server filter matched no row.
-    expect(buildSocrataQuery(MONT, NOW).get('$where')).not.toContain('corrected IS NULL');
-    expect(MONT.keepFields).toContain('corrected');
+    // Round 45: the same filter, plus a correct-by date after today (montgomeryUncorrectedWhere).
+    expect(buildSocrataQuery(MONT, NOW).get('$where')).toContain('(corrected IS NULL OR corrected > ');
   });
 });
 

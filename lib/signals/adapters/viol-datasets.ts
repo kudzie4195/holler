@@ -73,16 +73,16 @@ export function montgomeryText(get: (field: string) => string): string {
 }
 
 /**
- * Round 45: Montgomery's uncorrected-violation rule, read in code (keepRow) instead of the server-side `corrected IS NULL` it replaced.
- * Kept: no corrected date, or a corrected date still in the future. Dropped (and counted, so an all-dropped run says "corrected date
- * set"): a corrected date today or earlier, or a value that is not a date (fails closed).
+ * Round 45: Montgomery's uncorrected-violation rule, in SoQL, for the scan's clock: no corrected date, or a corrected date after today (a
+ * correct-by date, if the county ever writes one; no such row has been seen). The first half is exactly the old `corrected IS NULL`.
+ * DIAGNOSTIC, not a fix: since the 2026-12-01 remap every run returned no row although the newest inspection (2026-11-24) is inside the 30
+ * day window, so every row of the window has a corrected date in the past. Those rows are not actionable and stay out; the feed is expected
+ * to stay at 0 rows until the county publishes uncorrected violations. windowCountWhy makes a quiet run say so (one count of the window).
  */
-export function montgomeryUncorrected(get: (field: string) => string, now: number = Date.now()): boolean {
-  const c = get('corrected').trim();
-  if (!c) return true;
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(c);
-  const t = m ? Date.parse(`${m[1]}T00:00:00Z`) : NaN;
-  return Number.isFinite(t) && t > now;
+export function montgomeryUncorrectedWhere(now: Date): string {
+  // The county's calendar day (en-CA formats as yyyy-mm-dd).
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return `corrected IS NULL OR corrected > '${day}T23:59:59'`;
 }
 
 /**
@@ -119,7 +119,7 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
     hpdOrders: true, hpdHeatOnly: true, keepFields: ['class'],
     addressFields: ['housenumber', 'streetname'], zipField: 'zip', strictAddress: true, addressRule: 'nyc',
     extraWhere: HPD_HEAT_WHERE,
-    lookbackOverride: 3, windowForwardDays: 0, cadenceMinutes: 360, verified: true, probation: !nycHeatLive(), selectOnly: true, flag: NYC_HEAT_LIVE_FLAG,
+    lookbackOverride: 3, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 360, verified: true, probation: !nycHeatLive(), selectOnly: true, flag: NYC_HEAT_LIVE_FLAG,
     verifiedUrl: D(NYC, 'wvxf-dwi5'), fieldSource: 'sourced',
     note: 'Round 45, behind HOLLER_NYC_HEAT_LIVE (off: on probation and never fetched; on: LIVE, read when the configs load, so set it before a deploy). The HPD dataset of socrata-nyc-hpd-violations (which stays on probation), narrowed to open class B and C heat and hot water orders (HPD_HEAT_WHERE). Every column read here is one socrata-nyc-hpd-violations has returned in production since 2026-11-24 (1,500 samples, data.hpd present since 2026-11-30). Each row is kept only when its order is a heat or hot water order (hpdHeatOnly) and tagged with ONE trade: heat hvac, hot water plumbing. Labels: lead-rules.ts nyc-hpd-per-building (the first heat or hot water order at a building in a heating season is a heads-up, any other is feed only). Location: the block (New York rule), never a house number, an apartment or a story (Apartment and Story are never requested; the order text, which can name an apartment, is classified and never printed). selectOnly keeps the column allow-list.',
   },
@@ -144,12 +144,13 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
     kind: 'civic', subtype: 'violation', idField: 'violation_id', dateField: 'inspection_date', latField: 'latitude', lonField: 'longitude',
     titleFields: ['item', 'condition'], textFields: ['item', 'condition'], textOf: montgomeryText, summaryFields: ['condition'],
     addressFields: ['street_address'], zipField: 'zip_code', strictAddress: true,
-    // Round 45: `corrected IS NULL` returned no row at all since the 2026-12-01 remap while the dataset's newest inspection_date (2026-11-24)
-    // was inside the 30 day window: the filter dropped every row. The rule is now read in code (montgomeryUncorrected).
-    keepRow: montgomeryUncorrected, keepFields: ['corrected'], keepRuleWhy: 'corrected date set',
+    // Round 45: diagnostic. `corrected IS NULL` returned no row since the 2026-12-01 remap while the newest inspection_date (2026-11-24) was
+    // inside the 30 day window: every row there has a corrected date. Same filter (plus a future correct-by date), and a quiet run now
+    // counts the window once and says so. Expected to stay at 0 rows until the county publishes uncorrected violations.
+    extraWhereAt: montgomeryUncorrectedWhere, windowCountWhy: 'every one has a corrected date (already corrected)',
     lookbackOverride: 30, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: D(MONTGOMERY, 'k9nj-z35d'), fieldSource: 'sourced',
-    note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). Montgomery County MD "Housing Code Violations", rowsUpdatedAt 2026-11-15 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/k9nj-z35d.json, 32 columns) [O]: violation_id (number), inspection_date (calendar_date; was the guessed date_inspected, which the portal refused), corrected (calendar_date; the old date_corrected does not exist), item, condition, street_address, zip_code, latitude, longitude. There is no violation_category column (dropped from the summary). unit_number and location_description are never requested; the dataset has no owner or person-name column [O]. A violation appears once per linked service request (same violation_id): duplicates collapse on the external id. Some rows carry latitude/longitude "0": those are read as no coordinates (the county anchor places them). Uncorrected violations only (round 45: read in code by montgomeryUncorrected, not by a server filter; the server filter corrected IS NULL matched nothing in the window): a "No Violations Observed" visit is marked corrected the same day. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
+    note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). Montgomery County MD "Housing Code Violations", rowsUpdatedAt 2026-11-15 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/k9nj-z35d.json, 32 columns) [O]: violation_id (number), inspection_date (calendar_date; was the guessed date_inspected, which the portal refused), corrected (calendar_date; the old date_corrected does not exist), item, condition, street_address, zip_code, latitude, longitude. There is no violation_category column (dropped from the summary). unit_number and location_description are never requested; the dataset has no owner or person-name column [O]. A violation appears once per linked service request (same violation_id): duplicates collapse on the external id. Some rows carry latitude/longitude "0": those are read as no coordinates (the county anchor places them). Uncorrected violations only (round 45: montgomeryUncorrectedWhere; every row of the 30 day window has had a corrected date since 2026-12-01, so 0 rows are expected until the county publishes uncorrected ones, and a quiet run says how many rows the window holds): a "No Violations Observed" visit is marked corrected the same day. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
   },
 ];
 
@@ -172,7 +173,9 @@ export const VIOL_ARCGIS_DATASETS: ArcgisDataset[] = [
     extraWhere: DC_311_TYPE_WHERE,
     // Round 45: HOLLER_DC_311_LIVE takes it off probation (read when the configs load). Its labels: lead-rules.ts SOURCE_DEFAULTS context
     // and rule dc-311-city-work; only a request on PRIVATE property (soon-private-property-311, act-private-graffiti) reaches a member.
-    lookbackOverride: 2, windowForwardDays: 0, cadenceMinutes: 180, verified: true, probation: !dc311Live(), schemaUnverified: true,
+    // While every DC 311 type it reads is city work (0 cards for any trade, measured 2026-12-03), it is never claimed as coverage either:
+    // HOLLER_DC_311_LIVE adds no "311" to the DC city feeds, titles, /check or the coverage map. Remove this when a type reaches members.
+    lookbackOverride: 2, windowForwardDays: 0, cadenceMinutes: 180, verified: true, probation: !dc311Live(), schemaUnverified: true, coverageClaim: false,
     verifiedUrl: M(DC_311_LAYER), checkedOn: CHECKED, fieldSource: 'assumed',
     note: 'ON PROBATION (round 20 VIOL). DC 311 "All Service Requests - Last 90 Days", MapServer layer 13 (a rolling layer: no yearly swap). Field names [O] from the 2026 layer (21) of the same service; that layer 13 has the same names is [A] (the service says it matches the current fiscal year layer). INSPECTORNAME (staff) and DETAILS (resident free text) are never requested. Request types were not read [A]: most are city work (rodent baiting, bulk pickup, dumping), which the current 311 rules leave as context; only types that name a building problem reach a member. 311 summaries carry no address.',
   },

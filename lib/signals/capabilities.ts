@@ -144,7 +144,10 @@ export function placeSlugOfDataset(ds: Pick<Dataset, 'city' | 'state' | 'fallbac
 
 /** Enabled datasets (verified: true, not on probation) from the Socrata and ArcGIS configs, and the Carto ones with HOLLER_CARTO_COVERAGE_ENABLED on. A probation dataset is never advertised as live. */
 export function enabledDatasets(): (Dataset & { id: string })[] {
-  const out: (Dataset & { id: string })[] = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.verified && !d.probation).map((d) => ({ ...d, subtype: d.subtype as SignalTypeId }));
+  // Round 45: a live dataset marked coverageClaim: false (DC 311 while it adds no card) is stored but never claimed.
+  const out: (Dataset & { id: string })[] = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS]
+    .filter((d) => d.verified && !d.probation && (d as { coverageClaim?: false }).coverageClaim !== false)
+    .map((d) => ({ ...d, subtype: d.subtype as SignalTypeId }));
   // Round 41: the Philadelphia Carto feeds (permits and violations live since 2026-12-01) counted the same way, while
   // HOLLER_CARTO_COVERAGE_ENABLED is on. Off, Philadelphia has no local feed here (the area check answers "coming to your area" for its ZIPs
   // and the city page lists no city records), exactly as before. A Carto dataset on probation is never counted, like any other.

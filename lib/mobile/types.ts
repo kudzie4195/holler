@@ -294,7 +294,7 @@ export interface BriefDto {
   confidence: 'High' | 'Medium' | 'Low';
   /** NYC no-heat alerts only (additive): "Managed by: <Company> (from the city's building registration)". Company names only. Absent otherwise and for a locked member. */
   managedBy?: string;
-  /** Round 45 (additive): the notice a source's terms require next to its records (Arlington County, VA). Absent for every other source. */
+  /** Round 45 (additive): the notice a source's terms require next to its records (Arlington County, VA), in the member's language (Spanish keeps the English sentence). Absent for every other source. */
   attribution?: string;
   /** Permits that publish a project value: "Job value on the permit: $12,500". Absent or null otherwise. Additive. */
   valueLine?: string | null;

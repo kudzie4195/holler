@@ -28,6 +28,7 @@ import { Aside, ClosingBand, FamilyDot, H2, Ledger, Page, PageHeader, PrimaryLin
 import { kindFamily } from '@/components/signal-meta';
 import { t as tr } from '@/lib/i18n';
 import { tradeHasStormCells } from '@/lib/check/cells';
+import { sourceAttribution } from '@/lib/signals/source-attribution';
 
 type Props = { params: Promise<{ trade: string }> };
 
@@ -85,6 +86,8 @@ function LiveRow({ item, asOf }: { item: TradeSignalItem; asOf: string }) {
             )}
           </span>
         </div>
+        {/* Round 45: a source whose terms require a notice (Arlington County, VA) shows it under the row. Null for every other source. */}
+        {sourceAttribution(item.source) ? <p className="mt-1 text-sm text-muted">{sourceAttribution(item.source)}</p> : null}
       </div>
     </li>
   );

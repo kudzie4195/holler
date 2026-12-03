@@ -719,6 +719,7 @@ export function buildSocrataQuery(ds: SocrataDataset, now: Date = new Date()): U
     clauses.push(`${ds.dateField} <= '${toFloatingLocal(to, ds.tz)}'`);
   }
   if (ds.extraWhere) clauses.push(`(${ds.extraWhere})`);
+  if (ds.extraWhereAt) clauses.push(`(${ds.extraWhereAt(now)})`);
   if (ds.subtype === '311' && ds.typeFilterField) {
     const ors = CIVIC_TYPE_KEYWORDS.map((k) => `upper(${ds.typeFilterField}) like '%${k}%'`);
     clauses.push(`(${ors.join(' OR ')})`);
@@ -840,6 +841,25 @@ export async function newestSocrataRecord(ds: SocrataDataset, doFetch: typeof fe
   }
 }
 
+/**
+ * Round 45: the rows of the dataset's window WITHOUT its filters (extraWhere, extraWhereAt), as one count(*) row. Null when it could not be
+ * read. Never throws. Only after a filtered probation dataset returned no row (windowCountWhy).
+ */
+export async function countSocrataWindow(ds: SocrataDataset, doFetch: typeof fetch, headers: Record<string, string>, now: Date): Promise<number | null> {
+  try {
+    const where = buildSocrataQuery({ ...ds, extraWhere: undefined, extraWhereAt: undefined }, now).get('$where') ?? '';
+    const p = new URLSearchParams({ $select: 'count(*)', $where: where });
+    const res = await doFetch(`https://${ds.domain}/resource/${ds.datasetId}.json?${p.toString()}`, { headers, signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as unknown;
+    const first = Array.isArray(rows) && rows[0] && typeof rows[0] === 'object' ? Object.values(rows[0] as Record<string, unknown>)[0] : null;
+    const n = typeof first === 'number' ? first : typeof first === 'string' && /^\d+$/.test(first.trim()) ? Number(first) : NaN;
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Round 37: a probation source's whole paging loop (the scan stops it at 12 s). */
 export const PAGING_BUDGET_MS = 10_000;
 /** A further page is started only with this much of PAGING_BUDGET_MS left. */
@@ -949,6 +969,8 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           if (part.length < LIMIT) break;
           // Review P2-F: the last page allowed was full: older rows in the window were not read.
           if (ds.schemaUnverified && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
+          // Round 45: the live heat-only HPD source says so too (a cold snap can fill both pages), as a scan-log warning.
+          else if (ds.hpdHeatOnly && page === pages(ds) - 1) ctx.log(`warning: ${ds.id}: row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
         }
         const report = parseSocrataReport(body, ds, { now: ctx.now ?? new Date() });
         if (report.rows > 0 && report.items.length === 0) {
@@ -959,8 +981,7 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
             ctx.log(`error: parsed 0 of ${report.rows} rows, shape may have changed (${ds.id})`);
           } else if (report.keptOut && report.keptOut === report.shapeOk) {
             // Review fix P1-1: every row was dropped by the keep rule (organisation type, NAICS, new-business flag): said as such.
-            const why = ds.keepRuleWhy ? ` (${ds.keepRuleWhy})` : '';
-            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, all dropped by the keep rule${why}`) : `${ds.id}: ${report.rows} rows read, all dropped by the keep rule${why}`);
+            ctx.log(ds.probation ? keptNote(ds.id, `${report.rows} rows read, all dropped by the keep rule`) : `${ds.id}: ${report.rows} rows read, all dropped by the keep rule`);
           } else if (report.tooOld && report.tooOld === report.shapeOk) {
             // Review P2-D: every row is older than the age limit (a republished dataset, or a feed that stopped): broken, not quiet.
             ctx.log(`error: ${ds.id}: no rows in the last ${ds.maxRecordAgeDays} days: newest is ${(report.newestTooOld ?? '').slice(0, 10)} (${report.rows} rows read)`);
@@ -970,7 +991,13 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           }
         } else if (ds.probation && body.length === 0 && Date.now() - startedMs < 12_000 - NEWEST_MIN_LEFT_MS - 3000) {
           // Round 37: no row at all in the window. One tiny read of the newest date tells a quiet window from a feed that stopped.
-          ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', await newestSocrataRecord(ds, ctx.fetch, headers)));
+          const newest = await newestSocrataRecord(ds, ctx.fetch, headers);
+          // Round 45: a filtered dataset also counts the window WITHOUT its filter (one count(*) row), so "the filter matched nothing" is said.
+          const unfiltered = ds.windowCountWhy && Date.now() - startedMs < 12_000 - 3000 - 4500 ? await countSocrataWindow(ds, ctx.fetch, headers, ctx.now ?? new Date()) : null;
+          if (unfiltered && unfiltered > 0) {
+            const day = typeof newest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(newest) ? `; the newest record in the dataset is ${newest.slice(0, 10)}` : '';
+            ctx.log(keptNote(ds.id, `no rows in the last ${lookbackDays(ds)} days pass the filter: the window holds ${unfiltered} rows and ${ds.windowCountWhy}${day}`));
+          } else ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', newest));
         }
         if (ctx.stageTracking && ds.stageQuery) {
           const extra = await fetchStageRows(ds, ctx, headers);

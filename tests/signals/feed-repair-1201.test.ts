@@ -80,10 +80,10 @@ describe('Montgomery: live columns and values', () => {
     street_address: '1316 FENWICK LN', zip_code: '20910', latitude: '38.9967', longitude: '-77.0261', ...over,
   });
 
-  it('asks for violations on inspection_date; the uncorrected rule is read in code (round 45: the server filter matched nothing)', () => {
+  it('asks for uncorrected violations on inspection_date (round 45: or a correct-by date after today)', () => {
     const w = buildSocrataQuery(MONT, NOW).get('$where')!;
     expect(w).toMatch(/^inspection_date > '/);
-    expect(w).not.toContain('corrected IS NULL');
+    expect(w).toContain('(corrected IS NULL OR corrected > ');
     expect(w).not.toMatch(/date_inspected|date_corrected/);
   });
 
