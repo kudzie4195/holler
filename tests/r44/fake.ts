@@ -15,7 +15,7 @@ export function makeFake(tables: Record<string, Row[]>, opts: { users?: Record<s
       const names: string[] = [];
       let mode: 'select' | 'update' | 'upsert' = 'select';
       let patch: Row = {};
-      let out: Row[] = [];
+      const out: Row[] = [];
       let lim = Infinity;
       let offset = 0;
       let single = false;

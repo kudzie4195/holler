@@ -1,5 +1,4 @@
 // Round 44: the door hanger started from a card (ownership, block only) and "Copy a short message" (the existing drafter's rules).
-import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hangerPrefill, matchParam, tradeWordsFor } from '@/lib/act/hanger';
@@ -112,9 +111,9 @@ describe('copy a short message', () => {
     const { AiFakeDb } = await import('../ai/fake-db');
     const fake = new AiFakeDb();
     const good = 'Hello Ontivity LLC team,\nI run Acme Landscaping and we do landscaping in Austin.\nHappy to help on your new build if it is useful.';
-    expect((await generateMessage(input, { db: fake as never, env: {}, model: model(good) as never })).draft).toBe(good);
+    expect(await generateMessage(input, { db: fake as never, env: {}, model: model(good) as never })).toMatchObject({ ok: true, draft: good, source: 'ai' });
     for (const bad of [`${good} See acme.com`, good.replace(',', ' —'), `${good}\nAcme Landscaping again.`, `${good}\nline4\nline5`]) {
-      expect((await generateMessage(input, { db: fake as never, env: {}, model: model(bad) as never })).draft).toBe(fallbackMessage(input));
+      expect(await generateMessage(input, { db: fake as never, env: {}, model: model(bad) as never })).toMatchObject({ ok: true, draft: fallbackMessage(input), source: 'fallback' });
     }
   });
 });

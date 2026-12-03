@@ -32,7 +32,12 @@ function world(over: { acts?: Record<string, unknown>[]; matches?: Record<string
     { users: { u1: 'u1@example.test', u2: 'u2@example.test' } },
   );
 }
-const okSend = () => vi.fn(async (_m: { to: string; subject: string; html: string; text: string }) => ({ ok: true as const }));
+type Mail = { to: string; subject: string; html: string; text: string };
+const okSend = () =>
+  vi.fn(async (m: Mail) => {
+    void m;
+    return { ok: true as const };
+  });
 const run = (db: unknown, now: Date, send = okSend(), dry = false) => runActFollowUps({ db: db as never, now, dry, siteUrl: SITE, secret: SECRET, send });
 
 describe('when the question is due', () => {
@@ -69,7 +74,7 @@ describe('runActFollowUps', () => {
     expect(send).toHaveBeenCalledTimes(1);
     const mail = send.mock.calls[0][0];
     expect(mail.subject).toBe('How did it go?');
-    for (const a of ['job', 'quote', 'no_luck']) expect(mail.text).toContain(`${SITE}/api/act/outcome?t=`);
+    expect(mail.text.match(/\/api\/act\/outcome\?t=/g)).toHaveLength(3);
     expect(mail.text).toMatch(/Got the job: https:\/\/example\.test\/api\/act\/outcome\?t=[^&\s]+&a=job/);
     expect(mail.text).toMatch(/Sent a quote: .*&a=quote/);
     expect(mail.text).toMatch(/No luck: .*&a=no_luck/);
