@@ -101,6 +101,11 @@ export interface AlertV2Options {
   batched?: boolean;
   /** True when HOLLER_WEEKLY_RECAP is on (the how-to box mentions Monday). */
   recap?: boolean;
+  /**
+   * Round 44 (HOLLER_ACT_ON_CARD, lib/act/reminders.ts): "I'm on it" bids due within 3 days, one line each ("Due Wed: <title>"). Absent or
+   * empty: nothing is added and the email is exactly what it was.
+   */
+  reminders?: readonly { dueDay: string; title: string; source?: string | null }[];
 }
 
 // ---- groups -------------------------------------------------------------------------------------------------------------------------
@@ -260,7 +265,7 @@ function cardLink(it: DigestItem, appUrl: string): string {
 }
 
 /** A Google Calendar "new event" link for a bid's due day (an all-day event). A link only; nothing is fetched. */
-function calendarLink(title: string, due: string, source: string | null): string {
+export function calendarLink(title: string, due: string, source: string | null): string {
   const d = due.replace(/-/g, '');
   const next = new Date(`${due}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
@@ -676,6 +681,11 @@ export function renderAlertV2(o: AlertV2Options): Rendered {
       )}</div>`;
     })
     .join('');
+  // Round 44: the bid reminder lines (lib/act/reminders.ts picks the bids; reminderLineFor below writes the words).
+  const reminders = (o.reminders ?? []).map((r) => reminderLineFor(r.dueDay, noDash(bidTitle({ kind: 'civic', subtype: 'bid', source: r.source ?? null, title: r.title, occurredAt: '' }, lang)), lang));
+  const remindHtml = reminders.length
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 14px 0;border-collapse:separate"><tr><td class="h-quote" style="background:${C.paper};border-radius:8px;padding:12px 14px;${textStyle(14, C.ink)}"><strong>${escapeHtml(t(lang, 'act.remind.h'))}</strong>${reminders.map((l) => `<div style="margin:4px 0 0 0">${escapeHtml(l)}</div>`).join('')}</td></tr></table>`
+    : '';
   const p = (text: string, size: number, color: string, extra = '') => `<p class="h-meta" style="${textStyle(size, color, `margin:0 0 12px 0;${extra}`)}">${text}</p>`;
   const footerLinks = `<a class="h-link" href="${escapeHtml(settingsUrl)}" style="${S.mutedLink}">${escapeHtml(t(lang, 'alerts.settings'))}</a> &middot; <a class="h-link" href="${escapeHtml(o.unsubscribeUrl)}" style="${S.mutedLink}">${escapeHtml(t(lang, 'email.footer.off'))}</a>`;
   const html =
@@ -683,6 +693,7 @@ export function renderAlertV2(o: AlertV2Options): Rendered {
     wrapOpen(560, lang, true) +
     `<p class="h-link" style="margin:0 0 6px 0;${S.eyebrow}">${escapeHtml(eyebrow)}</p>` +
     `<h1 class="h-h1" style="${S.h1};font-size:23px;margin:0 0 12px 0">${escapeHtml(h1)}</h1>` +
+    remindHtml +
     (howTo
       ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 14px 0;border-collapse:separate"><tr><td class="h-quote" style="background:${C.paper};border-radius:8px;padding:12px 14px;${textStyle(14, C.ink)}"><strong>${escapeHtml(t(lang, 'alerts.howto.h'))}</strong> ${escapeHtml(howTo)}</td></tr></table>`
       : '') +
@@ -716,11 +727,21 @@ export function renderAlertV2(o: AlertV2Options): Rendered {
   if (nothingElse) blocks.push(nothingElse);
   const text =
     `${eyebrow}\n\n${h1}\n\n` +
+    (reminders.length ? `${t(lang, 'act.remind.h')}\n${reminders.join('\n')}\n\n` : '') +
     (howTo ? `${t(lang, 'alerts.howto.h')} ${howTo}\n\n` : '') +
     blocks.join('\n\n') +
     `\n\n${[honesty, trial].filter(Boolean).join(' ')}\n${t(lang, 'alerts.settings')}: ${settingsUrl}\n\n` +
     `${t(lang, 'email.footer.why')}\n${t(lang, 'email.footer.off')}: ${o.unsubscribeUrl}\n${contactText(lang)}\n${postalFooterText(lang)}\n`;
   return { subject, html, text };
+}
+
+const WEEKDAY_ES = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const WEEKDAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Round 44: "Due Wed: <title>" for an "I'm on it" bid (the same words as lib/act/reminders.ts reminderLine). */
+export function reminderLineFor(dueDay: string, title: string, lang: Lang): string {
+  const wd = new Date(`${dueDay}T00:00:00Z`).getUTCDay();
+  return t(lang, 'act.remind.line', { day: (lang === 'es' ? WEEKDAY_ES : WEEKDAY_EN)[wd] ?? '', title });
 }
 
 // Exported for the tests: the tag words used in the design ("OPEN BID · DUE DEC 3").

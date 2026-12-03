@@ -29,22 +29,67 @@ export const HANGER_TEXT: Record<Lang, { hello: string; body: string; storm: str
   },
 };
 
+/**
+ * Round 44 (HOLLER_ACT_ON_CARD): the extra sentences of a hanger started from a card. The block is a hundred-block (never an address) and
+ * the trade is the member's own; the records footer says what the card really came from (a public city record, not a building permit).
+ */
+export const HANGER_ACT_TEXT: Record<Lang, { bodyTrade: string; bodyBlock: string; bodyTradeBlock: string; footerRecords: string }> = {
+  en: {
+    bodyTrade: '{business} does {trade} work in your neighborhood. If you would like a quote, call or text {phone}.',
+    bodyBlock: '{business} serves the {block} and nearby streets. If you would like a quote, call or text {phone}.',
+    bodyTradeBlock: '{business} does {trade} work on the {block} and nearby streets. If you would like a quote, call or text {phone}.',
+    footerRecords: 'We are an independent business, not a city or government office, and we leave this card on streets named in public city records. Those records list no names and no phone numbers.',
+  },
+  es: {
+    bodyTrade: '{business} hace trabajos de {trade} en su vecindario. Si desea un presupuesto, llame o envíe un mensaje al {phone}.',
+    bodyBlock: '{business} ofrece sus servicios en la {block} y calles cercanas. Si desea un presupuesto, llame o envíe un mensaje al {phone}.',
+    bodyTradeBlock: '{business} hace trabajos de {trade} en la {block} y calles cercanas. Si desea un presupuesto, llame o envíe un mensaje al {phone}.',
+    footerRecords: 'Somos un negocio independiente, no una oficina de la ciudad ni del gobierno, y dejamos esta tarjeta en calles que aparecen en registros públicos de la ciudad. Esos registros no tienen nombres ni teléfonos.',
+  },
+};
+
+/** Round 44: what a hanger started from a card adds. Absent: the hanger is exactly what it was. */
+export interface HangerAct {
+  block?: string;
+  trade?: string;
+  /** True for a code violation or 311 card: the footer names public city records, not building permits. */
+  records?: boolean;
+  /** The block and trade in each card language: switching the card's language switches them too, until the member edits the field. */
+  byLang?: Record<Lang, { block?: string; trade?: string }>;
+}
+
 /** The printed card's sentences, filled. Exported for tests. */
-export function hangerLines(lang: Lang, business: string, phone: string, storm: boolean): string[] {
+export function hangerLines(lang: Lang, business: string, phone: string, storm: boolean, act?: HangerAct): string[] {
   const x = HANGER_TEXT[lang];
   const b = business.trim() || '____________';
   const p = phone.trim() || '____________';
+  const trade = act?.trade?.trim() ?? '';
+  const block = act?.block?.trim() ?? '';
+  const a = HANGER_ACT_TEXT[lang];
+  const template = act ? (trade && block ? a.bodyTradeBlock : trade ? a.bodyTrade : block ? a.bodyBlock : x.body) : x.body;
   // Replacer functions: typed "$$" or "$&" is printed as typed, and a typed "{phone}" is never filled (review P3-10).
-  const body = x.body.replace(/\{business\}|\{phone\}/g, (k) => (k === '{business}' ? b : p));
-  return [x.hello, body, ...(storm ? [x.storm, x.footerStorm] : [x.footer])];
+  const vals: Record<string, string> = { '{business}': b, '{phone}': p, '{trade}': trade, '{block}': block };
+  const body = template.replace(/\{business\}|\{phone\}|\{trade\}|\{block\}/g, (k) => vals[k]);
+  const footer = act?.records ? a.footerRecords : x.footer;
+  return [x.hello, body, ...(storm ? [x.storm, x.footerStorm] : [footer])];
 }
 
-export function DoorHanger({ lang, initialBusiness = '', storm = false }: { lang: Lang; initialBusiness?: string; storm?: boolean }) {
+export function DoorHanger({ lang, initialBusiness = '', storm = false, act }: { lang: Lang; initialBusiness?: string; storm?: boolean; act?: HangerAct }) {
   const [business, setBusiness] = useState(initialBusiness);
   const [phone, setPhone] = useState('');
   const [cardLang, setCardLang] = useState<Lang>(lang);
   const [withStorm, setWithStorm] = useState(storm);
-  const lines = hangerLines(cardLang, business, phone, withStorm);
+  const [block, setBlock] = useState(act?.block ?? '');
+  const [trade, setTrade] = useState(act?.trade ?? '');
+  const [edited, setEdited] = useState({ block: false, trade: false });
+  function pickLang(l: Lang) {
+    setCardLang(l);
+    const words = act?.byLang?.[l];
+    if (!words) return;
+    if (!edited.block) setBlock(words.block ?? '');
+    if (!edited.trade) setTrade(words.trade ?? '');
+  }
+  const lines = hangerLines(cardLang, business, phone, withStorm, act ? { block, trade, records: act.records } : undefined);
 
   return (
     <div>
@@ -67,12 +112,19 @@ export function DoorHanger({ lang, initialBusiness = '', storm = false }: { lang
           placeholder={t(lang, 'hanger.placeholder.phone')}
           onChange={(e) => setPhone(e.target.value)}
         />
+        {act ? (
+          <>
+            <Input label={t(lang, 'act.hanger.block')} value={block} maxLength={80} onChange={(e) => (setBlock(e.target.value), setEdited((x) => ({ ...x, block: true })))} />
+            <Input label={t(lang, 'act.hanger.trade')} value={trade} maxLength={40} onChange={(e) => (setTrade(e.target.value), setEdited((x) => ({ ...x, trade: true })))} />
+            <p className="text-sm text-muted sm:col-span-2">{t(lang, 'act.hanger.phone_hint')}</p>
+          </>
+        ) : null}
         <fieldset className="flex flex-col gap-1.5">
           <legend className="text-sm font-semibold text-ink">{t(lang, 'hanger.language')}</legend>
           <div className="flex gap-4">
             {(['en', 'es'] as const).map((l) => (
               <label key={l} className="inline-flex min-h-11 items-center gap-2 text-ink">
-                <input type="radio" name="hanger-lang" value={l} checked={cardLang === l} onChange={() => setCardLang(l)} />
+                <input type="radio" name="hanger-lang" value={l} checked={cardLang === l} onChange={() => (act ? pickLang(l) : setCardLang(l))} />
                 {t(l, `lang.${l}`)}
               </label>
             ))}

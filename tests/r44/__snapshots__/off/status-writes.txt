@@ -1,0 +1,49 @@
+{
+ "calls": [
+  "from(holler_matches)",
+  "update([{\"status\":\"saved\"}])",
+  "eq([\"id\",41])",
+  "eq([\"user_id\",\"u1\"])",
+  "from(holler_matches)",
+  "update([{\"status\":\"done\"}])",
+  "eq([\"id\",41])",
+  "eq([\"user_id\",\"u1\"])",
+  "from(holler_matches)",
+  "update([{\"status\":\"dismissed\"}])",
+  "eq([\"id\",41])",
+  "eq([\"user_id\",\"u1\"])",
+  "from(holler_matches)",
+  "update([{\"status\":\"new\"}])",
+  "eq([\"id\",41])",
+  "eq([\"user_id\",\"u1\"])",
+  "from(holler_matches)",
+  "select([\"id\"])",
+  "eq([\"user_id\",\"u1\"])",
+  "eq([\"signal_id\",70])",
+  "limit([1])",
+  "from(holler_signal_feedback)",
+  "upsert([{\"user_id\":\"u1\",\"signal_id\":70,\"verdict\":\"led_to_work\",\"job_value_usd\":1200},{\"onConflict\":\"user_id,signal_id\"}])"
+ ],
+ "results": [
+  {
+   "ok": true
+  },
+  {
+   "ok": true
+  },
+  {
+   "ok": true
+  },
+  {
+   "ok": true
+  },
+  {
+   "ok": false
+  },
+  {
+   "ok": true,
+   "verdict": "led_to_work",
+   "jobValueUsd": 1200
+  }
+ ]
+}

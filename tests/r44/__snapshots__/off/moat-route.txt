@@ -1,0 +1,172 @@
+{
+ "json": {
+  "ok": true,
+  "dry": false,
+  "candidates": 3,
+  "users": 2,
+  "emailed": 1,
+  "emailed_alerts": 2,
+  "feed_only_asks": 1,
+  "skipped_gap": 0,
+  "skipped_ineligible": 1,
+  "send_failed": 0,
+  "failed": 0
+ },
+ "sent": [
+  {
+   "to": "u1@example.test",
+   "subject": "Did any of these alerts turn into work?",
+   "text": "Holler for Acme Roofing\n\nDid any of these alerts turn into work?\n\nAbout a week ago you marked the alerts below as useful, and we would like to know how they turned out. Did any of them turn into work? Tap Yes or No under each one. It takes a few seconds per alert, and you do not need to log in or know your password to answer. Your answers help us learn which kinds of alerts pay off for people in your trade.\n\nWeather alert | Marietta, GA | 12 days ago\nStorm 1\nYes: https://localholler.com/api/feedback/outcome?t=b3V0Y29tZTp1MXwxfHllczoxNzk3NjgxNjAwMDAw.OD2rqGkP9gmXq24GyJPgHB8K66A0ly6Yoodv9_7WfpU\nNo: https://localholler.com/api/feedback/outcome?t=b3V0Y29tZTp1MXwxfG5vOjE3OTc2ODE2MDAwMDA.zhyYqHVhQar8fFmu6YaTItJaEr6nnKdxOELPq5n5yf8\n\nBuilding permit | Austin, TX | 12 days ago\nNew construction permit in Austin\nYes: https://localholler.com/api/feedback/outcome?t=b3V0Y29tZTp1MXwyfHllczoxNzk3NjgxNjAwMDAw.pUiT3DN49Q8CO0u37xTpHcUun3fJrXth8euauyZLJRw\nNo: https://localholler.com/api/feedback/outcome?t=b3V0Y29tZTp1MXwyfG5vOjE3OTc2ODE2MDAwMDA.YnieTSFEJh7g38wcIlE0f_v4ywBla6iw3hE8ddDyydE\n\nThat is all.\n\nYou get this because email alerts are on for your Holler account.\nTurn off email alerts: https://localholler.com/api/cron/notify/unsubscribe?t=dTEudW5zdWI.RUiy0OaRxBhS7uBTvbqAnjS_HY59_wkAciJa3SNDj70\n\nHoller is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.\n"
+  }
+ ],
+ "writes": [
+  {
+   "table": "holler_outcome_asks",
+   "op": "upsert",
+   "payload": [
+    {
+     "user_id": "u1",
+     "signal_id": 1,
+     "channel": "email",
+     "asked_at": "2026-11-19T12:00:00.000Z"
+    },
+    {
+     "user_id": "u1",
+     "signal_id": 2,
+     "channel": "email",
+     "asked_at": "2026-11-19T12:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "table": "holler_outcome_asks",
+   "op": "upsert",
+   "payload": [
+    {
+     "user_id": "u2",
+     "signal_id": 3,
+     "channel": "feed",
+     "asked_at": "2026-11-19T12:00:00.000Z"
+    }
+   ]
+  }
+ ],
+ "tables": {
+  "holler_signal_feedback": [
+   {
+    "user_id": "u1",
+    "signal_id": 1,
+    "verdict": "useful",
+    "updated_at": "2026-11-09T12:00:00.000Z"
+   },
+   {
+    "user_id": "u1",
+    "signal_id": 2,
+    "verdict": "useful",
+    "updated_at": "2026-11-10T12:00:00.000Z"
+   },
+   {
+    "user_id": "u2",
+    "signal_id": 3,
+    "verdict": "useful",
+    "updated_at": "2026-11-11T12:00:00.000Z"
+   }
+  ],
+  "holler_signals": [
+   {
+    "id": 1,
+    "source": "nws",
+    "kind": "alert",
+    "title": "Storm 1",
+    "city": "Marietta",
+    "state": "GA",
+    "occurred_at": "2026-11-07T12:00:00.000Z"
+   },
+   {
+    "id": 2,
+    "source": "socrata-austin-permits",
+    "kind": "permit",
+    "title": "New construction permit in Austin",
+    "city": "Austin",
+    "state": "TX",
+    "occurred_at": "2026-11-07T12:00:00.000Z"
+   },
+   {
+    "id": 3,
+    "source": "bids-gwinnett",
+    "kind": "contract",
+    "title": "Open bid in Gwinnett County: Roof",
+    "city": null,
+    "state": "GA",
+    "occurred_at": "2026-11-07T12:00:00.000Z"
+   },
+   {
+    "id": 4,
+    "source": "socrata-austin-violations",
+    "kind": "civic",
+    "title": "Code violation in Austin",
+    "city": "Austin",
+    "state": "TX",
+    "occurred_at": "2026-11-07T12:00:00.000Z"
+   }
+  ],
+  "holler_matches": [
+   {
+    "id": 11,
+    "user_id": "u1",
+    "signal_id": 4,
+    "status": "saved",
+    "created_at": "2026-11-07T12:00:00.000Z"
+   },
+   {
+    "id": 12,
+    "user_id": "u2",
+    "signal_id": 3,
+    "status": "saved",
+    "created_at": "2026-11-07T12:00:00.000Z"
+   }
+  ],
+  "holler_profiles": [
+   {
+    "user_id": "u1",
+    "business_name": "Acme Roofing",
+    "alert_email": true,
+    "subscription_status": "active",
+    "trial_ends_at": null,
+    "last_notified_at": "2026-11-18T12:00:00.000Z",
+    "email_verified_at": "2026-10-20T12:00:00.000Z",
+    "created_at": "2026-10-10T12:00:00.000Z"
+   },
+   {
+    "user_id": "u2",
+    "business_name": "Acme Roofing",
+    "alert_email": false,
+    "subscription_status": "active",
+    "trial_ends_at": null,
+    "last_notified_at": "2026-11-18T12:00:00.000Z",
+    "email_verified_at": "2026-10-20T12:00:00.000Z",
+    "created_at": "2026-10-10T12:00:00.000Z"
+   }
+  ],
+  "holler_outcome_asks": [
+   {
+    "user_id": "u1",
+    "signal_id": 1,
+    "channel": "email",
+    "asked_at": "2026-11-19T12:00:00.000Z"
+   },
+   {
+    "user_id": "u1",
+    "signal_id": 2,
+    "channel": "email",
+    "asked_at": "2026-11-19T12:00:00.000Z"
+   },
+   {
+    "user_id": "u2",
+    "signal_id": 3,
+    "channel": "feed",
+    "asked_at": "2026-11-19T12:00:00.000Z"
+   }
+  ]
+ }
+}

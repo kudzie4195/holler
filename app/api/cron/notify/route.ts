@@ -46,6 +46,8 @@ import { memberTimeZone } from '@/lib/email/member-time';
 import { sendWeeklyRecaps, type RecapCounts } from '@/lib/email/weekly-recap';
 import { effectiveTier } from '@/lib/plan/limits';
 import { TRIAL_DAYS } from '@/lib/auth/membership';
+import { actOnCardEnabled } from '@/lib/act/switch';
+import { readBidReminders, stampBidReminders, type BidReminder } from '@/lib/act/reminders';
 
 export const maxDuration = 60;
 
@@ -139,6 +141,9 @@ export async function GET(req: Request) {
   const cardsV2 = alertCardsV2Enabled();
   const proTiming = alertProTimingEnabled();
   const recapOn = weeklyRecapEnabled();
+  // Round 44 (HOLLER_ACT_ON_CARD): the bid reminder line in the redesigned alert email and the recap's results line. Off: nothing below
+  // reads, writes or prints anything for it (tests/r44/off-snapshots.test.ts).
+  const actOn = actOnCardEnabled();
   const counts = { users_considered: 0, emailed: 0, matches_marked: 0, matches_skipped_marked: 0, skipped_throttled: 0, skipped_not_entitled: 0, skipped_alerts_off: 0, skipped_unverified: 0, skipped_no_email_provider: 0, failed: 0 };
 
   // Read every page BEFORE writing anything, so marking rows notified cannot shift the offsets.
@@ -216,6 +221,7 @@ export async function GET(req: Request) {
       send: (m) => sendEmail(m),
       cap: MAX_USERS_PER_RUN,
       outOfTime: () => Date.now() - started > 52_000,
+      ...(actOn ? { act: true } : {}),
     });
 
   if (userIds.length === 0) {
@@ -490,6 +496,7 @@ export async function GET(req: Request) {
       } catch {
         season = [];
       }
+      let remind: BidReminder[] = [];
       const mail = cardsV2
         ? await (async () => {
             // Round 40 (HOLLER_ALERT_CARDS_V2): the redesigned email (lib/email/alert-v2.ts). Built from the same ordered matches; the
@@ -511,6 +518,8 @@ export async function GET(req: Request) {
               };
             });
             const stillOpen: StillOpenBid[] = p.last_notified_at ? await readStillOpen(admin, p.user_id, now, trades) : [];
+            // Round 44: "I'm on it" bids due within 3 days on the member's clock, once each (lib/act/reminders.ts). Off: no read.
+            if (actOn) remind = await readBidReminders(admin, p.user_id, now, memberTimeZone(area?.state ?? null));
             return renderAlertV2({
               businessName: p.business_name,
               items: v2Items,
@@ -527,9 +536,11 @@ export async function GET(req: Request) {
               homePlace: homePlaceOf(area),
               trades,
               radiusMi: area?.radius_mi ?? null,
-              stillOpen,
+              // A bid in the reminder box is not listed again as "still open".
+              stillOpen: remind.length > 0 ? stillOpen.filter((b) => !remind.some((r) => r.matchId === b.matchId)) : stillOpen,
               batched: proTiming && tier === 'starter',
               recap: recapOn,
+              ...(remind.length > 0 ? { reminders: remind } : {}),
             });
           })()
         : renderDigest({
@@ -573,6 +584,7 @@ export async function GET(req: Request) {
       await markAlertsEmailed(admin, p.user_id, rows.map((r) => r.s.id).filter((n): n is number => typeof n === 'number'), now);
       counts.emailed++;
       emailedThisRun.add(p.user_id);
+      if (remind.length > 0) await stampBidReminders(admin, p.user_id, remind, now);
       // Funnel (migration 0017): the member's first digest. `p` was read before this send, so last_notified_at is null only for
       // the first one; the unique index drops any repeat. Never throws, waits at most 1.5 s.
       if (!p.last_notified_at) await track('first_alert', { userId: p.user_id });

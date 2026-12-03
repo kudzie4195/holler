@@ -55,7 +55,7 @@ const ROW = 'mt-1 break-words text-sm text-ink';
  *   Why it matters, Next step, Source and date (with the link), What is uncertain (with the confidence).
  * Plain text in the card's existing type and colors. Wraps at any width: every row is a block with break-words.
  */
-export function BriefBlock({ item, lang = 'en' }: { item: BriefBlockItem; lang?: Lang }) {
+export function BriefBlock({ item, lang = 'en', hideNext = false }: { item: BriefBlockItem; lang?: Lang; hideNext?: boolean }) {
   const b = briefOfItem(item, lang);
   return (
     <div data-testid="brief" className="mt-3 border-t border-line pt-2">
@@ -78,10 +78,13 @@ export function BriefBlock({ item, lang = 'en' }: { item: BriefBlockItem; lang?:
         <span className="font-semibold">{`${t(lang, 'brief.h.why')}: `}</span>
         {b.why}
       </p>
-      <p className={ROW} data-testid="brief-next">
-        <span className="font-semibold">{`${t(lang, 'brief.h.next')}: `}</span>
-        {b.next}
-      </p>
+      {/* Round 44: a card with its own next step (components/feed/act-row.tsx) does not print this generic one too. */}
+      {hideNext ? null : (
+        <p className={ROW} data-testid="brief-next">
+          <span className="font-semibold">{`${t(lang, 'brief.h.next')}: `}</span>
+          {b.next}
+        </p>
+      )}
       {b.managedBy ? (
         <p className={ROW} data-testid="brief-managed">
           {b.managedBy}

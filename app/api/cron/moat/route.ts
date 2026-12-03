@@ -3,6 +3,8 @@ import { env, siteUrl } from '@/lib/env';
 import { sendEmail } from '@/lib/email';
 import { isCronAuthorized } from '@/lib/email/cron-auth';
 import { runMoat } from '@/lib/moat/run';
+import { actOnCardEnabled } from '@/lib/act/switch';
+import { runActFollowUps } from '@/lib/act/followup';
 
 export const maxDuration = 60;
 
@@ -18,6 +20,13 @@ export async function GET(req: Request) {
   }
   const started = Date.now();
   try {
+    // Round 44 (HOLLER_ACT_ON_CARD): one question only (review P1-1). On, the old "Did you get work from this?" follow-up for cards marked
+    // Useful is not run at all (the feed no longer offers Useful, and its answers could contradict the card's own answer); the "I'm on it"
+    // follow-up (lib/act/followup.ts) asks "How did it go?" instead. Off: never called, and the run and its JSON are exactly as they were.
+    if (actOnCardEnabled()) {
+      const act = await runActFollowUps({ db: admin, now: new Date(), dry, siteUrl, secret: env.CRON_SECRET as string, send: dry ? async () => ({ skipped: true, reason: 'dry' }) : sendEmail });
+      return Response.json({ ok: true, dry, useful_followup: 'off_act_on_card', act, ms: Date.now() - started });
+    }
     const counts = await runMoat({ db: admin, now: new Date(), dry, siteUrl, secret: env.CRON_SECRET as string, send: dry ? async () => ({ skipped: true, reason: 'dry' }) : sendEmail });
     return Response.json({ ok: true, ...counts, ms: Date.now() - started });
   } catch (e) {

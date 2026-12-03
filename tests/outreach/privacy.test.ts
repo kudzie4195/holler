@@ -10,6 +10,9 @@ const ALLOWED = new Set([
   'app/api/cron/notify/route.ts',
   'components/feed.tsx',
   'components/feed/who-to-contact.tsx',
+  // Round 44: "Copy a short message" (HOLLER_ACT_ON_CARD). A signed-in member's own match only: it reads the builder named on that one
+  // record through loadMemberContacts (which checks the owner and access again) and returns 3 lines to that member. Never public.
+  'app/api/act/message/route.ts',
 ]);
 
 function walk(dir: string, out: string[] = []): string[] {

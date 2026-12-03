@@ -52,6 +52,10 @@ import { holdOf, missingHoldColumn, shownHold } from '@/lib/signals/alert-gate';
 import { isAlertLabel } from '@/lib/signals/lead-rules';
 import { stormCardLinks } from '@/lib/lists/load';
 import { listLinkFor } from '@/lib/lists/card';
+import { actOnCardEnabled } from '@/lib/act/switch';
+import { actCardFor } from '@/lib/act/next-step';
+import { loadOutcomes, type ActState } from '@/lib/act/outcome';
+import { onItFirst } from '@/lib/act/order';
 
 interface SignalRow {
   id: number;
@@ -113,6 +117,10 @@ interface MatchRow {
   signal: SignalRow | SignalRow[] | null;
 }
 
+/** Round 44: the feed's own column list, for the extra read of the member's "I'm on it" matches (the same columns as readFeed). */
+const SAVED_SELECT = (holdCol: string): string =>
+  `id,status,distance_mi,draft,created_at,${holdCol}signal:holler_signals(id,source,kind,title,summary,url,city,state,county,zip,lat,lon,occurred_at,expires_at,severity,categories,subtype:data->>subtype,approxLocation:data->>approxLocation,loc:data->>loc,alertId:data->>alertId,${DEADLINE_SELECT},${VALUE_SELECT},${STAGE_SELECT},${WEATHER_SELECT},bidBuyer:data->>buyer,${SAM_SELECT},${MANAGER_SELECT})`;
+
 /** Loads the feed. Kept out of the component so time-dependent values (trial days, "x min ago") are computed per request. */
 async function loadDashboard() {
   const { user, profile: loaded } = await requireProfile();
@@ -140,7 +148,27 @@ async function loadDashboard() {
     .order('created_at', { ascending: false })
     .limit(100);
   let { data, error } = await readFeed('alert_hold,');
-  if (error && missingHoldColumn(error)) ({ data, error } = await readFeed(''));
+  let holdCol = 'alert_hold,';
+  if (error && missingHoldColumn(error)) {
+    holdCol = '';
+    ({ data, error } = await readFeed(''));
+  }
+  // Round 44 (HOLLER_ACT_ON_CARD, review P1-2): "I'm on it" cards always stay in the feed, even once 100 newer matches have pushed them out
+  // of the read above. One more read of the member's own saved matches (at most 200), merged in; onItFirst below puts them on top. Off, or
+  // a locked account: no read. A failed read only leaves the older On it cards out.
+  if (!error && actOnCardEnabled() && !access.locked) {
+    const saved = await supabase
+      .from('holler_matches')
+      .select(SAVED_SELECT(holdCol))
+      .eq('user_id', user.id)
+      .eq('status', 'saved')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (!saved.error && Array.isArray(saved.data) && Array.isArray(data)) {
+      const have = new Set((data as unknown as Array<{ id: number }>).map((m) => m.id));
+      data = [...data, ...(saved.data as unknown as typeof data).filter((m) => !have.has((m as unknown as { id: number }).id))];
+    }
+  }
 
   const cityPage = cityPageFor(profile.lat, profile.lon);
 
@@ -268,7 +296,16 @@ async function loadDashboard() {
       );
     }
   }
-  const items: FeedItem[] = ordered.map((m) => {
+  // Round 44 (HOLLER_ACT_ON_CARD): "I'm on it" cards first (a stable move: the order inside each part is kept), each card's next step, and
+  // the member's answers to "How did it go?" (own rows under RLS). Off, or a locked account: no read and the order is exactly as before.
+  const actOn = !access.locked && actOnCardEnabled();
+  let outcomes = new Map<number, ActState>();
+  if (actOn) {
+    const doneIds = ordered.filter((m) => m.status === 'done').map((m) => m.id);
+    if (doneIds.length > 0) outcomes = await loadOutcomes(supabase, user.id, doneIds);
+  }
+  const shownOrder = actOn ? onItFirst(ordered) : ordered;
+  const items: FeedItem[] = shownOrder.map((m) => {
     const s = (Array.isArray(m.signal) ? m.signal[0] : m.signal) as SignalRow;
     const isRequest = s.source === HOLLER_REQUEST_SOURCE;
     const base: FeedItem = {
@@ -320,6 +357,16 @@ async function loadDashboard() {
         delete contact.signalId;
         return contact as Omit<ContactRecord, 'signalId'>;
       });
+    if (actOn) {
+      base.act = {
+        card: actCardFor(
+          { id: m.id, source: s.source, kind: s.kind, subtype: s.subtype, title: s.title, summary: base.summary, url: s.url, city: s.city, state: s.state, place: base.place, bidBuyer: s.bidBuyer, dueDate: s.dueDate, expiresAt: s.expires_at, deadline: base.deadline, contacts: base.contacts ?? null, listLink: base.listLink ?? null },
+          new Date(now),
+          lang,
+        ),
+        outcome: outcomes.get(m.id) ?? null,
+      };
+    }
     // Locked: ship placeholders only, never the real text, link or draft.
     return access.locked
       ? { ...base, title: maskText(s.title), summary: s.summary ? maskText(s.summary) : null, url: null, draft: null, county: null, zip: null, aiNote: null, bidLine: null, jobValue: null, permitStage: null, permitStageAt: null, alertHailIn: null, alertGustMph: null, managerName: null, managerRole: null, listLink: null }
@@ -352,12 +399,12 @@ async function loadDashboard() {
 
   // "Who's building near you" ships dark (round 19 integration): rendered only with HOLLER_BUILDERS_PANEL_ENABLED on, never for a locked account.
   const buildersOn = !access.locked && buildersPanelEnabled();
-  return { profile, lang, access, cityPage, items, firstRun, failed: Boolean(error), coverage, buildersOn };
+  return { profile, lang, access, cityPage, items, firstRun, failed: Boolean(error), coverage, buildersOn, actOn };
 }
 
 export default async function AppHome(props: PageProps<'/app'>) {
   const upgraded = (await props.searchParams).upgraded === '1';
-  const { profile, lang, access, cityPage, items, firstRun, failed, coverage, buildersOn } = await loadDashboard();
+  const { profile, lang, access, cityPage, items, firstRun, failed, coverage, buildersOn, actOn } = await loadDashboard();
 
   return (
     <>
@@ -449,6 +496,8 @@ export default async function AppHome(props: PageProps<'/app'>) {
             </Card>
             )}
           </LockedFeed>
+        ) : actOn ? (
+          <Feed items={items} cityPage={cityPage} firstRun={firstRun} lang={lang} actOn />
         ) : (
           <Feed items={items} cityPage={cityPage} firstRun={firstRun} lang={lang} />
         )}

@@ -80,6 +80,7 @@ export const ENV_KEYS = [
   'HOLLER_PHL_311_ENABLED',
   'HOLLER_CARTO_COVERAGE_ENABLED',
   'HOLLER_COVERAGE_MAP_ENABLED',
+  'HOLLER_ACT_ON_CARD',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -209,6 +210,9 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_CARTO_COVERAGE_ENABLED: process.env.HOLLER_CARTO_COVERAGE_ENABLED,
   // Round 43 (lib/coverage/switch.ts): the /coverage map, its Spanish twin and the links to them. Server only; read at render.
   HOLLER_COVERAGE_MAP_ENABLED: process.env.HOLLER_COVERAGE_MAP_ENABLED,
+  // Round 44 (lib/act/switch.ts): acting on a card (I'm on it / Not for me / Done, one next step per card, the outcome question, the bid
+  // reminder line, the On it follow-up email and the recap results line). Server only; the feed gets the answer as a prop. Needs 0046.
+  HOLLER_ACT_ON_CARD: process.env.HOLLER_ACT_ON_CARD,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {
