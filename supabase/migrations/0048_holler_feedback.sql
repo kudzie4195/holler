@@ -56,8 +56,10 @@ grant select, insert, update, delete on table public.holler_feedback to service_
 grant usage, select on sequence public.holler_feedback_id_seq to service_role;
 
 -- Account deletion: Settings > Delete account removes the Holler profile but keeps the shared sign-in (auth.users), so the cascade above
--- never fires. This deletes the member's feedback with the profile, as 0008 does for "Coming next" picks.
-create or replace function public.holler_profiles_delete_feedback()
+-- never fires. This deletes the member's feedback with the profile, as 0008 does for "Coming next" picks. Its name is new on purpose:
+-- holler_profiles_delete_feedback belongs to 0009 (alert feedback, holler_signal_feedback) and must never be replaced
+-- (tests/ops/migration-names.test.ts).
+create or replace function public.holler_profiles_delete_site_feedback()
 returns trigger
 language plpgsql
 security definer
@@ -69,12 +71,12 @@ begin
 end;
 $$;
 
-revoke all on function public.holler_profiles_delete_feedback() from public, anon, authenticated;
+revoke all on function public.holler_profiles_delete_site_feedback() from public, anon, authenticated;
 
-drop trigger if exists holler_profiles_delete_feedback on public.holler_profiles;
-create trigger holler_profiles_delete_feedback
+drop trigger if exists holler_profiles_delete_site_feedback on public.holler_profiles;
+create trigger holler_profiles_delete_site_feedback
   after delete on public.holler_profiles
-  for each row execute function public.holler_profiles_delete_feedback();
+  for each row execute function public.holler_profiles_delete_site_feedback();
 
 -- The yearly wipe by hand (the app runs the same update daily). Returns the number of rows changed.
 create or replace function public.holler_feedback_purge(p_days int default 365)
