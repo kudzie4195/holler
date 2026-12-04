@@ -1,0 +1,5 @@
+/local/georgia/atlanta-ga 200 [["x-middleware-next","1"]]
+/local/georgia/atlanta-ga/week/2026-11-23 200 [["x-middleware-next","1"]]
+/for/roofing 200 [["x-middleware-next","1"]]
+/storms 200 [["x-middleware-next","1"]]
+/local/georgia/nowhere-xx 404 [["x-middleware-rewrite","https://localholler.com/_holler-not-found"],["x-robots-tag","noindex"]]

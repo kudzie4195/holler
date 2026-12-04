@@ -1,0 +1,444 @@
+{
+ "title": "Terms",
+ "description": "The plain-language agreement for using Holler on the web: plans and renewal, rules, resident requests, public records and disputes.",
+ "alternates": {
+  "canonical": "/terms"
+ }
+}
+<div>
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-signal focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-ink">Skip to content</a>
+<header class="on-brand sticky top-0 z-40 bg-brand">
+<div class="mx-auto w-full max-w-[1200px] px-6 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+<a class="inline-flex shrink-0 items-center gap-2.5  min-h-11" aria-label="Holler home" href="/">
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.75rem">Holler</span>
+</a>
+<div class="flex items-center gap-3 sm:gap-4 lg:gap-6">
+<nav aria-label="Main" class="hidden md:block">
+<ul class="flex items-center gap-4 lg:gap-6">
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/check">Check your area</a>
+</li>
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/#how">How it works</a>
+</li>
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/pricing">Pricing</a>
+</li>
+</ul>
+</nav>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand hidden min-[22.5rem]:inline-flex" href="/login">Log in</a>
+<a class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border-[1.5px] border-signal bg-transparent text-on-brand hover:bg-signal hover:text-ink min-h-11 px-5 text-base  shrink-0 max-[22.5rem]:px-4" href="/signup">Start free</a>
+</div>
+</div>
+</header>
+<main id="main" class="w-full flex-1 text-[1.0625rem]">
+<div class="on-brand bg-brand">
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-10 pt-8 md:pb-14 md:pt-12">
+<div class="max-w-2xl">
+<h1 class="break-words text-4xl sm:text-5xl">Terms</h1>
+<p class="mt-4 text-lg text-on-brand-muted">This is the agreement between you and the company that runs Holler. It is written to be read. Using Holler means you accept it.</p>
+<p class="eyebrow mt-3">Last updated November 23, 2026</p>
+</div>
+</div>
+</div>
+<div class="mx-auto w-full max-w-[1200px] px-6 mt-10 pb-20 md:mt-12">
+<div class="doc flex max-w-2xl flex-col gap-10">
+<section>
+<h2 class="h-plain text-2xl text-ink">Who we are</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Holler is run by ColorLabPro, Inc., a Delaware corporation. Our mailing address is 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA. In these terms, &quot;we&quot; and &quot;us&quot; mean ColorLabPro, Inc.. &quot;You&quot; means the person or business using Holler. These terms cover localholler.com.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Who can use Holler</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>You must be 18 or older.</li>
+<li>Holler is for people and businesses in the United States.</li>
+<li>You may use it to find work for a business you own or work for. You may also use it to post a request for work at your own home or property.</li>
+<li>If you sign up for a business, you confirm that you are allowed to accept these terms for it.</li>
+<li>You confirm that you are not in a country under a US government embargo, and that you are not on a US government list of barred people.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Your account</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>Use a real email address and keep it up to date. We send account and billing notices there.</li>
+<li>Keep your password private. You are responsible for what happens under your account.</li>
+<li>One account per business. Do not share your login.</li>
+<li>Tell us right away if you think someone else got into your account.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">What Holler is, and what it is not</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Holler reads public records and sends you a short alert when something matches your trades and your area. It also passes on service requests that residents post. You decide what to do with each one.</p>
+<ul>
+<li>Holler does not promise you any job, customer or income.</li>
+<li>An alert from a public record shows that something happened. It is not a lead or a customer request. It does not mean anyone wants work, or that a job is still open.</li>
+<li>Holler does not post anywhere for you. It sends a reply to a resident only when you write that reply and send it.</li>
+<li>
+<strong>Holler is not an emergency or weather-safety service.</strong> Alerts can be late, wrong or missing. Never use Holler to decide if you or anyone else is safe. Follow official warnings from the National Weather Service and local officials. In an emergency, call 911.</li>
+<li>Nothing on Holler is legal, tax, insurance, safety or other professional advice.</li>
+<li>Reply drafts written by AI are only suggestions. Read and fix a draft before you send it. What you send is up to you.</li>
+<li>An AI model sorts records by trade and writes the short note on some alerts about why a record may matter. The sorting and the notes are guesses from the public record. They can be wrong. Check the record itself.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Plans and prices</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Holler has two paid plans. Prices are in US dollars.</p>
+<ul>
+<li>Solo: $7.99 a month, or $79.99 a year.</li>
+<li>Pro: $13.99 a month, or $139.99 a year.</li>
+</ul>
+<p>Pro covers more service areas and more trades, and adds keyword watches. The <a href="/pricing">pricing page</a> lists what each plan includes.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Free trial</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>A new account gets a 30-day free trial. No card is needed to start.</li>
+<li>The trial has the same limits as Solo.</li>
+<li>Each person gets one free trial. Deleting an account and signing up again does not start a new one.</li>
+<li>When the trial ends, your feed locks unless you subscribe. We never charge you just because a trial ended.</li>
+<li>If you subscribe on the website during your trial, your first charge comes when the trial ends.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Automatic renewal</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>
+<strong>Your plan renews automatically until you cancel.</strong> When you subscribe on the website, you allow us to charge the card you gave Stripe, our payment company, at the start of each billing period. That is every month on a monthly plan and every year on a yearly plan. Each charge is the plan price at that time.</p>
+<p>
+<strong>How to cancel on the website.</strong> Go to Settings and choose Manage billing. That opens Stripe&#x27;s billing page, where you can cancel online. Cancelling stops the next charge. Your plan stays on until the end of the period you already paid for.</p>
+<p>
+<strong>Price changes.</strong> If we change a price, we will email you at least 30 days before the new price applies to you. You can cancel before then. If you do not cancel, the new price starts at your next renewal.</p>
+<p>
+<strong>Failed payments.</strong> If a charge fails, Stripe may try again. Alerts can stop until a payment goes through.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Changing plans</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>On the website, you can switch between Solo and Pro in Settings. Stripe prorates the change. That means the price difference counts only for the rest of your current billing period. Moving up to Pro, you pay that difference right away. If the payment fails, your plan does not change. Moving down to Solo, the difference becomes a credit on your next bill. Your billing period stays monthly or yearly, as it was.</p>
+<p>Moving from Pro to Solo? Your extra service areas, any trades beyond 5 and your keyword watches stop being used. They stay saved. Move back to Pro and they work again.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Refunds</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Payments are final. We do not refund or credit part of a month or year, except where the law requires it or a plan change is prorated. If you delete your account, we cancel your website subscription at once and do not refund the rest of that period. Think you were charged by mistake? Write to the contact link in any Holler email and we will look into it.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Rules for businesses</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>Be honest about who you are. Use your real business name. Never pretend to be a customer, a neighbor or an official.</li>
+<li>Follow the law every time you contact anyone. That includes anti-spam law (CAN-SPAM), the Telephone Consumer Protection Act, the National Do Not Call Registry, state do-not-call and telemarketing laws, and local rules for door-to-door sales.</li>
+<li>Hold every license, permit, registration and insurance policy your work requires.</li>
+<li>Do not harass, threaten or pressure anyone. If someone asks you to stop contacting them, stop.</li>
+<li>That includes the people a public record names, and the people at an address a record shows. A record is not an invitation. Respect no-soliciting signs, do-not-knock lists and local rules on door-to-door sales.</li>
+<li>Do not scrape, crawl, copy in bulk, resell or export Holler&#x27;s pages, alerts or data. Do not build a list or database from them.</li>
+<li>Do not try to break, overload or get around Holler&#x27;s limits or security, or copy its code.</li>
+<li>Do not post or send anything unlawful, false or harmful.</li>
+</ul>
+<p>
+<strong>Not for credit, insurance, jobs or housing.</strong> Holler is not a consumer reporting agency under the Fair Credit Reporting Act, and nothing on Holler is a consumer report. Do not use Holler to decide whether anyone is eligible for credit, insurance, employment, housing or any similar purpose.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Resident service requests</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Anyone 18 or older can ask local businesses for help at <a href="/request">the request page</a>. Here is what happens.</p>
+<ul>
+<li>You give us the trade, your ZIP code, a short description and your email address, and you tick a box to agree. We email you a link. Open it and press the button to confirm. Nothing is public before that.</li>
+<li>A request you never confirm is deleted after 7 days.</li>
+<li>Once you confirm, public Holler pages show only the trade and your city. Your description is never on a public page.</li>
+<li>We send the trade, your city and up to 140 characters of your description to businesses near you that do that work. They see it in their Holler feed and alert email.</li>
+<li>Before businesses see the description, a filter removes phone numbers, email addresses, links, street addresses and names. The filter is automatic and can miss things. Leave them out yourself.</li>
+<li>We email a copy of each confirmed request to our support inbox, so we can remove one that breaks these rules.</li>
+<li>We never show your email address to a business or on a page. Businesses reply through Holler, and their replies reach you by email with the business name, its city and its reply. If you answer a business, you are writing to them directly. They see your address and what you write, and nothing else.</li>
+<li>Up to 5 businesses can reply. A request stays open for 14 days.</li>
+<li>You can close your request any time. Open the close link in the email we send when it goes live, or in any reply we forward, and press the button.</li>
+<li>When a request ends, because you closed it, we removed it or 14 days passed, it leaves public pages within about 15 minutes.</li>
+</ul>
+<p>Do not post:</p>
+<ul>
+<li>Other people&#x27;s personal information, such as a neighbor&#x27;s name, address or phone number.</li>
+<li>Anything unlawful, false, hateful or abusive.</li>
+<li>Emergencies. If anyone is in danger, or there is a fire, a gas leak or flooding, call 911 or your utility now.</li>
+<li>Ads, or requests made up by a business to find work.</li>
+</ul>
+<p>You still own your request. You give us a free, worldwide license to store it, show its trade and city on our pages, send it to businesses, and edit it to remove personal details or fit our format. This license lasts until the request ends, plus any time we need to keep copies to meet the law. Our Privacy Policy says when we delete your email address and description. After that we keep only the trade, ZIP code, city and dates.</p>
+<p>
+<strong>We do not check businesses.</strong> Holler does not vet, license-check, insure, recommend or guarantee any business. Before you hire anyone, check their license, insurance and references yourself, and get a written quote.</p>
+<p>Holler is not a party to any deal between a resident and a business, and takes no fee from any job. Prices, payment, work quality and warranties are between you and the business. We may remove any request or reply at any time.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Public records on Holler</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Most of what Holler shows comes from government open data. That includes weather alerts, storm reports, disaster declarations, earthquakes, airport delays and federal awards. It also includes city permits, 311 requests, inspections, code violations, new business licenses and permitted events.</p>
+<ul>
+<li>The agency that publishes a record is its source. Records can be late, incomplete or wrong.</li>
+<li>Holler is not affiliated with or endorsed by any government agency.</li>
+<li>Records can show a street block and business names, as the agency published them. A filter removes phone numbers, email addresses and personal names from free text. It can miss things.</li>
+</ul>
+<p>
+<strong>Corrections and removal.</strong> If a record on Holler is about you and is wrong, or you want it taken down, write to the contact link in any Holler email with the link to the page. We will review it and fix or remove it where that is fair. We cannot change the agency&#x27;s own record. For that, contact the agency.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">What you give us</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>You own what you give us, such as your business details, your replies and your requests. You give us permission to store, copy, process and show it as needed to run Holler, as these terms and our <a href="/privacy">Privacy Policy</a> describe. You promise that you have the right to share it and that it breaks no law. If you send us ideas or feedback, we may use them without paying you.</p>
+<p>At sign-up there is an optional box, unticked, about your answers to alerts. If you tick it, you let us add your taps and any job amount you enter to combined statistics by trade, record type, area and week, and you let us publish, share, license or sell those combined statistics. They never contain your name, business, email, phone or street address, and we do not publish a group smaller than 10 members. We never sell or share your answers on their own. You can untick the box in Settings at any time, and we stop adding your answers from that day. Nothing about your plan or your alerts depends on this box. See our <a href="/privacy">Privacy Policy</a> for the detail.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Our content and trademarks</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Holler&#x27;s software, design and text, and the way we gather and present records, belong to us or the people who license them to us. The name Holler and our logo are our trademarks. While your account is in good standing, you may use Holler for its normal purpose. You may link to our public pages. You may not copy them in bulk.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Other companies&#x27; services</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Holler runs on services from other companies. Stripe takes payments on the website. Supabase runs accounts and data, Vercel hosts the site and its AI Gateway, and Resend sends email. An AI model from Anthropic sorts records, writes alert notes and drafts replies. Their terms can also apply to you. For example, Stripe&#x27;s terms apply when you pay on the website. Links to agency sites and other sites are for your convenience. We do not control those sites.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Copyright complaints</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>If you believe something on Holler infringes your copyright, send a notice to the contact link in any Holler email, or by mail to ColorLabPro, Inc., Attn: Copyright, 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA. Please include:</p>
+<ul>
+<li>Your name, address, phone number and email.</li>
+<li>The work you believe was copied.</li>
+<li>The link to the material on Holler.</li>
+<li>A statement that you believe in good faith the use is not allowed by the owner, its agent or the law.</li>
+<li>A statement, under penalty of perjury, that your notice is accurate and that you own the copyright or may act for the owner.</li>
+<li>Your physical or electronic signature.</li>
+</ul>
+<p>We may remove the material. We close the accounts of repeat infringers.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Suspension and ending your account</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>You can stop using Holler any time. Delete your account in Settings, on the website. That also cancels a website subscription at once. Our <a href="/delete-account">delete account page</a> has the steps.</li>
+<li>We may suspend or close an account, or remove content, if you break these terms or the law, put others at risk, or do not pay. Where the law allows and it is safe, we will tell you why.</li>
+<li>If we close your account when you did nothing wrong, we will refund the unused part of any period you paid for.</li>
+<li>Parts of these terms that by nature should last after an account ends will keep applying. Examples are payment, disclaimers, limits of liability and disputes.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Disclaimers</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>
+<strong>Holler is provided &quot;as is&quot; and &quot;as available.&quot;</strong> To the fullest extent the law allows, we make no warranties of any kind, express or implied. That includes any implied warranty of merchantability, fitness for a particular purpose, title and non-infringement.</p>
+<p>We do not promise that Holler or its records will be accurate, complete, on time, secure or always available. We do not promise that alerts will reach you, or that you will get work. We are not responsible for what any business or resident does, says or fails to do. That includes any job between them.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Limit of liability</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>
+<strong>To the fullest extent the law allows, we are not liable for indirect, incidental, special, consequential, exemplary or punitive damages.</strong> That includes lost profits, lost income, lost jobs and lost data, even if we were told they might happen.</p>
+<p>
+<strong>Our total liability for all claims about Holler or these terms is capped at the greater of what you paid Holler in the 12 months before the claim, or $100.</strong>
+</p>
+<p>Some states do not allow some of these limits, so some may not apply to you. Nothing in these terms limits liability that the law does not let us limit.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">You cover costs caused by your misuse</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>This applies if you use Holler for a business. You will defend us, and pay the claims, losses, fines and reasonable legal fees that others bring against us, our officers, staff and contractors, when they come from your misuse of Holler. That covers your contact with any person, your work, your content, and any breach of these terms or the law. We will tell you about such a claim. We may join the defense with our own lawyer.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Disputes</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>
+<strong>Talk to us first.</strong> Before you file a claim, write to the contact link in any Holler email. Say what went wrong and what you want. Give us 30 days to fix it. We will do the same before we bring a claim against you.</li>
+<li>
+<strong>Governing law.</strong> These terms are governed by the laws of the State of Delaware, without its rules on choosing another state&#x27;s law, and by US federal law where it applies.</li>
+<li>
+<strong>Where disputes go.</strong> Any lawsuit about Holler or these terms must be brought only in the state courts for Cobb County, Georgia, or in the federal court for that area (the US District Court for the Northern District of Georgia). You and we agree to those courts. Either of us may use small claims court instead if the claim qualifies.</li>
+<li>
+<strong>One person at a time.</strong> Where the law allows, claims are brought individually. They are not brought as a class action or any other group or representative action.</li>
+<li>
+<strong>One year to file.</strong> Where the law allows, a claim must be filed within one year after it arose. After that, it is barred.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Changes to these terms</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>We may update these terms. The date at the top shows the current version. If a change is material, we will email account holders before it takes effect. If you keep using Holler after that, you accept the new terms. If you do not agree, stop using Holler and delete your account. A change never applies to a dispute that started before it.</p>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">The rest of the agreement</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<ul>
+<li>These terms and our Privacy Policy are the whole agreement between you and us about Holler.</li>
+<li>If a court finds part of these terms cannot be enforced, the rest still applies. That part is enforced as far as the law allows.</li>
+<li>If we do not enforce a right right away, we have not given it up.</li>
+<li>You may not transfer your account or these terms without our written OK. We may transfer them in a merger, sale or reorganization.</li>
+<li>We send notices to your account email. Send yours to the email or mailing address below.</li>
+</ul>
+</div>
+</section>
+<section>
+<h2 class="h-plain text-2xl text-ink">Contact</h2>
+<div class="mt-3 flex flex-col gap-3 text-ink [&amp;_a]:font-medium [&amp;_a]:text-brand-text [&amp;_a]:underline [&amp;_li]:pl-1 [&amp;_ul]:list-disc [&amp;_ul]:pl-5 [&amp;_ul]:flex [&amp;_ul]:flex-col [&amp;_ul]:gap-2">
+<p>Email: the contact link in any Holler email.</p>
+<address class="not-italic">ColorLabPro, Inc.<span>
+<br/>2535 Dallas Highway SW STE B #1036</span>
+<span>
+<br/>Marietta, GA 30064</span>
+<span>
+<br/>USA</span>
+</address>
+</div>
+</section>
+</div>
+</div>
+</main>
+<footer class="on-brand mt-auto bg-ink">
+<div class="mx-auto w-full max-w-[1200px] px-6 grid gap-10 pb-8 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-12">
+<div class="flex max-w-sm flex-col gap-3">
+<a class="inline-flex shrink-0 items-center gap-2.5 self-start min-h-11" aria-label="Holler home" href="/">
+<svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.875rem">Holler</span>
+</a>
+<p class="text-balance text-[0.9375rem] text-on-brand-faint">See where the work is near you this week.</p>
+</div>
+<nav aria-label="Footer" class="grid grid-cols-1 gap-x-5 gap-y-8 min-[18rem]:grid-cols-2 md:grid-cols-4">
+<div class="min-w-0">
+<h2 class="eyebrow">Product</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/check">Check your area</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/pricing">Pricing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/#how">How it works</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/storms">Storm reports</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/request">Request a service</a>
+</li>
+<li>
+<a lang="es" hrefLang="es" class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/es">Español</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Trades</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/landscaping">Landscaping</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/lawn-care">Lawn care</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/siding-gutters">Gutters and siding</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/check?trade=pressure-washing">Pressure washing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/fencing">Fencing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/painting">Painting</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/cleaning">Cleaning</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for">All trades</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Learn</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/local">By city</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/guides">Guides</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/faq">FAQ</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/data">Local public records in numbers</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/about">About</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Company</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/privacy">Privacy</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/terms">Terms</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/delete-account">Delete account</a>
+</li>
+</ul>
+</div>
+</nav>
+</div>
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-10">
+<div class="flex flex-col gap-2 border-t border-brand-raised pt-6 text-sm text-on-brand-faint">
+<p class="text-pretty">Data comes from public government records and can be late or wrong, and Holler is not affiliated with or endorsed by any government agency. Check the source before you act.</p>
+<address class="not-italic">Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.</address>
+</div>
+</div>
+</footer>
+</div>

@@ -1,0 +1,263 @@
+<div>
+<section aria-labelledby="permits">
+<span class="inline-flex items-center gap-2.5 font-mono text-sm uppercase tracking-[0.04em] text-sage-ink">
+<span aria-hidden="true" class="size-3.5 shrink-0 rounded-[3px] bg-sage-mark">
+</span>Permits and spending</span>
+<h2 id="permits" class="text-3xl text-ink md:text-4xl mt-2">Building permits <span class="font-mono text-base font-medium normal-case tracking-normal text-muted">(90)</span>
+</h2>
+<p class="mt-2 text-muted">Permits.</p>
+<ul class="border-t-2 border-ink [&amp;&gt;*]:border-b [&amp;&gt;*]:border-line mt-4">
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3000" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 1</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 1 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T14:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 14:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3001" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 2</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 2 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T13:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 13:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3002" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 3</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 3 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T12:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 12:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3003" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 4</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 4 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T11:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 11:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3004" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 5</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 5 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T10:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 10:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3005" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 6</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 6 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T09:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 09:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3006" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 7</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 7 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T08:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 08:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3007" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 8</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 8 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T07:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 07:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3008" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 9</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 9 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T06:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 06:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3009" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 10</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 10 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T05:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 05:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3010" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 11</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 11 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T04:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 04:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3011" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 12</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 12 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T03:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 03:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3012" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 13</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 13 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T02:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 02:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3013" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 14</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 14 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T01:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 01:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3014" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 15</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 15 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-30T00:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 30, 00:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3015" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 16</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 16 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T23:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 23:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3016" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 17</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 17 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T22:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 22:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3017" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 18</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 18 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T21:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 21:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3018" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 19</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 19 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T20:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 20:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3019" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 20</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 20 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T19:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 19:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3020" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 21</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 21 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T18:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 18:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3021" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 22</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 22 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T17:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 17:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3022" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 23</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 23 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T16:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 16:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3023" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 24</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 24 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T15:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 15:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+<li class="py-4">
+<p class="font-medium leading-snug">
+<a href="https://data.example.gov/permits/3024" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text -my-3 inline-block py-3">permits record 25</a>
+</p>
+<p class="mt-1 line-clamp-2 text-[0.9375rem] text-muted">Summary 25 | 100 block of Main St</p>
+<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+<time dateTime="2026-11-29T14:00:00.000Z" class="font-mono text-xs uppercase tracking-[0.04em] text-ink">Nov 29, 14:00 UTC</time>
+<span>Public source: Socrata Atlanta Permits</span>
+</p>
+</li>
+</ul>
+<p class="mt-3 text-sm text-muted">Showing the 25 most recent of 90.</p>
+</section>
+</div>
