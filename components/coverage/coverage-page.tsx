@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { BODY_TEXT, PAGE_BOX } from '../grid';
 import { Notice } from '../notice';
 import { CoverageExplorer } from './coverage-explorer';
@@ -11,7 +12,11 @@ import { fmtDateTime } from '@/lib/seo/view';
  * server HTML, so the page reads and indexes without JavaScript; the map, the filters, the panel and the list are CoverageExplorer, which
  * is server-rendered too and only gains its buttons in the browser.
  */
-export function CoverageBody({ view, lang }: { view: CoverageView; lang: Lang }) {
+/**
+ * `after` (round 49, HOLLER_SOURCES_SHOWCASE): "What Holler reads here" for each launch market, under the map and the list. Absent, the
+ * page is what it was.
+ */
+export function CoverageBody({ view, lang, after }: { view: CoverageView; lang: Lang; after?: ReactNode }) {
   const { totals } = view;
   const n = (one: Parameters<typeof t>[1], many: Parameters<typeof t>[1], v: number) => t(lang, v === 1 ? one : many);
   const stats: { value: number; label: string }[] = [
@@ -55,6 +60,7 @@ export function CoverageBody({ view, lang }: { view: CoverageView; lang: Lang })
         <CoverageExplorer view={view} shading={shading} />
         <p className="mt-10 max-w-3xl border-t border-line pt-5 text-sm text-muted">{t(lang, 'covmap.foot')}</p>
       </div>
+      {after}
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { decidePublicRoute } from '@/lib/seo/route-check';
 import { updateSession } from '@/lib/supabase/proxy';
 import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
 import { requestPageAllowed, REQUEST_V2_PATHS } from '@/lib/requests/v2-paths';
+import { FEEDBACK_PATH, FEEDBACK_PATH_ES, feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -10,6 +11,15 @@ export async function proxy(request: NextRequest) {
   // before the page, exactly as an unknown slug below. On, the page is public: no cookies, no session.
   if (pathname === COVERAGE_PATH || pathname === COVERAGE_PATH_ES) {
     if (!coverageMapEnabled()) {
+      const res = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
+      res.headers.set('x-robots-tag', 'noindex');
+      return res;
+    }
+    return NextResponse.next();
+  }
+  // Round 49: the feedback form pages. Off (HOLLER_FEEDBACK_WIDGET), the site's normal 404 before the page; on, public, no session refresh.
+  if (pathname === FEEDBACK_PATH || pathname === FEEDBACK_PATH_ES) {
+    if (!feedbackWidgetEnabled()) {
       const res = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
       res.headers.set('x-robots-tag', 'noindex');
       return res;
@@ -54,5 +64,6 @@ export const config = {
   // Round 18 ES: the Spanish account pages get the same session refresh and gate as their English twins.
   // Round 43: '/coverage' and '/es/coverage' (the coverage map's switch, above).
   // Round 47: the request portal v2 pages (lib/requests/v2-paths.ts).
-  matcher: ['/coverage', '/es/coverage', '/es/request', '/es/request/sent', '/request/status', '/request/invite', '/app/:path*', '/onboarding/:path*', '/login', '/signup', '/forgot', '/es/login', '/es/signup', '/es/forgot', '/es/onboarding/:path*', '/local/:path*', '/for/:path*', '/guides/:path+', '/storms', '/storms/:path*'],
+  // Round 49: '/feedback' and '/es/feedback' (HOLLER_FEEDBACK_WIDGET, above).
+  matcher: ['/coverage', '/es/coverage', '/feedback', '/es/feedback', '/es/request', '/es/request/sent', '/request/status', '/request/invite', '/app/:path*', '/onboarding/:path*', '/login', '/signup', '/forgot', '/es/login', '/es/signup', '/es/forgot', '/es/onboarding/:path*', '/local/:path*', '/for/:path*', '/guides/:path+', '/storms', '/storms/:path*'],
 };

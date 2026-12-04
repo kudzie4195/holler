@@ -72,6 +72,10 @@ export const LIMITS = {
   /** Waitlist signups per email address per day. Pass the address; only a keyed hash is stored. */
   // 3 a day: every accepted sign-up sends one confirmation email (double opt-in), so one mailbox is never flooded (round 19 review).
   waitlistEmail: (email: string): Limit => ({ key: rateKey('waitlist', 'email', email), max: 3, windowSeconds: 86_400 }),
+  /** Round 49: the site feedback form (POST /api/site-feedback), per IP per hour. Same keyed-hash counter as the interest form. */
+  feedbackIp: (ip: string): Limit => ({ key: rateKey('feedback', 'ip', ip), max: 5, windowSeconds: 3600 }),
+  /** Round 49: the same form, per signed-in member per hour. */
+  feedbackUser: (userId: string): Limit => ({ key: rateKey('feedback', 'user', userId), max: 10, windowSeconds: 3600 }),
 } as const;
 
 export const RATE_LIMIT_MESSAGE = 'Too many tries. Wait a bit, then try again.';

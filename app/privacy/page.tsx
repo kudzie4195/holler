@@ -4,6 +4,8 @@ import { DocPage, DocSection } from '@/components/doc-page';
 import { COMPANY } from '@/lib/legal/company';
 import { PRIVACY_UPDATED, Support, supportAddress } from '@/lib/legal/pages';
 import { PUBLIC_PRICES } from '@/lib/plan/public-prices';
+import { t } from '@/lib/i18n';
+import { feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
 
 export const metadata: Metadata = {
   title: 'Privacy',
@@ -342,6 +344,14 @@ export default function PrivacyPage() {
           <li>When you ask us to, such as when you send a reply to a resident.</li>
         </ul>
       </DocSection>
+
+      {/* Round 49 (HOLLER_FEEDBACK_WIDGET): what the feedback form stores and for how long, in English and Spanish. Off: no section. */}
+      {feedbackWidgetEnabled() ? (
+        <DocSection title="The feedback form">
+          <p>{t('en', 'fb.privacy')}</p>
+          <p lang="es">{t('es', 'fb.privacy')}</p>
+        </DocSection>
+      ) : null}
 
       <DocSection title="How long we keep it">
         <ul>

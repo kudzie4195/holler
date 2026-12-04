@@ -16,6 +16,8 @@ import { probationHealthBlock, probationHealthSplitEnabled } from '@/lib/signals
 import { checkLogEnabled } from '@/lib/check/log-switch';
 import { knownQuietReason, retiredFeedsEnabled, retiredReason } from '@/lib/signals/retired-sources';
 import { loadCheckLogReport } from '@/lib/check/log-report';
+import { feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
+import { loadFeedbackLine } from '@/lib/site-feedback/service';
 
 export const maxDuration = 60;
 
@@ -178,6 +180,10 @@ export async function GET(req: Request) {
   if (probationHealthSplitEnabled()) {
     report.probation = probationHealthBlock({ probationIds: ALL_ADAPTERS.filter((a) => a.probation).map((a) => a.id), runs, now });
   }
+
+  // Round 49: one line on the site feedback form ("Feedback: N new (top missing trade: X)"), only while HOLLER_FEEDBACK_WIDGET is on. Off,
+  // nothing is read and nothing is attached. A read failure is the line's own text, never a thrown error.
+  if (feedbackWidgetEnabled()) report.feedbackLine = await loadFeedbackLine(admin, now);
 
   // Round 18 business lookups (lib/enrich/business-lookup.ts): the daily circuit breaker (the first 5 answers of a UTC day held no usable
   // match) and the outage stop (3 calls in a row with no answer: login, balance or the service). This email goes out once a day (13:03 UTC),

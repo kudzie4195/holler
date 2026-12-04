@@ -1,0 +1,16 @@
+Holler health: 1 source needs attention
+Holler health: 1 source needs attention
+
+Needs attention
+- scanner: last scan ran 63 min ago. Check the schedule (supabase/cron.sql) and CRON_SECRET.
+
+Not configured (skipped on purpose)
+- carto-phl-311: needs HOLLER_PHL_311_ENABLED
+
+Last 24 hours
+- Scans: 1 runs, 40 rows fetched, 3 new
+- New signups: 2
+- Active subscribers: 5 (in free trial: 1)
+- Users emailed: 4
+
+<div style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;max-width:600px;margin:0 auto;padding:16px;color:#14201A;background:#F5F4EF;line-height:1.5"><div style="background:#1E3A2C;border-radius:10px 10px 0 0;padding:14px 24px;line-height:30px"><img src="http://localhost:3000/email-mark.png" width="30" height="30" alt="" style="display:inline-block;width:30px;height:30px;border:0;border-radius:6px;vertical-align:middle;margin:0 10px 0 0"><span style="font-family:'HelveticaNeue-CondensedBold','Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,Arial,sans-serif;font-size:26px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em;line-height:30px;vertical-align:middle;color:#F5F4EF">HOLLER</span></div><div style="background:#FFFFFF;border:1px solid #DEDCD2;border-top:0;border-radius:0 0 10px 10px;padding:24px 20px"><h1 style="font-family:'HelveticaNeue-CondensedBold','Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,Arial,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:0.01em;line-height:1.15;text-wrap:balance;color:#14201A;font-size:22px;margin:0 0 12px 0">Holler health: 1 source needs attention</h1><h2 style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-weight:600;color:#14201A;font-size:15px;margin:16px 0 4px 0">Needs attention</h2><ul style="margin:0;padding-left:20px"><li>scanner: last scan ran 63 min ago. Check the schedule (supabase/cron.sql) and CRON_SECRET.</li></ul><h2 style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-weight:600;color:#14201A;font-size:15px;margin:16px 0 4px 0">Not configured (skipped on purpose)</h2><ul style="margin:0;padding-left:20px"><li>carto-phl-311: needs HOLLER_PHL_311_ENABLED</li></ul><h2 style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-weight:600;color:#14201A;font-size:15px;margin:16px 0 4px 0">Last 24 hours</h2><ul style="margin:0;padding-left:20px"><li>Scans: 1 runs, 40 rows fetched, 3 new</li><li>New signups: 2</li><li>Active subscribers: 5 (in free trial: 1)</li><li>Users emailed: 4</li></ul></div></div>

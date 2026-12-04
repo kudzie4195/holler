@@ -196,3 +196,12 @@ export const CITY_FEEDS: Record<string, SignalTypeId[]> = FEEDS.all;
 
 /** Subset of CITY_FEEDS that comes from a county-level dataset (e.g. DeKalb County permits on the Atlanta page). */
 export const COUNTY_FEEDS: Record<string, SignalTypeId[]> = FEEDS.county;
+
+/**
+ * Round 49 (review P2-2): the ids of every city or county record dataset enabledDatasets() draws from (Socrata, ArcGIS, Carto), verified
+ * or not. A source in this set counts as coverage only while it is in enabledDatasets(); the "What Holler reads here" lists
+ * (lib/showcase/load.ts) apply exactly that rule instead of a second copy of it.
+ */
+export function localDatasetIds(): ReadonlySet<string> {
+  return new Set([...SOCRATA_DATASETS, ...ARCGIS_DATASETS, ...CARTO_DATASETS].map((d) => d.id));
+}

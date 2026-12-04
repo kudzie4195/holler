@@ -26,7 +26,9 @@
 // Round 41: HOLLER_CARTO_COVERAGE_ENABLED (lib/signals/carto-coverage-switch.ts): read when capabilities.ts loads (CITY_FEEDS), a shared module.
 // Round 45: HOLLER_NYC_HEAT_LIVE and HOLLER_DC_311_LIVE (lib/signals/launch-switches.ts): read when the dataset configs and lead-rules.ts load,
 // shared modules (capabilities.ts CITY_FEEDS, the feed card's labels).
-export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED', 'HOLLER_NYC_HEAT_LIVE', 'HOLLER_DC_311_LIVE'] as const;
+// Round 49 (review P2-1): HOLLER_COVERAGE_MAP_ENABLED (lib/coverage/switch.ts): read by proxy.ts at request time and by the prerendered
+// /coverage pages at build; inlined so the proxy and the page always agree on the build's answer.
+export const INLINED_SWITCHES = ['HOLLER_SAM_LABELS_ENABLED', 'HOLLER_BUSINESS_TAG_FIX_ENABLED', 'HOLLER_ROAD_WORDS_ENABLED', 'HOLLER_PW_RULES_ENABLED', 'HOLLER_CARTO_COVERAGE_ENABLED', 'HOLLER_NYC_HEAT_LIVE', 'HOLLER_DC_311_LIVE', 'HOLLER_COVERAGE_MAP_ENABLED'] as const;
 
 export type InlinedSwitch = (typeof INLINED_SWITCHES)[number];
 

@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { sessionCookieOptions } from './cookie-options';
 import { LANG_COOKIE } from '@/lib/auth/lang-cookie';
-import { OWNER_PATH, OWNER_REQUESTS_PATH, ownerPathAllowed, ownerRequestsPathAllowed } from '@/lib/signals/manual-bids/owner-id';
+import { OWNER_FEEDBACK_PATH, OWNER_PATH, OWNER_REQUESTS_PATH, ownerFeedbackPathAllowed, ownerPathAllowed, ownerRequestsPathAllowed } from '@/lib/signals/manual-bids/owner-id';
 
 const PROTECTED = ['/app', '/onboarding', '/es/onboarding'];
 const GUEST_ONLY = ['/login', '/signup', '/forgot', '/es/login', '/es/signup', '/es/forgot'];
@@ -73,7 +73,12 @@ export async function updateSession(request: NextRequest) {
   // The cookies a session refresh just set are carried onto the 404 like onto a redirect (review 2 P2-E). The pages and actions check
   // again on the server (lib/signals/manual-bids/owner.ts).
   // Round 47: the owner request queue follows HOLLER_REQUEST_ROUTING instead (same owner id rule, same 404).
-  const ownerOk = matches(pathname, [OWNER_REQUESTS_PATH]) ? ownerRequestsPathAllowed(sub) : ownerPathAllowed(sub);
+  // Round 49: the owner feedback view follows HOLLER_FEEDBACK_WIDGET (same owner id rule, same 404).
+  const ownerOk = matches(pathname, [OWNER_REQUESTS_PATH])
+    ? ownerRequestsPathAllowed(sub)
+    : matches(pathname, [OWNER_FEEDBACK_PATH])
+      ? ownerFeedbackPathAllowed(sub)
+      : ownerPathAllowed(sub);
   if (matches(pathname, [OWNER_PATH]) && !ownerOk) {
     const notFound = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
     response.cookies.getAll().forEach((c) => notFound.cookies.set(c));

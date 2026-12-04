@@ -48,3 +48,14 @@ export function ownerRequestsPathAllowed(sub: string | null | undefined): boolea
   const on = /^(?:1|true|on|yes)$/i.test((process.env.HOLLER_REQUEST_ROUTING ?? '').trim());
   return ownerDecision({ flagOn: on, ownerId: process.env[OWNER_USER_ID_ENV], userId: sub }) === 'ok';
 }
+
+/**
+ * Round 49: the owner feedback view (/app/owner/feedback) follows HOLLER_FEEDBACK_WIDGET instead of the manual bids switch. Same owner id
+ * rule. Read at call time.
+ */
+export const OWNER_FEEDBACK_PATH = '/app/owner/feedback';
+
+export function ownerFeedbackPathAllowed(sub: string | null | undefined): boolean {
+  const on = /^(?:1|true|on|yes)$/i.test((process.env.HOLLER_FEEDBACK_WIDGET ?? '').trim());
+  return ownerDecision({ flagOn: on, ownerId: process.env[OWNER_USER_ID_ENV], userId: sub }) === 'ok';
+}

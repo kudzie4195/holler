@@ -4,6 +4,9 @@ import { CoverageBody } from '@/components/coverage/coverage-page';
 import { Footer } from '@/components/footer';
 import { TopNav } from '@/components/top-nav';
 import { loadCoverageView } from '@/lib/coverage/load';
+import { CoverageShowcase } from '@/components/showcase/showcase-blocks';
+import { loadShowcaseData } from '@/lib/showcase/load';
+import { sourcesShowcaseEnabled } from '@/lib/showcase/switch';
 import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
 import { t } from '@/lib/i18n';
 import { socialMeta } from '@/lib/seo/social';
@@ -31,10 +34,12 @@ export default async function CoveragePage() {
   // Off, proxy.ts answers this path with the site's normal 404 before the page runs; this is the backstop.
   if (!coverageMapEnabled()) notFound();
   const view = await loadCoverageView(L);
+  const showcase = sourcesShowcaseEnabled() ? await loadShowcaseData() : null;
   return (
     <>
       <TopNav />
-      <CoverageBody view={view} lang={L} />
+      {/* Round 49: "What Holler reads here" per launch market, only with HOLLER_SOURCES_SHOWCASE on (off: no prop, the page as it was). */}
+      <CoverageBody view={view} lang={L} {...(showcase ? { after: <CoverageShowcase lang={L} data={showcase} /> } : {})} />
       <Footer spanishHref={COVERAGE_PATH_ES} />
     </>
   );

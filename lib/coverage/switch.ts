@@ -3,9 +3,10 @@
  * /es/coverage answer 404, the sitemap does not list them, and no page links to them (the footers, the /check answer for a ZIP Holler does
  * not serve yet, the city page's trade note), so every other page is what it was.
  *
- * Server only: every reader is a server component or a server module (the footers, the /check pages, the city page, the sitemap), and
- * none of them is imported by a client component, so it is NOT in lib/build-switches.ts INLINED_SWITCHES. The pages that read it are
- * prerendered, so a change takes effect with the next deployment, like every variable on Vercel.
+ * Server only: every reader is a server component or a server module (the footers, the /check pages, the city page, the sitemap, proxy.ts).
+ * Round 49 (review P2-1): listed in lib/build-switches.ts INLINED_SWITCHES, so the build's answer is written into the proxy and the
+ * prerendered pages alike and the two can never disagree (a request-time read in the proxy once 404ed a page the build had rendered). A
+ * change takes effect with the next deployment, like every variable on Vercel. Off is unchanged: "" reads as off.
  */
 export const COVERAGE_MAP_FLAG = 'HOLLER_COVERAGE_MAP_ENABLED';
 
