@@ -266,7 +266,7 @@ describe('the public page limit (proxy.ts)', () => {
     expect(body).toContain('Members who are signed in are never limited.');
     expect(body).toContain('<div lang="es">');
     expect(body).toContain('Demasiadas páginas en poco tiempo');
-    expect(body).not.toMatch(/—|\bleads?\b/);
+    expect(body).not.toMatch(/\u2014|\bleads?\b/);
   });
 
   it('fails open: a counter error, a throw or a counter slower than 150 ms serves the page', async () => {
@@ -434,7 +434,7 @@ describe('public pages with the switch on', () => {
     expect(laterDate('January 9, 2027', 'December 4, 2026')).toBe('January 9, 2027');
     expect(readFileSync('app/terms/page.tsx', 'utf8')).not.toMatch(/'December 4, 2026'/);
     const section = out.slice(out.indexOf('Copying, scraping'), out.indexOf('Other companies'));
-    expect(section).not.toMatch(/—|\bleads?\b|guarantee|you will win|knock doors|canvass/i);
+    expect(section).not.toMatch(/\u2014|\bleads?\b|guarantee|you will win|knock doors|canvass/i);
     expect(JSON.stringify(mod.metadata)).toBe(JSON.stringify(JSON.parse(offSnap('terms.txt').split('\n<div>')[0])));
   });
 });
