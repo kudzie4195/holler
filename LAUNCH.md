@@ -1073,6 +1073,42 @@ Owner steps:
 4. Philadelphia sales: run `select max(display_date), max(recording_date) from rtt_summary` on phl.carto.com. If `display_date` is current, the feed can come back on that column.
 5. Dunwoody: read the reason in the next error line (an HTTP status or "no answer"). If the city's robots.txt is down for good, ask the city or drop the page; it is never fetched without it.
 
+## Launch-market feeds, second batch (round 48)
+
+Eleven new sources for New York, Chicago and the DC area, plus an owner upload for Fairfax. EVERY one is on probation (samples only in `holler_source_samples`; no member card, email, page or count) and each has its own switch, off by default. With every switch off nothing changes (tests/signals/launch-r48-snapshot.test.ts, fixture written on base e583f67). No column name below was read from a portal (no network and no WebFetch in this round): each source reports a wrong name as "schema mismatch" with the real names on its first run.
+
+| Source | Switch | What it keeps | Trades | Weekly cards near the centre once promoted (ESTIMATE) |
+|---|---|---|---|---|
+| `socrata-nyc-facade-filings` | `HOLLER_NYC_FACADES_ENABLED` | DOB NOW facade filings classed UNSAFE or SWARMP, block level, whole building | general contractor (masonry), siding and gutters, painting, restoration (pressure washing through its composite) | 20 to 50 each, bunched near FISP filing deadlines |
+| `socrata-nyc-boiler-defects` | `HOLLER_NYC_BOILERS_ENABLED` | boiler inspections with defects or a failed report; no street address on these rows, so borough level | HVAC, plumbing | 30 to 100 each, mostly in the heating season |
+| `socrata-nyc-elevator-defects` | `HOLLER_NYC_ELEVATORS_ENABLED` | elevator filings with defects, block level | electrical, general contractor | 10 to 40 each |
+| `socrata-nys-sla-pending` | `HOLLER_NYS_SLA_PENDING_ENABLED` | pending on-premises liquor licences in the five boroughs; business name only (private), no street address | signs and printing, commercial cleaning, pest control, HVAC, security (plus the standard business set) | 40 to 80 each |
+| `arcgis-pgcounty-momentum-permits` | `HOLLER_PG_MOMENTUM_ENABLED` | Prince George's County building permits, exact address (building permits) | by permit type | 300 to 600 permits in all; for example HVAC 30 to 60, electrical 40 to 80, plumbing 30 to 60, roofing 10 to 25 |
+| `odata-arlingtonva-stop-work` | `HOLLER_ARLINGTONVA_STOPWORK_ENABLED` | stop work orders and unsafe building notices, block level | general contractor, restoration, junk removal | 2 to 8 each |
+| `odata-arlingtonva-sales` | `HOLLER_ARLINGTONVA_SALES_ENABLED` | residential and commercial sales, block level, price band | moving, painting, cleaning, handyman | 40 to 70 each |
+| `arcgis-dc-sales` | `HOLLER_DC_SALES_ENABLED` | residential sales (ITSPE), block level, price band | the standard sale set (cleaning, painting, flooring, handyman, HVAC, ...) | 100 to 180 each |
+| `contracts-chicago-ending` | `HOLLER_CHICAGO_CONTRACTS_ENABLED` | city service contracts ending in 30 to 180 days | landscaping, commercial cleaning, HVAC, pest control, snow removal, painting, roofing | 2 to 10 in all |
+| `contracts-nyc-ending` | `HOLLER_NYC_CONTRACTS_ENABLED` | the same, from the Checkbook NYC API | same | 5 to 20 in all |
+| `upload-fairfax-permits` | `HOLLER_FAIRFAX_UPLOAD_ENABLED` | the owner's weekly Fairfax permit CSV, exact address for building permits | by permit type | 300 to 700 permits in all, once a week |
+
+Every figure above is an estimate from public volumes (county and city permit, sale and licence counts per year, divided by 52, then the trade share), not a measurement: no sample exists yet. The one measured anchor: `odata-arlingtonva-permits` stored 211 samples in its first 6 days (about 250 a week). While on probation every source adds 0 cards.
+
+Skipped, with the reason:
+
+- DC housing and property maintenance code violations: no machine-readable feed found. The round 20 search found none either; DC's Department of Buildings publishes notices of infraction as pages, and the DCGIS "ViolationsSummary" service is traffic. Nothing was built.
+- Philadelphia city contracts with end dates: no free machine-readable dataset with a contract end date was found from here. Nothing was built.
+
+Prince George's County: the Socrata set `socrata-pgcounty-permits` has been disabled since round 2 (its newest permit was 2026-09-25), so it has no health row and no sample. The Momentum layer replaces it. The two never run together: `arcgis-pgcounty-momentum-permits` does not run while the Socrata entry is enabled, so one permit never makes two cards.
+
+Owner steps, in this order:
+
+1. Deploy with every round 48 switch empty. Nothing changes.
+2. Turn on the open-data feeds one or two at a time (`HOLLER_NYC_FACADES_ENABLED`, `HOLLER_NYC_ELEVATORS_ENABLED`, `HOLLER_NYS_SLA_PENDING_ENABLED`, `HOLLER_PG_MOMENTUM_ENABLED`, `HOLLER_DC_SALES_ENABLED`, `HOLLER_CHICAGO_CONTRACTS_ENABLED`, then `HOLLER_ARLINGTONVA_STOPWORK_ENABLED`, `HOLLER_ARLINGTONVA_SALES_ENABLED`, `HOLLER_NYC_BOILERS_ENABLED`, `HOLLER_NYC_CONTRACTS_ENABLED`). After one run, read `GET /api/admin/sources` or the health email: each one shows under probation. A "schema mismatch" line names the real columns or the API paths tried; send it back for a one-line fix.
+3. Two guesses to check first: the boiler dataset id (`52dp-yji6`; the catalog page `catalog.data.gov/dataset/dob-now-safety-boiler` names the real one) and the two Arlington API paths (open `data.arlingtonva.us/data.json` and search for "Stop Work" and "Sale").
+4. Checkbook NYC: its API is a public POST endpoint. Read its terms page once before turning `HOLLER_NYC_CONTRACTS_ENABLED` on.
+5. Fairfax: set `HOLLER_FAIRFAX_UPLOAD_ENABLED=1` (the owner page also needs `HOLLER_MANUAL_BIDS_ENABLED` and `HOLLER_OWNER_USER_ID`, both already set). Each week, open the county permit portal, search last week's permits, download the results as CSV and upload it at `/app/owner/fairfax`: "Check file" first, then "Save to samples". No migration and no new table.
+6. Promote a source only after reading its samples: remove `probation: true` (and `schemaUnverified: true` where set) in the file its `promote` line names, and add its `SOURCE_DEFAULTS` label in `lib/signals/lead-rules.ts`. The contract feeds also need their family's card words reviewed (`contract-ending` in `lib/signals/brief.ts`).
+
 ## 8. Stripe
 
 Do this once in test mode (use `sk_test_...` and a test webhook) to prove it works, then repeat with live keys.

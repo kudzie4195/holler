@@ -7,6 +7,7 @@ import { LABEL_PENDING_INTEGRATION, PROBATION_SOURCE_IDS, monitoredSourceIds } f
 import { enabledDatasets, CITY_FEEDS, COUNTY_FEEDS } from '@/lib/signals/capabilities';
 import { localSourcesNear } from '@/lib/check/coverage';
 import { METROS } from '@/lib/geo/metros';
+import { R48_NEW_SWITCHED_OFF, R48_SWITCHES } from './r48-ids';
 
 /**
  * Round 48: with every new switch off (the test env sets none of them), what the scan runs, what it registers as live, what the owner
@@ -23,31 +24,6 @@ import { METROS } from '@/lib/geo/metros';
  *   near        the local sources within 25 miles of each launch centre
  */
 const FIXTURE = join(__dirname, '__data__', 'r48-switch-off.json');
-/** Ids added by round 48, registered on probation and never fetched while their switch is off. */
-export const R48_NEW_SWITCHED_OFF = [
-  'socrata-nyc-facade-filings',
-  'socrata-nyc-boiler-inspections',
-  'socrata-nyc-elevator-defects',
-  'socrata-nys-sla-pending',
-  'arcgis-pgcounty-momentum-permits',
-  'odata-arlingtonva-stop-work',
-  'odata-arlingtonva-sales',
-  'arcgis-dc-sales',
-  'arcgis-dc-housing-violations',
-  'socrata-chicago-contracts-ending',
-  'socrata-nyc-contracts-ending',
-  'upload-fairfax-permits',
-];
-export const R48_SWITCHES = [
-  'HOLLER_NYC_DOB_SAFETY_ENABLED',
-  'HOLLER_NYS_SLA_PENDING_ENABLED',
-  'HOLLER_PG_MOMENTUM_ENABLED',
-  'HOLLER_ARLINGTONVA_MORE_ENABLED',
-  'HOLLER_DC_MORE_ENABLED',
-  'HOLLER_CONTRACTS_ENDING_ENABLED',
-  'HOLLER_FAIRFAX_UPLOAD_ENABLED',
-];
-
 function snapshot() {
   const isNew = (id: string) => R48_NEW_SWITCHED_OFF.includes(id);
   const registered = ALL_ADAPTERS.filter((a) => !a.probation).map((a) => `${a.id}${a.flag ? ` [${a.flag}]` : ''}`).sort();

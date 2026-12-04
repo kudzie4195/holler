@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeDb } from '../ops/fakedb';
 import { ALL_ADAPTERS } from '@/lib/signals/registry';
 import { runScan } from '@/lib/signals/run';
-import { LABEL_PENDING_INTEGRATION, NEXT_R20_SOURCES, PROBATION_SOURCE_IDS, SALE_SOURCE_IDS, VIOL_R20_SOURCES } from '@/lib/signals/probation';
+import { LABEL_PENDING_INTEGRATION, NEXT_R20_SOURCES, PROBATION_SOURCE_IDS, SALE_SOURCE_IDS, VIOL_R20_SOURCES, LAUNCH_R48_SOURCES } from '@/lib/signals/probation';
 import { NEXT_PROPOSED_LABELS, PROPOSED_LABELS, WATCH_PROPOSED_LABELS } from '@/lib/signals/proposed-labels';
 import { SOURCE_DEFAULTS } from '@/lib/signals/lead-rules';
 import { PAGE_WATCH_DATASETS, accessCleared, type PageWatchDataset } from '@/lib/signals/adapters/page-watch-datasets';
@@ -135,7 +135,7 @@ describe('1. probation holds for every new id of both round 21 units (NEXT 10, W
     // occupancy went live 2026-12-01), WATCH twelve.
     // Round 41 adds carto-phl-311 (on probation behind HOLLER_PHL_311_ENABLED).
     // Round 45 adds socrata-nyc-hpd-heat (probation while HOLLER_NYC_HEAT_LIVE is off) and odata-arlingtonva-permits.
-    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12 + 1 + 2);
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12 + 1 + 2 + LAUNCH_R48_SOURCES.length /* round 48, switches off */);
     // The unregistered page-watch entries (vendor portals) are not in the probation set: they are not registered at all.
     for (const d of PAGE_WATCH_DATASETS.filter((x) => !x.verified)) {
       expect(adapterOf(d.id), d.id).toBeUndefined();
@@ -447,10 +447,12 @@ describe('final review P1-1: open-data APIs may be fetched on probation; pages w
   it('every probation source declares its access; every open-data-api source names an API endpoint', () => {
     expect(probationAdapters.length).toBe(PROBATION_SOURCE_IDS.size);
     for (const a of probationAdapters) {
-      expect(['open-data-api', 'page'], a.id).toContain(a.access);
+      // Round 48: 'owner-upload' (upload-fairfax-permits) requests nothing from any host.
+      expect(['open-data-api', 'page', 'owner-upload'], a.id).toContain(a.access);
       if (a.access === 'open-data-api') {
         expect(a.apiEndpoint, a.id).toMatch(/^https:\/\/[^/]+\//);
-        expect(new URL(a.apiEndpoint!).pathname, a.id).toMatch(API_PATH);
+        // Round 48: Checkbook NYC's API answers at exactly /api (contracts-nyc-ending).
+        expect(new URL(a.apiEndpoint!).pathname, a.id).toMatch(a.id === 'contracts-nyc-ending' ? /^\/api$/ : API_PATH);
       }
     }
     expect(probationAdapters.filter((a) => a.access === 'page').map((a) => a.id).sort()).toEqual([HOUSTON_PERMITS_ID, ...PW_IDS].sort());

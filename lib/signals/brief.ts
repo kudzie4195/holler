@@ -52,6 +52,8 @@ export type BriefFamily =
   | 'federal-award'
   | 'city-bid'
   | 'school-bid'
+  // Round 48: a city service contract that ends in 30 to 180 days (lib/signals/adapters/contracts-ending.ts), on probation.
+  | 'contract-ending'
   | 'public-post'
   | 'resident-request'
   | 'sale'
@@ -74,6 +76,7 @@ export const BRIEF_FAMILIES: readonly BriefFamily[] = [
   'federal-award',
   'city-bid',
   'school-bid',
+  'contract-ending',
   'public-post',
   'resident-request',
   'sale',
@@ -106,6 +109,16 @@ const SOURCE_FAMILY: Record<string, BriefFamily> = {
   // Round 45: ids that do not end in their dataset kind. NYC HPD heat and hot water orders are code violations; Arlington VA permits.
   'socrata-nyc-hpd-heat': 'violation',
   'odata-arlingtonva-permits': 'permit',
+  // Round 48 (all on probation): ids that do not end in their dataset kind.
+  'socrata-nyc-facade-filings': 'violation',
+  'socrata-nyc-boiler-defects': 'violation',
+  'socrata-nyc-elevator-defects': 'violation',
+  'socrata-nys-sla-pending': 'business',
+  'odata-arlingtonva-stop-work': 'violation',
+  'odata-arlingtonva-sales': 'sale',
+  'contracts-chicago-ending': 'contract-ending',
+  'contracts-nyc-ending': 'contract-ending',
+  'upload-fairfax-permits': 'permit',
   'fema': 'disaster',
   'usgs': 'quake',
   'faa': 'airport',
@@ -480,6 +493,10 @@ const WHY: Record<BriefFamily, Partial<Record<BriefLabel, WhyFn>>> = {
   'school-bid': {
     coming_soon: () => 'A school or library is asking for bids on cabling; nothing is awarded.',
   },
+  // Round 48: says only that the contract ends and the work usually goes back out to bid; never who will win.
+  'contract-ending': {
+    coming_soon: () => 'A city service contract ends soon; the work usually goes back out to bid.',
+  },
   'public-post': {
     act_now: (w) => `Someone posted publicly asking for ${w} nearby.`,
   },
@@ -695,6 +712,7 @@ const UNCERTAIN: Record<BriefFamily, { base: Uncertainty; byLabel?: Partial<Reco
   'federal-award': { base: { confidence: 'High', known: 'the award was made', unknown: 'it is closed to bids' } },
   'city-bid': { base: { confidence: 'High', known: 'the bid is listed', unknown: 'who may respond is not known' } },
   'school-bid': { base: { confidence: 'High', known: 'the request is listed', unknown: 'only USAC-registered providers (a SPIN) are paid' } },
+  'contract-ending': { base: { confidence: 'Medium', known: 'the contract end date is on file', unknown: 'when the city will rebid is not known' } },
   'public-post': { base: { confidence: 'Low', known: 'a post asked for this', unknown: 'the author is unchecked' } },
   'resident-request': { base: { confidence: 'Medium', known: 'a resident asked on Holler', unknown: 'details are unchecked' } },
   sale: { base: { confidence: 'High', known: 'the sale was recorded', unknown: 'the need is not known' } },
@@ -722,6 +740,7 @@ export const NEXT_STEP: Record<BriefFamily, string> = {
   'federal-award': 'Check who won and how large the contract is.',
   'city-bid': "Check the due date and the buyer's bid page.",
   'school-bid': 'Read the whole request; it may cover more than cabling.',
+  'contract-ending': "Check the end date, then watch the city's bid page.",
   'public-post': 'Read the whole post before you reply.',
   'resident-request': 'Reply through Holler if it fits what you do.',
   // Review P1-2: never "check the address" (a residential sale has none, only its block), never a claim about a person.

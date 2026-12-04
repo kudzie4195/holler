@@ -77,6 +77,14 @@ const FIXED_KEYS: Record<string, DictKey> = {
   'federal award': 'tfix.federal_award',
   'food establishment': 'tfix.food_establishment',
   'your area': 'tfix.your_area',
+  // Round 48
+  'unsafe facade': 'tfix.unsafe_facade',
+  'facade repairs required': 'tfix.facade_repairs',
+  'boiler defects found': 'tfix.boiler_defects',
+  'elevator defects found': 'tfix.elevator_defects',
+  'on-premises liquor license pending': 'tfix.sla_pending',
+  'stop work order': 'tfix.stop_work',
+  'unsafe building notice': 'tfix.unsafe_building',
 };
 
 const CIVIC_KEYS: Record<string, DictKey> = {
@@ -291,6 +299,9 @@ function parse(title: string, lang: Lang, source: string | null | undefined): Pa
     if (at > 0) return { key: 'title.event_at', vars: { city: m[1], text: fixedTextLang(rest.slice(0, at), lang), address: rest.slice(at + 4) } };
     return { key: 'title.event', vars: { city: m[1], text: fixedTextLang(rest, lang) } };
   }
+
+  // Round 48 "Work coming": "City contract ending in Chicago: Landscaping" (contracts-ending.ts contractTitle). The trade is Holler's own label.
+  if ((m = /^City contract ending in (.+?): (.*)$/.exec(title))) return { key: 'title.contract_ending', vars: { city: m[1], trade: tradeLabelFromEnglish(m[2], lang) ?? m[2] } };
 
   // Round 20 SALES: "Home sold in Brooklyn, NY" (lib/signals/adapters/sales.ts saleTitle). The place is the record's own data.
   if ((m = /^(Home|Condo|Multi-family building|Commercial property) sold in (.+)$/.exec(title))) return { key: SALE_TITLE_KEYS[m[1]], vars: { place: m[2] } };

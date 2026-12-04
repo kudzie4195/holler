@@ -280,6 +280,12 @@ const KEEP_PASS: Record<string, Record<string, unknown>> = {
   'socrata-tabc-dallas-business': { trade_name: 'BAYOU GRILL LLC' },
   'socrata-tabc-houston-business': { trade_name: 'BAYOU GRILL LLC' },
   'arcgis-miamidade-business': { NEWBUS: 'Y' },
+  // Round 48: each NYC DOB NOW source keeps only its finding (unsafe or SWARMP facade, defects found); the SLA source only an on-premises
+  // licence in the five boroughs.
+  'socrata-nyc-facade-filings': { filing_status: 'UNSAFE' },
+  'socrata-nyc-boiler-defects': { defects_exist: 'Yes' },
+  'socrata-nyc-elevator-defects': { defects_exist: 'Yes' },
+  'socrata-nys-sla-pending': { county: 'KINGS', license_type: 'On-Premises Liquor' },
 };
 
 function arcgisGuardRow(d: ArcgisDataset) {

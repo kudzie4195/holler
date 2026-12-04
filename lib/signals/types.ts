@@ -135,8 +135,9 @@ export interface Adapter {
    *   fetched on probation like the live portals, so its samples and probe work; `apiEndpoint` names the endpoint it calls.
    * 'page': a web page that is not an API (page watch, the Houston permit report): nothing is requested before the owner's terms record.
    * Every probation adapter declares one (tests/integration/r21-int-interactions.test.ts). HOLLER_PROBATION_FETCH=0 stops both kinds.
+   * 'owner-upload' (round 48): nothing is requested from any host; the owner uploads the file (upload-fairfax-permits).
    */
-  access?: 'open-data-api' | 'page';
+  access?: 'open-data-api' | 'page' | 'owner-upload';
   /** With access 'open-data-api': the API endpoint the adapter calls (no query string). */
   apiEndpoint?: string;
   fetch(ctx: AdapterContext): Promise<SignalInput[]>;

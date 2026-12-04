@@ -7,6 +7,7 @@ import { PROBATION_SOURCE_IDS } from '@/lib/signals/probation';
 import { enabledDatasets, CITY_FEEDS, COUNTY_FEEDS } from '@/lib/signals/capabilities';
 import { localSourcesNear } from '@/lib/check/coverage';
 import { METROS } from '@/lib/geo/metros';
+import { R48_NEW_SWITCHED_OFF } from './r48-ids';
 
 /**
  * Round 45: with every new switch off (HOLLER_NYC_HEAT_LIVE, HOLLER_DC_311_LIVE, HOLLER_ARLINGTONVA_PERMITS_ENABLED; the test env sets
@@ -22,12 +23,14 @@ import { METROS } from '@/lib/geo/metros';
 const FIXTURE = join(__dirname, '__data__', 'r45-switch-off.json');
 /** Ids added by round 45, registered but never fetched while their switch is off. */
 const NEW_SWITCHED_OFF = ['socrata-nyc-hpd-heat', 'odata-arlingtonva-permits'];
+/** Round 48 adds more switched-off probation ids (tests/signals/launch-r48-snapshot.test.ts pins them against its own base). */
+const LATER_SWITCHED_OFF: readonly string[] = R48_NEW_SWITCHED_OFF;
 
 function snapshot() {
   const runnable = ALL_ADAPTERS.filter((a) => (!a.enabled || a.enabled()) && (a.extraFlags ?? []).every((f) => f.on()))
     .map((a) => `${a.id}${a.probation ? ' (probation)' : ''}`)
     .sort();
-  const probation = [...PROBATION_SOURCE_IDS].filter((id) => !NEW_SWITCHED_OFF.includes(id)).sort();
+  const probation = [...PROBATION_SOURCE_IDS].filter((id) => !NEW_SWITCHED_OFF.includes(id) && !LATER_SWITCHED_OFF.includes(id)).sort();
   const datasets = enabledDatasets().map((d) => d.id).sort();
   const near = Object.fromEntries(
     METROS.filter((m) => ['new-york', 'chicago', 'philadelphia', 'washington-dc'].includes(m.id)).map((m) => [m.id, localSourcesNear(m.center.lat, m.center.lon).map((s) => s.id).sort()]),

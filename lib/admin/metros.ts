@@ -12,6 +12,7 @@ import { JOHNS_CREEK_PERMITS } from '@/lib/signals/adapters/arcgis-johnscreek';
 import { SALES_DATASETS } from '@/lib/signals/adapters/sales-datasets';
 import { HOUSTON_PERMITS_DS } from '@/lib/signals/adapters/houston-permits-config';
 import { ARLINGTONVA_PERMITS_DS } from '@/lib/signals/adapters/odata-arlingtonva-config';
+import { LAUNCH_R48_OTHER } from '@/lib/signals/probation';
 import { LOCAL_BID_SOURCES } from '@/lib/firecrawl/local-sources';
 import { mayHaveContacts } from '@/lib/outreach/plan';
 import { isResidentialHeatTitle, managedByLineFrom } from '@/lib/signals/managed-by';
@@ -233,6 +234,8 @@ export function sourcePlaces(): Map<string, string | null> {
     ...PAGE_WATCH_DATASETS,
     // Round 45: Arlington County, Virginia permits (DC metro).
     ARLINGTONVA_PERMITS_DS,
+    // Round 48: PG Momentum, Arlington VA stop work and sales (DC metro), the Chicago and NYC contract feeds, the Fairfax upload.
+    ...LAUNCH_R48_OTHER,
   ];
   return new Map(list.map((d) => [d.id, metroOfPlace(d)]));
 }

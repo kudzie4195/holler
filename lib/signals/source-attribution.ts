@@ -9,6 +9,9 @@ import { t, type Lang } from '@/lib/i18n';
  */
 const ATTRIBUTION_KEY: Record<string, 'srcl.attr.arlingtonva'> = {
   'odata-arlingtonva-permits': 'srcl.attr.arlingtonva',
+  // Round 48: the same county API, the same required sentence.
+  'odata-arlingtonva-stop-work': 'srcl.attr.arlingtonva',
+  'odata-arlingtonva-sales': 'srcl.attr.arlingtonva',
 };
 
 export function sourceAttribution(source: string | null | undefined, lang: Lang = 'en'): string | null {
