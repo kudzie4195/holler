@@ -56,6 +56,14 @@ const FIXED: Record<string, Intent> = {
   'arcgis-miamidade-sales': 'demand',
   'html-houston-permits': 'spending', // Round 20 NEXT: the Houston permit report page reader (kind permit), not in the dataset tables
   'odata-arlingtonva-permits': 'spending', // Round 45: Arlington County VA permits (kind permit), a dedicated OData adapter
+  // Round 48 (on probation): dedicated adapters, not in the dataset tables.
+  'odata-arlingtonva-stop-work': 'demand', // kind civic: a stop work order or unsafe building notice
+  'odata-arlingtonva-sales': 'demand', // kind civic, a recorded sale
+  'arcgis-dc-sales': 'demand', // kind civic, a recorded sale
+  'arcgis-pgcounty-momentum-permits': 'spending', // kind permit
+  'contracts-chicago-ending': 'spending', // kind contract: a city service contract that ends soon
+  'contracts-nyc-ending': 'spending',
+  'upload-fairfax-permits': 'spending', // kind permit (the owner's weekly upload)
 };
 
 const datasets = new Map<string, { subtype: string; kind: string }>([

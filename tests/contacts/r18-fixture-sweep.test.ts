@@ -129,7 +129,8 @@ describe('business licences: the business on the licence is the contact on every
   ];
   it('covers every enabled business-licence dataset', () => {
     // Round 20 NEXT's probation business feeds have their own name and premises proofs (tests/signals/next-r20.test.ts).
-    const enabled = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.subtype === 'business' && d.verified && !NEXT_SOURCE_IDS.includes(d.id)).map((d) => d.id).sort();
+    // Round 48: the SLA pending licence (on probation) has its own proofs in tests/signals/launch-r48.test.ts (business name only, no site).
+    const enabled = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.subtype === 'business' && d.verified && !NEXT_SOURCE_IDS.includes(d.id) && d.id !== 'socrata-nys-sla-pending').map((d) => d.id).sort();
     expect([...new Set([...cases.map((c) => c[0]), ...inline.map((c) => c[0])])].sort()).toEqual(enabled);
   });
   it.each(inline)('%s (inline row) names the business with its site; the owner column never appears', (id, row, name) => {
