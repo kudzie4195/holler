@@ -1,10 +1,18 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 import { decidePublicRoute } from '@/lib/seo/route-check';
 import { updateSession } from '@/lib/supabase/proxy';
 import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
 import { requestPageAllowed, REQUEST_V2_PATHS } from '@/lib/requests/v2-paths';
+import { hardeningMode } from '@/lib/hardening/switch';
+import { gatePublicPage, isLimitedPublicPath, tooManyPagesResponse } from '@/lib/hardening/page-limit';
+import type { Limit } from '@/lib/auth/limits';
 
-export async function proxy(request: NextRequest) {
+/** Round 50: the shared counter, loaded only when the switch is on (it is a server-only module). */
+async function limitHit(limits: Limit[]) {
+  return (await import('@/lib/auth/ratelimit')).hit(limits);
+}
+
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl;
   // Round 43: the coverage map. Off (HOLLER_COVERAGE_MAP_ENABLED), the site's normal 404 for an unknown path, answered per request
   // before the page, exactly as an unknown slug below. On, the page is public: no cookies, no session.
@@ -42,6 +50,13 @@ export async function proxy(request: NextRequest) {
       const res = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
       res.headers.set('x-robots-tag', 'noindex');
       return res;
+    }
+    // Round 50 (HOLLER_HARDENING_ENABLED, lib/hardening/page-limit.ts): a per-address limit on the record pages. Verified crawlers and
+    // signed-in members never count, prefetches count a tenth, it fails open; "log" counts without limiting. Off, nothing runs here.
+    const mode = hardeningMode();
+    if (mode !== 'off' && isLimitedPublicPath(pathname)) {
+      const waitUntil = event ? (p: Promise<unknown>) => event.waitUntil(p) : undefined;
+      if ((await gatePublicPage(request, { hit: limitHit, mode, waitUntil })) === 'limited') return tooManyPagesResponse();
     }
     return NextResponse.next();
   }

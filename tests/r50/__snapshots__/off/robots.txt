@@ -1,0 +1,13 @@
+{
+ "rules": [
+  {
+   "userAgent": "*",
+   "allow": "/",
+   "disallow": [
+    "/app/",
+    "/api/"
+   ]
+  }
+ ],
+ "sitemap": "http://localhost:3000/sitemap.xml"
+}

@@ -1,0 +1,65 @@
+<div>
+<div>
+<div class="overflow-x-auto">
+<table class="w-full min-w-[34rem] border-collapse text-left text-sm">
+<caption class="sr-only">Source records for November 20, 2026</caption>
+<thead>
+<tr class="border-t-2 border-b border-t-ink border-b-line font-mono text-xs uppercase tracking-[0.06em] text-muted">
+<th scope="col" class="py-2.5 pr-4 font-medium">Type</th>
+<th scope="col" class="py-2.5 pr-4 font-medium">Time</th>
+<th scope="col" class="py-2.5 pr-4 font-medium">Place</th>
+<th scope="col" class="py-2.5 pr-4 font-medium">Detail</th>
+<th scope="col" class="py-2.5 font-medium">Official source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="border-b border-line align-top">
+<td class="py-2.5 pr-4 font-medium">
+<span class="inline-flex items-center gap-2">
+<span aria-hidden="true" class="inline-block size-3 shrink-0 rounded-[3px] bg-storm">
+</span>Hail</span>
+</td>
+<td class="py-2.5 pr-4 font-mono">
+<time dateTime="2026-11-20T20:00:00.000Z">3:00 PM EST</time>
+</td>
+<td class="py-2.5 pr-4">2 N Smyrna</td>
+<td class="py-2.5 pr-4">1.00 in</td>
+<td class="py-2.5">
+<a href="https://www.spc.noaa.gov/climo/reports/" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text">NOAA SPC</a>
+</td>
+</tr>
+<tr class="border-b border-line align-top">
+<td class="py-2.5 pr-4 font-medium">
+<span class="inline-flex items-center gap-2">
+<span aria-hidden="true" class="inline-block size-3 shrink-0 rounded-[3px] bg-storm">
+</span>Hail</span>
+</td>
+<td class="py-2.5 pr-4 font-mono">
+<time dateTime="2026-11-20T21:00:00.000Z">4:00 PM EST</time>
+</td>
+<td class="py-2.5 pr-4">2 N Smyrna</td>
+<td class="py-2.5 pr-4">1.00 in</td>
+<td class="py-2.5">
+<a href="https://www.spc.noaa.gov/climo/reports/" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text">NOAA SPC</a>
+</td>
+</tr>
+<tr class="border-b border-line align-top">
+<td class="py-2.5 pr-4 font-medium">
+<span class="inline-flex items-center gap-2">
+<span aria-hidden="true" class="inline-block size-3 shrink-0 rounded-[3px] bg-storm">
+</span>Hail</span>
+</td>
+<td class="py-2.5 pr-4 font-mono">
+<time dateTime="2026-11-20T22:00:00.000Z">5:00 PM EST</time>
+</td>
+<td class="py-2.5 pr-4">2 N Smyrna</td>
+<td class="py-2.5 pr-4">1.00 in</td>
+<td class="py-2.5">
+<a href="https://www.spc.noaa.gov/climo/reports/" target="_blank" rel="noopener" class="underline decoration-1 underline-offset-4 hover:text-brand-text">NOAA SPC</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>

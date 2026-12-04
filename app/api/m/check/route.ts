@@ -8,6 +8,7 @@ import { tradeLabel } from '@/lib/check/trades';
 import { lookupZip } from '@/lib/geo';
 import { getSourceMeta } from '@/lib/signals/source-meta';
 import { fail, ok, preflight } from '@/lib/mobile/http';
+import { hardeningEnabled } from '@/lib/hardening/switch';
 import type { CheckGroupDto, CheckResponse } from '@/lib/mobile/types';
 
 const METHODS = 'GET';
@@ -41,8 +42,13 @@ export async function GET(req: Request) {
   const scope = deriveScope(place);
   if (!scope.covered) return ok(req, METHODS, { ...base, mode: 'uncovered', groups: [], checkedAt: new Date(now).toISOString() });
 
-  const gate = await gateCheck(clientIp(req), hit);
-  if (gate === 'limited') return ok(req, METHODS, { ...base, mode: 'limited', groups: [], checkedAt: new Date(now).toISOString() });
+  const gate = await gateCheck(clientIp(req), hit, { headers: req.headers });
+  if (gate === 'limited') {
+    const res = ok(req, METHODS, { ...base, mode: 'limited', groups: [], checkedAt: new Date(now).toISOString() });
+    // Round 50 (HOLLER_HARDENING_ENABLED): the same body the app already shows as "try again in a minute", plus Retry-After.
+    if (hardeningEnabled()) res.headers.set('Retry-After', '60');
+    return res;
+  }
 
   const data = await loadCheck(scope.cellLat, scope.cellLon, scope.state, params.trade);
   const groups: CheckGroupDto[] = groupItems(data.items, now, origin).map((g) => ({

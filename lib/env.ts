@@ -89,6 +89,8 @@ export const ENV_KEYS = [
   'HOLLER_REQUEST_INVITES',
   'HOLLER_OPTOUT_SECRET',
   'HOLLER_RETIRED_FEEDS_ENABLED',
+  'HOLLER_HARDENING_ENABLED',
+  'HOLLER_PROVENANCE_SECRET',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -242,6 +244,13 @@ export const env: Record<EnvKey, string | undefined> = {
   // Round 46 (lib/signals/retired-sources.ts): skip the probation feeds whose upstream is gone and give quiet feeds their recorded reason
   // in the health email. Server only; read at call time.
   HOLLER_RETIRED_FEEDS_ENABLED: process.env.HOLLER_RETIRED_FEEDS_ENABLED,
+  // Round 50 (lib/hardening/switch.ts): anti-copy and anti-scrape hardening (public sample caps, the page and check limits, provenance
+  // markers, the Terms clause). Off unless 1, true, on or yes; "log" counts would-be limits for the health email and changes nothing
+  // anyone sees. Server only; read at call time (prerendered pages at the next deployment).
+  HOLLER_HARDENING_ENABLED: process.env.HOLLER_HARDENING_ENABLED,
+  // Round 50 review P2-7 (lib/hardening/provenance.ts): the key of the hidden provenance markers. At least 32 random characters. NEVER
+  // rotate it (older proofs stop verifying). Unset or short: no marker is emitted. A secret: never logged. Used for nothing else.
+  HOLLER_PROVENANCE_SECRET: process.env.HOLLER_PROVENANCE_SECRET,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

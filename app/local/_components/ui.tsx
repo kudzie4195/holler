@@ -6,6 +6,7 @@ import { BODY_TEXT, PAGE_BOX } from '@/components/grid';
 import { WIDTH, type Width } from '@/components/page-header';
 import { TopNav } from '@/components/top-nav';
 import { env } from '@/lib/env';
+import { pageMarker } from '@/lib/hardening/provenance';
 
 /*
   Shared parts of the /local, /for and /storms pages. Tokens from app/globals.css, page header from components/page-header.
@@ -39,7 +40,8 @@ export function Page({
   return (
     <>
       <TopNav showStart={showStart} />
-      <main id="main" className={`w-full flex-1 ${BODY_TEXT} text-ink`}>
+      {/* Round 50 (HOLLER_HARDENING_ENABLED): the hidden provenance marker (lib/hardening/provenance.ts); off, no attribute. */}
+      <main id="main" className={`w-full flex-1 ${BODY_TEXT} text-ink`} data-holler-ref={pageMarker()}>
         {header}
         <div className={`${PAGE_BOX} pb-20 pt-10 md:pt-14`}>
           {withAside ? (

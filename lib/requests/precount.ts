@@ -83,14 +83,5 @@ export function countBand(n: number): CountBand {
   return n <= 5 ? 'few' : 'many';
 }
 
-/** The rate-limit key for an address: IPv4 as it is, IPv6 cut to its /64 (one home or one cloud host holds a whole /64). */
-export function ipBucket(ip: string): string {
-  const v = (ip ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
-  if (!v.includes(':')) return v;
-  if (/^::ffff:\d+\.\d+\.\d+\.\d+$/.test(v)) return v.slice(7);
-  const [head, tail = ''] = v.split('::');
-  const h = head ? head.split(':') : [];
-  const tl = v.includes('::') ? (tail ? tail.split(':') : []) : [];
-  const groups = v.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl] : h;
-  return `${groups.slice(0, 4).map((g) => (g || '0').replace(/^0+(?=.)/, '')).join(':')}::/64`;
-}
+/** The rate-limit key for an address (IPv6 cut to its /64). Round 50: moved to lib/hardening/ip.ts so proxy.ts can use it without this module's imports. */
+export { ipBucket } from '@/lib/hardening/ip';
