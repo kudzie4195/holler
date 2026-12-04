@@ -31,7 +31,6 @@ import { briefFamilyOf } from '@/lib/signals/brief';
 import { en } from '@/lib/i18n/en';
 import { es } from '@/lib/i18n/es';
 import { FakeDb } from '../ops/fakedb';
-import { sanitizeSample } from '@/lib/signals/samples';
 import { sanitizeContacts } from '@/lib/contacts/sanitize';
 import type { AdapterContext } from '@/lib/signals/types';
 import type { Db } from '@/lib/signals/store';
@@ -192,27 +191,17 @@ describe('NY State SLA pending licences', () => {
     expect(buildSocrataQuery(NYS_SLA_PENDING, NOW).get('$where')).toContain("upper(county) in ('NEW YORK','KINGS','QUEENS','BRONX','RICHMOND')");
   });
 
-  it('names the DBA when the row has one, through the business name rule; the premises name only when there is no DBA', () => {
+  it('strict licence rule only: the DBA when it passes, else the licensee when it passes, else no name', () => {
     const one = (dba: string, prem: string) => parseSocrataReport([row({ dba, premises_name: prem })], NYS_SLA_PENDING, { businessTagFix: false }).items[0].contacts ?? [];
     const named = (dba: string, prem = 'ACME HOSPITALITY CORP') => one(dba, prem).map((c) => c.name);
-    // Review D1-4: a DBA is a trade name: kept unless it reads as a person.
-    expect(named('BAYOU GRILL', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL']);
-    expect(named('THE BROOKLYN TAVERN')).toEqual(['THE BROOKLYN TAVERN']);
-    expect(named("JOE'S PIZZA")).toEqual(["JOE'S PIZZA"]);
-    // A person-like DBA gives no name, and never falls back to the licensee.
-    expect(named('JOHN SMITH', 'BAYOU GRILL LLC')).toEqual([]);
-    expect(named('MARIA GARCIA', 'BAYOU GRILL LLC')).toEqual([]);
-    expect(named('MARIA GARCIA PIZZA', 'BAYOU GRILL LLC')).toEqual([]);
-    // A DBA that shares a word with a person licensee gives nothing.
-    expect(named("SMITH'S TAVERN", 'JOHN SMITH')).toEqual([]);
-    // No DBA: the licensee through the strict licence rule.
+    // Review delta 2: the strict licence rule only. The DBA when it passes, else the licensee when it passes, else nothing.
+    expect(named('BAYOU GRILL LLC')).toEqual(['BAYOU GRILL LLC']);
+    expect(named('BAYOU GRILL', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL LLC']);
     expect(named('', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL LLC']);
-    expect(named('', 'JOHN SMITH')).toEqual([]);
-    for (const c of [...one('BAYOU GRILL', 'X'), ...one('', 'BAYOU GRILL LLC')]) expect(c.role).toBe('business');
-    // The write-time re-check (samples, store) keeps a trade name by the same rule, and still refuses a person.
-    expect(sanitizeSample({ ...parseSocrataReport([row({ dba: 'BAYOU GRILL' })], NYS_SLA_PENDING, { businessTagFix: false }).items[0] }).contacts?.map((c) => c.name)).toEqual(['BAYOU GRILL']);
-    expect(sanitizeContacts([{ role: 'business', name: 'JOHN SMITH', tradeName: true }])).toEqual([]);
-    expect(sanitizeContacts([{ role: 'business', name: 'BAYOU GRILL' }])).toEqual([]);
+    expect(named('THE BROOKLYN TAVERN')).toEqual([]);
+    expect(named('JOHN SMITH', 'MARIA GARCIA')).toEqual([]);
+    for (const c of [...one('BAYOU GRILL LLC', 'X'), ...one('', 'BAYOU GRILL LLC')]) expect(c.role).toBe('business');
+    expect(sanitizeContacts([{ role: 'business', name: 'JOHN SMITH' }])).toEqual([]);
   });
 
   it('a premises name that is a person is never kept as the business', () => {

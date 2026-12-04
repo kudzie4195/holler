@@ -1,5 +1,4 @@
 import { cleanOrgName, isOrganisationName } from './org';
-import { cleanDbaTradeName } from './dba-name';
 import { ownerCompanyName, isOwnerCompanyName } from './owner-company';
 import { cleanBusinessName, cleanContractorName, isBusinessName, isContractorName, isPlaceholderName, type LicenceContext } from './trade-name';
 import type { ContactRole } from './types';
@@ -27,8 +26,7 @@ export function contactNameFor(role: ContactRole, raw: unknown, licence: Licence
     case 'owner':
       return ownerCompanyName(raw);
     case 'business':
-      // Round 48 (D1-4): a DBA column is a trade name (dba-name.ts); every other business name keeps the licence rule.
-      return licence.tradeName ? cleanDbaTradeName(raw, { otherNames: licence.ownerNames }) : cleanBusinessName(raw, licence);
+      return cleanBusinessName(raw, licence);
     default:
       return typeof raw === 'string' && !isPlaceholderName(raw) ? cleanOrgName(raw) : null;
   }

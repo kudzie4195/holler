@@ -533,11 +533,6 @@ export interface LicenceContext {
   storefront?: boolean;
   /** Re-check of a name the extraction already accepted (storage, display): the row is gone, so only the shape is checked. */
   shapeOnly?: boolean;
-  /**
-   * Round 48 (D1-4): the name is a licence's DBA, a trade name by definition: judged by dba-name.ts cleanDbaTradeName (a venue word, and no
-   * person in what is left) instead of this file's rule. Only where a source names its DBA column (OrgSpec.tradeNameField).
-   */
-  tradeName?: boolean;
 }
 
 /** Licence trade names (rule L3): plain shop words the vocabularies lack. None is a name. */

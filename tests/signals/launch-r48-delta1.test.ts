@@ -1,10 +1,12 @@
 // Round 48 review, Delta 1 (gates/r48/review/REVIEW.md "Delta 1"): D1-2 Chicago revision reads, D1-3 Arlington path choice and cache,
-// D1-4 SLA trade names, D1-5 scoped Spanish words. D1-1 (refusal words, fence) is in launch-r48-review.test.ts FAIRFAX_ADVERSARIAL_TYPES.
+// D1-4 SLA names (delta 2: the strict licence rule only), D1-5 scoped Spanish words. D1-1 (refusal words, fence) is in launch-r48-review.test.ts FAIRFAX_ADVERSARIAL_TYPES.
 import { describe, expect, it } from 'vitest';
 import { adapters as contractAdapters, buildChicagoContractsQuery, CHI_LIMIT, mapLimit, REVISION_BATCH, REVISION_LIMIT, REVISION_PARALLEL } from '@/lib/signals/adapters/contracts-ending';
 import { ARLINGTONVA_MORE } from '@/lib/signals/adapters/odata-arlingtonva-more-config';
 import { adapters as arlMore, findEndpoint, resetArlingtonPathCache } from '@/lib/signals/adapters/odata-arlingtonva-more';
-import { cleanDbaTradeName } from '@/lib/contacts/dba-name';
+import { parseSocrataReport } from '@/lib/signals/adapters/socrata';
+import { NYS_SLA_PENDING } from '@/lib/signals/adapters/r48-socrata-datasets';
+import { sanitizeSample } from '@/lib/signals/samples';
 import { localizeTitle } from '@/lib/signals/title-i18n';
 import type { AdapterContext } from '@/lib/signals/types';
 
@@ -136,14 +138,41 @@ describe('D1-3: the Arlington path is the first with readable rows, and only suc
   });
 });
 
-// ---- D1-4 ----------------------------------------------------------------------------------------------------------------------------
+// ---- D1-4 / delta 2 ---------------------------------------------------------------------------------------------------------------
 
-describe('D1-4: a DBA is a trade name unless it reads as a person', () => {
-  it('keeps venue names and refuses person names', () => {
-    for (const n of ['BAYOU GRILL', 'THE BROOKLYN TAVERN', "JOE'S PIZZA", 'GOLDEN DRAGON RESTAURANT', 'EAST SIDE BAR & GRILL', "MARIA'S CAFE"]) expect(cleanDbaTradeName(n), n).toBe(n);
-    for (const n of ['JOHN SMITH', 'MARIA GARCIA', 'SMITH, JOHN', 'Kim Nguyen', 'JOSE GARCIA', 'MARIA DEL CARMEN LOPEZ', 'JOHN A SMITH', 'MARIA GARCIA PIZZA', 'JOHN SMITH BAR', 'N/A', 'TBD', 'BAR 212-555-0100']) expect(cleanDbaTradeName(n), n).toBeNull();
-    expect(cleanDbaTradeName("SMITH'S TAVERN", { otherNames: ['JOHN SMITH'] })).toBeNull();
-    expect(cleanDbaTradeName("SMITH'S TAVERN", { otherNames: ['SMITH HOSPITALITY LLC'] })).toBe("SMITH'S TAVERN");
+/** The reviewer's delta 2 person-name DBAs (gates/r48/review/REVIEW.md "Delta 2"): none may ever be stored, under any licensee. */
+export const DELTA2_PERSON_DBAS = [
+  'JOHN SMITH & SONS CATERING', 'CHEF MARCUS SAMUELSSON KITCHEN', 'JOHNSMITH BAR', 'JOHN-SMITH BAR', 'John Smith Bar', 'MR JOHN SMITH BAR',
+  'J. SMITH BAR', 'SMITH, JOHN BAR', 'SMITH JOHN PIZZA', 'BAR JOHN SMITH', 'JOHN AND MARY SMITH BAR', 'JOHN SMITH JR/2/WINE BAR',
+  'KIM NGUYEN KITCHEN', 'ELENA RODRIGUEZ BAKERY', 'MARIA LOPEZ CAFE', 'CAFE MARIA LOPEZ', 'CAFE JOSÉ GARCÍA', 'RESTAURANTE MARIA DEL CARMEN LOPEZ',
+  'LA COCINA DE DOÑA MARIA', 'DR JAMES WILSON CLINIC', 'PATRICK OBRIEN PUB', 'TAQUERIA JOSE LUIS', 'THE SMITH FAMILY RESTAURANT', 'JOHN SMITH', 'SMITH, JOHN', 'MARIA GARCIA',
+];
+
+describe('delta 2: the SLA name is the strict licence rule only (privacy over coverage)', () => {
+  const row = (dba: string, premises_name: string) => ({ serial_number: '1', received_date: '2026-11-28T00:00:00.000', county: 'KINGS', license_type: 'On-Premises Liquor', zip: '11201', dba, premises_name });
+  const names = (dba: string, prem: string) => {
+    const it = parseSocrataReport([row(dba, prem)], NYS_SLA_PENDING, { businessTagFix: false }).items[0];
+    return (sanitizeSample(it).contacts ?? []).map((c) => c.name);
+  };
+
+  it('no person-like DBA is ever stored, whatever the licensee', () => {
+    for (const dba of DELTA2_PERSON_DBAS) {
+      for (const prem of ['', 'JOHN SMITH', 'ACME HOSPITALITY CORP']) {
+        const got = names(dba, prem);
+        expect(got.some((n) => n.toUpperCase().includes(dba.toUpperCase().slice(0, 6))), `${dba} / ${prem}`).toBe(false);
+        expect(got.join(' '), `${dba} / ${prem}`).not.toMatch(/SMITH|NGUYEN|RODRIGUEZ|LOPEZ|GARCIA|SAMUELSSON|WILSON|OBRIEN|LUIS|MARIA/i);
+      }
+    }
+  });
+
+  it('the DBA when it passes the strict rule, else the licensee when it passes, else no name (many licences carry none, by design)', () => {
+    expect(names('BAYOU GRILL LLC', 'ACME HOSPITALITY CORP')).toEqual(['BAYOU GRILL LLC']);
+    // "BAYOU GRILL" fails the strict rule (no legal form, a listed surname): the licensee is tried and passes.
+    expect(names('BAYOU GRILL', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL LLC']);
+    expect(names('', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL LLC']);
+    // Neither passes: no name.
+    expect(names('THE BROOKLYN TAVERN', 'JOHN SMITH')).toEqual([]);
+    expect(names("JOE'S PIZZA", '')).toEqual([]);
   });
 });
 

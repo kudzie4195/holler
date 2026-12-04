@@ -33,11 +33,6 @@ export interface ContactInput {
    * name the business classifier rejects, for a public buyer or for a site. Absent when no listing passed the name and place checks.
    */
   listing?: ListingInfo | null;
-  /**
-   * Round 48 (D1-4): role 'business' only, in memory: the name is a licence DBA accepted by the trade-name rule (lib/contacts/dba-name.ts),
-   * so the write-time re-check (sanitize.ts) applies that rule again. Never stored (store.ts writes named columns only).
-   */
-  tradeName?: true;
 }
 
 /** A business's public listing as shown on a card: its phone (312-555-0100 form) and website (https URL). At least one is set. */

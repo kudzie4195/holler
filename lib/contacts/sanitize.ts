@@ -332,9 +332,7 @@ export function sanitizeContact(c: ContactInput | null | undefined, opts: Saniti
     return { role: 'site', name: '', attn: null, address, ...base, phone: null, email: null, website: null };
   }
   // A business name was checked against its row at extraction (trade-name.ts rule L3); here only its shape can be re-checked.
-  // Round 48 (D1-4): a licence DBA accepted as a trade name is re-checked by the same trade-name rule (dba-name.ts).
-  const trade = c.role === 'business' && c.tradeName === true;
-  const cleaned = contactNameFor(c.role, typeof c.name === 'string' ? c.name : '', { shapeOnly: true, ...(trade ? { tradeName: true } : {}) });
+  const cleaned = contactNameFor(c.role, typeof c.name === 'string' ? c.name : '', { shapeOnly: true });
   if (!cleaned) return null;
   if (c.role === 'owner') {
     // Redo 2 (review P3-4): the switch is checked here too, so no caller can store an owner row while it is off.
@@ -354,7 +352,6 @@ export function sanitizeContact(c: ContactInput | null | undefined, opts: Saniti
     ...(license ? { license } : {}),
     // No adapter supplies a website, and a URL path or query can carry a person: the bids unit must add its own reviewed rules first.
     website: null,
-    ...(trade ? { tradeName: true as const } : {}),
   };
 }
 
