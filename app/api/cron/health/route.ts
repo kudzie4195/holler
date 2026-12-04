@@ -14,6 +14,7 @@ import { bidInboxEnabled } from '@/lib/signals/bid-inbox/flag';
 import { loadBidInboxHealth } from '@/lib/signals/bid-inbox/health';
 import { probationHealthBlock, probationHealthSplitEnabled } from '@/lib/signals/probation-health';
 import { checkLogEnabled } from '@/lib/check/log-switch';
+import { knownQuietReason, retiredFeedsEnabled, retiredReason } from '@/lib/signals/retired-sources';
 import { loadCheckLogReport } from '@/lib/check/log-report';
 
 export const maxDuration = 60;
@@ -122,10 +123,16 @@ export async function GET(req: Request) {
   }
 
   const { ALL_ADAPTERS } = await import('@/lib/signals/registry');
+  const retiredOn = retiredFeedsEnabled();
   // A probation source with the samples table missing is "not set up" (it is skipped by the scan), never a failure (review defect 7).
   const adapters = (
     await withProbationSetup(admin, ALL_ADAPTERS.map((a) => ({ id: a.id, label: a.label, kind: a.kind, cadenceMinutes: a.cadenceMinutes, missingEnv: missingEnvFor(a), probation: !!a.probation })))
-  ).map((a) => ({ id: a.id, label: a.label, kind: a.kind, cadenceMinutes: a.cadenceMinutes, missingEnv: a.missingEnv }));
+  ).map((a) => {
+    // Round 46 (HOLLER_RETIRED_FEEDS_ENABLED, default off): a retired probation source and a quiet one with a recorded reason say why.
+    const retired = a.probation ? retiredReason(a.id, retiredOn) : null;
+    const quiet = knownQuietReason(a.id, retiredOn);
+    return { id: a.id, label: a.label, kind: a.kind, cadenceMinutes: a.cadenceMinutes, missingEnv: a.missingEnv, ...(retired ? { retired } : {}), ...(quiet ? { knownQuiet: quiet } : {}) };
+  });
   const counts = await loadCounts(admin, now);
   const report = planHealth({ adapters, runs, counts, now });
 

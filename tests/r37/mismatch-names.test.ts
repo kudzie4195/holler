@@ -71,8 +71,9 @@ describe('actualNamesPhrase', () => {
 });
 
 describe('ArcGIS: the five layers of the 2026-11-29 run, as the next run will report them', () => {
+  // Round 46: Miami-Dade and Tempe were remapped from these very lines; the 2026-11-29 configs are replayed here (PRE_R46).
   it('arcgis-miamidade-permits: expected ID, ISSUDATE, and what the layer has', async () => {
-    const ds = layer('arcgis-miamidade-permits');
+    const ds = { ...layer('arcgis-miamidade-permits'), idField: 'ID', dateField: 'ISSUDATE' };
     const { c, logs, urls } = arcCtx(() => new Response(JSON.stringify(fields({ OBJECTID: 'esriFieldTypeOID', PROCNUM: 'esriFieldTypeString', ISSUED_DATE: 'esriFieldTypeDate', DESC1: 'esriFieldTypeString' })), { status: 200 }));
     expect(await buildArcgisAdapter(ds).fetch(c)).toEqual([]);
     expect(urls).toHaveLength(1); // the field list only, no data query
@@ -80,7 +81,7 @@ describe('ArcGIS: the five layers of the 2026-11-29 run, as the next run will re
   });
 
   it('arcgis-tempe-permits: a text date also lists the layer date columns', async () => {
-    const ds = layer('arcgis-tempe-permits');
+    const ds = { ...layer('arcgis-tempe-permits'), dateField: 'IssuedDate' };
     const spec: Record<string, string> = { PermitNum: 'esriFieldTypeString', IssuedDate: 'esriFieldTypeString', Description: 'esriFieldTypeString', IssuedDateTime: 'esriFieldTypeDate', LastUpdate: 'esriFieldTypeDate' };
     const { c, logs } = arcCtx(() => new Response(JSON.stringify(fields(spec)), { status: 200 }));
     await buildArcgisAdapter(ds).fetch(c);
@@ -119,7 +120,7 @@ describe('ArcGIS: the five layers of the 2026-11-29 run, as the next run will re
   });
 
   it('layerSchemaCheck still answers the same problem text; the names ride in layerMismatchLine only', () => {
-    const ds = layer('arcgis-miamidade-permits');
+    const ds = { ...layer('arcgis-miamidade-permits'), idField: 'ID', dateField: 'ISSUDATE' };
     const r = layerSchemaCheck(ds, { names: new Set(['A', 'B']), types: new Map() })!;
     expect(r.problem).toBe('expected ID, ISSUDATE');
     expect(layerMismatchLine(ds, r)).toContain('the layer now has: A, B');
@@ -144,11 +145,12 @@ describe('Socrata: a 400 on the column list reads the dataset own column list on
   }
 
   it('socrata-tabc-dallas-business: the missing columns, then the dataset columns, before the parenthesis that names the source', async () => {
-    const ds = dataset('socrata-tabc-dallas-business');
-    const p = portal(['application_id', 'received', 'license_type', 'trade_name', 'address', 'city', 'zip', 'county', 'ownership_type']);
+    const ds = { ...dataset('socrata-tabc-dallas-business'), dateField: 'received_date' }; // the 2026-11-29 config (round 46: submission_date)
+    // Round 46: the proposed-location columns the config now reads are listed too, so received_date is the one missing column again.
+    const p = portal(['application_id', 'received', 'license_type', 'trade_name', 'address', 'city', 'zip', 'county', 'ownership_type', 'proposed_loc_line_1', 'proposed_city', 'proposed_zip', 'proposed_county']);
     expect(await buildSocrataAdapter(ds).fetch(p.c)).toEqual([]);
     expect(p.logs).toHaveLength(1);
-    expect(p.logs[0]).toBe('error: schema mismatch: the portal refused the column list; expected received_date; the dataset now has: received, address, application_id, city, county, license_type, ownership_type, trade_name, zip (socrata-tabc-dallas-business: HTTP 400; No such column: received_date)');
+    expect(p.logs[0]).toBe('error: schema mismatch: the portal refused the column list; expected received_date; the dataset now has: received, address, application_id, city, county, license_type, ownership_type, proposed_city, proposed_county, proposed_loc_line_1, proposed_zip, trade_name, zip (socrata-tabc-dallas-business: HTTP 400; No such column: received_date)');
     expect(p.calls.filter((u) => u.includes('/api/views/'))).toEqual(['https://data.texas.gov/api/views/mxm5-tdpj.json']);
   });
 
@@ -158,7 +160,8 @@ describe('Socrata: a 400 on the column list reads the dataset own column list on
     await buildSocrataAdapter(dataset('socrata-txsales-houston-business')).fetch(p.c);
     expect(p.calls.filter((u) => u.includes('/api/views/'))).toHaveLength(1);
     for (const l of p.logs) {
-      expect(l).toMatch(/^error: schema mismatch: the portal refused the column list; expected [^;]*taxpayer_organizational_type[^;]*; the dataset now has: /);
+      // Round 46: the config now asks for taxpayer_organization_type (the real name); this portal fake still lacks it.
+      expect(l).toMatch(/^error: schema mismatch: the portal refused the column list; expected [^;]*taxpayer_organization_type[^;]*; the dataset now has: /);
       expect(l).toContain('taxpayer_org_type'); // the column that was renamed is in the list the owner sees
     }
   });

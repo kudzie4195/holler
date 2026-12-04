@@ -187,7 +187,8 @@ describe('P3: two sources on one Socrata dataset that run at the same time make 
     }) as typeof fetch;
     const logs: string[] = [];
     const c: AdapterContext = { since: NOW, now: NOW, env: {}, log: (m) => logs.push(m), fetch: f };
-    await Promise.all(['socrata-tabc-dallas-business', 'socrata-tabc-houston-business'].map((id) => buildSocrataAdapter(SOCRATA_DATASETS.find((d) => d.id === id)!).fetch(c)));
+    // Round 46: the TABC date is submission_date now; the 2026-11-29 run read received_date, so that config is replayed here.
+    await Promise.all(['socrata-tabc-dallas-business', 'socrata-tabc-houston-business'].map((id) => buildSocrataAdapter({ ...SOCRATA_DATASETS.find((d) => d.id === id)!, dateField: 'received_date' }).fetch(c)));
     expect(views).toBe(1);
     expect(logs).toHaveLength(2);
     for (const l of logs) expect(l).toContain('the dataset now has: received, application_id');
@@ -196,7 +197,8 @@ describe('P3: two sources on one Socrata dataset that run at the same time make 
 });
 
 describe('P2-2: socrata-dallas-permits keeps the pages already read when a later page times out', () => {
-  const ds = SOCRATA_DATASETS.find((d) => d.id === 'socrata-dallas-permits')!;
+  // Round 46: Dallas itself reads one page again; the six-page shape it had in round 37 is kept here to test the paging.
+  const ds = { ...SOCRATA_DATASETS.find((d) => d.id === 'socrata-dallas-permits')!, maxPages: 6 };
   const now = new Date();
   const mdy = `${String(now.getUTCMonth() + 1).padStart(2, '0')}/${String(now.getUTCDate()).padStart(2, '0')}/${String(now.getUTCFullYear()).slice(2)}`;
   const page = (p: number) => Array.from({ length: 500 }, (_, i) => ({ permit_number: `P${p}-${i}`, issued_date: mdy, work_description: 'Reroof residential, replace shingles', permit_type: 'Building (BU) Single Family Alteration', street_address: `${100 + i} MAIN ST`, zip_code: '75201', value: '12000', land_use: 'SINGLE FAMILY' }));

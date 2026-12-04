@@ -111,7 +111,9 @@ export async function runLocalBidSource(src: LocalBidSource, deps: PipelineDeps)
 
   // 2. robots.txt of the agency.
   const robots = await checkRobots(src.listUrl, deps.fetch, deps.now.getTime());
-  if (!robots.allowed) return { ...rep, reason: robots.reason === 'disallowed' ? 'robots_disallowed' : 'robots_unreachable' };
+  // Round 46: the reason robots.txt could not be read ("robots.txt HTTP 403", "robots.txt: no answer") goes in the notes, so the scan line
+  // says it (bids-dunwoody: robots_unreachable on every run since 2026-12-01, with no reason given). Nothing else changes.
+  if (!robots.allowed) return { ...rep, reason: robots.reason === 'disallowed' ? 'robots_disallowed' : 'robots_unreachable', ...(robots.reason === 'unreachable' && robots.why ? { notes: [robots.why] } : {}) };
   rep.notes.push(robots.checked ? 'robots.txt allows the page' : 'no robots.txt (HTTP 404/410): everything is allowed');
   // Crawl-delay (round 20 review): the run is skipped when the agency asked for more time since the last page read of this origin.
   const wait = crawlDelayWaitMs(src.listUrl, robots.crawlDelaySec, clock());

@@ -268,6 +268,9 @@ export const SALES_DATASETS: SaleDataset[] = [
     note: 'ON PROBATION. Cook County Assessor Parcel Sales (wvhk-k5uv) joined to Parcel Addresses (3723-97qp) on pin [3P ids]; both semi-monthly, last updated 2026-11-15 [3P]. Sales arrive late ("many records not populating until months after their official recording date"; newest sale ~5.5 weeks behind in Aug 2026 [3P]), so the window is 60 days. Columns [A]: sales pin, doc_no, sale_date, sale_price, class; addresses pin, year, prop_address_full, prop_address_city_name, prop_address_zipcode_1 (newest year kept). buyer_name, seller_name, owner_address_name and mail_address_* are NEVER selected. Rows are placed at their ZIP centre (approxLocation). One deed over several PINs makes ONE record (the first residential PIN, else the first PIN, in PIN order).',
   },
   // ---- Philadelphia -----------------------------------------------------------------------------------------------------------------
+  // Round 46: RETIRED while HOLLER_RETIRED_FEEDS_ENABLED is on (lib/signals/retired-sources.ts): rtt_summary has no deed recorded after
+  // 2026-08-11 on any run since 2026-11-23. The repo's research names no other transfer table on phl.carto.com. Lead, not tried: the
+  // OpenDataPhilly page's own example queries filter on display_date (SALES-research.md), while this entry reads recording_date [A].
   {
     id: 'carto-phl-sales', platform: 'carto', metro: 'philadelphia', city: 'Philadelphia', state: 'PA', tz: 'America/New_York',
     cartoFrom: 'rtt_summary r LEFT JOIN opa_properties_public o ON o.parcel_number = r.opa_account_num',

@@ -11,9 +11,10 @@ import { matchScope } from '@/lib/plan';
 import { isStageTrade, MAX_STAGE_UPDATES_PER_MEMBER_PER_DAY, STAGE_NOTE_PREFIX, stageUpdatesEnabled } from './stage';
 import { isPwMember, PW_PARTS, PW_TRADE } from './pw-switch';
 import { loadPwHistory } from './pw-history';
-import { isProbationNote } from './probation-note';
+import { isLiveRunNote, isProbationNote } from './probation-note';
 import { isSchemaLine, SCHEMA_ERROR_MAX } from './schema-check';
 import { PROBATION_FETCH_FLAG, probationFetchOn } from './probation-fetch';
+import { RETIRED_ENV_KEY, RETIRED_SOURCES, retiredFeedsEnabled } from './retired-sources';
 import {
   getLastRunTimes,
   insertMatches,
@@ -135,6 +136,9 @@ export function missingEnvFor(adapter: Adapter, e: Record<string, string | undef
   for (const f of adapter.extraFlags ?? []) if (!f.on()) keys.push(f.name);
   // Round 21 final review P1-1: the one off switch for every probation request (default on).
   if (adapter.probation && !probationFetchOn(e[PROBATION_FETCH_FLAG] ?? process.env[PROBATION_FETCH_FLAG])) keys.push(PROBATION_FETCH_FLAG);
+  // Round 46 (HOLLER_RETIRED_FEEDS_ENABLED, default off): a probation source whose upstream is gone (lib/signals/retired-sources.ts) is
+  // skipped like an unconfigured one: no request, no daily error line. Off: unchanged.
+  if (adapter.probation && RETIRED_SOURCES[adapter.id] && retiredFeedsEnabled(e.HOLLER_RETIRED_FEEDS_ENABLED ?? process.env.HOLLER_RETIRED_FEEDS_ENABLED)) keys.push(RETIRED_ENV_KEY);
   return keys;
 }
 
@@ -272,7 +276,8 @@ async function fetchOne(adapter: Adapter, since: Date, now: Date, timeoutMs: num
     // A probation source that worked but left a note (row cap reached): kept for its scan_runs row and the owner's sources report.
     // Round 45: a live source that declares keepsRunNote (socrata-nyc-hpd-heat: a full last page) keeps its note the same way.
     if ((adapter.probation || adapter.keepsRunNote) && result.status !== 'error') {
-      const note = logs.find((l) => isProbationNote(l));
+      // Round 46: a live keepsRunNote source writes "run note:" (probation-note.ts RUN_NOTE_PREFIX).
+      const note = logs.find((l) => isProbationNote(l) || (adapter.keepsRunNote && isLiveRunNote(l)));
       if (note) result.note = note.slice(0, 200);
     }
   } catch (e) {

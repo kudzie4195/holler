@@ -61,12 +61,19 @@ export const COVERAGE_ARCGIS_DATASETS: ArcgisDataset[] = [
   // ---- Miami ------------------------------------------------------------------------------------------------------------------------
   {
     id: 'arcgis-miamidade-permits', city: 'Miami-Dade County', state: 'FL', tz: 'America/New_York', layerUrl: MIAMIDADE_PERMITS, countyAnchor: MIAMI_DADE_ANCHOR,
-    kind: 'permit', subtype: 'permit', idField: 'ID', dateField: 'ISSUDATE', dateType: 'date', statusField: 'BPSTATUS',
-    titleFields: ['DESC1', 'APPTYPE'], textFields: ['DESC1', 'DESC2', 'DESC3', 'TYPE', 'APPTYPE', 'PROPUSE'], summaryFields: ['APPTYPE', 'PROPUSE', 'BPSTATUS'],
-    addressFields: ['ADDRESS'], strictAddress: true,
+    // Round 46: remapped to the layer's own field list (the 2026-12-04 scan read it; the email quotes the first 50 of 60 names, A to P).
+    // ID -> PermitNumber, ISSUDATE -> PermitIssuedDate; the DESC/TYPE/BPSTATUS columns are gone, the CategoryDescription and
+    // ApplicationType columns carry the work. The address column was past the quoted part of the list: PropertyAddress is [A] (a missing
+    // non-key column is left out of the query, so the row keeps its geometry and has no printed address). DetailDescriptionComments is
+    // classified, never printed. OwnerName, ArchitectName, FolioNumber, LegalDescription1/2 and ContractorNumber are NEVER named.
+    kind: 'permit', subtype: 'permit', idField: 'PermitNumber', dateField: 'PermitIssuedDate', dateType: 'date',
+    titleFields: ['ApplicationTypeDescription', 'CategoryDescription1'],
+    textFields: ['ApplicationTypeDescription', 'CategoryDescription1', 'CategoryDescription2', 'CategoryDescription3', 'DetailDescriptionComments'],
+    freeTextFields: ['DetailDescriptionComments'], summaryFields: ['ApplicationTypeDescription', 'CategoryDescription1'],
+    addressFields: ['PropertyAddress'], strictAddress: true,
     windowForwardDays: 0, lookbackOverride: 14, cadenceMinutes: 360, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: M(MIAMIDADE_PERMITS), checkedOn: CHECKED, fieldSource: 'assumed',
-    note: 'ON PROBATION. Miami-Dade County "Building Permits Issued, 2 previous years to present", hub item 6db5f56e886446df88313ca279e59120, weekly. The service URL is ASSUMED (the name miamidade_permit_data was seen in the org directory [O]; resolve the hub item if the probe fails). Columns [3P] from the sister item 31cd319f (unofficial data dictionary): ID, ISSUDATE, TYPE, APPTYPE, PROPUSE, DESC1-DESC10, BPSTATUS, ADDRESS, CONTRNAME, ESTVALUE (text). 14 day window: the layer is published weekly. LGLDESC1/2 and CONTRNUM are never read.',
+    note: 'ON PROBATION (columns remapped 2026-12-04 from the layer\'s own field list: PermitNumber, PermitIssuedDate, ApplicationTypeDescription, CategoryDescription1-3, DetailDescriptionComments, ContractorName, EstimatedValue [O]; PropertyAddress [A]; the older notes below name the retired columns). Miami-Dade County "Building Permits Issued, 2 previous years to present", hub item 6db5f56e886446df88313ca279e59120, weekly. The service URL is ASSUMED (the name miamidade_permit_data was seen in the org directory [O]; resolve the hub item if the probe fails). Columns [3P] from the sister item 31cd319f (unofficial data dictionary): ID, ISSUDATE, TYPE, APPTYPE, PROPUSE, DESC1-DESC10, BPSTATUS, ADDRESS, CONTRNAME, ESTVALUE (text). 14 day window: the layer is published weekly. LGLDESC1/2 and CONTRNUM are never read.',
   },
   {
     id: 'arcgis-miamidade-violations', city: 'Miami-Dade County', state: 'FL', tz: 'America/New_York', layerUrl: MIAMIDADE_CODE, countyAnchor: MIAMI_DADE_ANCHOR,
@@ -93,17 +100,20 @@ export const COVERAGE_ARCGIS_DATASETS: ArcgisDataset[] = [
     addressFields: ['ADDRESS'], strictAddress: true,
     windowForwardDays: 0, lookbackOverride: 14, cadenceMinutes: 360, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: M(PHOENIX_PERMITS), checkedOn: CHECKED, fieldSource: 'sourced',
+    // Round 46: RETIRED while HOLLER_RETIRED_FEEDS_ENABLED is on (lib/signals/retired-sources.ts): every run since 2026-11-30 reads the
+    // layer and its newest record is 2022-06-29.
     note: 'ON PROBATION. City of Phoenix ShapePHX permit points, MapServer layer 0, "updated on a weekly basis" [O]. Columns [O]: PERMIT_NUMBER, PERMIT_ISSUE_DATE (date), PERMIT_TYPE, PERMIT_TYPE_DESC, SCOPE, STATUS, ADDRESS. No contractor and no value column. OWNER_NAME, CONTACT (company or person unknown), PROJECT and PERMIT_NAME are never read. 14 day window: weekly publishing.',
   },
   {
     id: 'arcgis-tempe-permits', city: 'Tempe', state: 'AZ', tz: 'America/Phoenix', layerUrl: TEMPE_PERMITS,
-    kind: 'permit', subtype: 'permit', idField: 'PermitNum', dateField: 'IssuedDate', dateType: 'date', statusField: 'StatusCurrent',
+    // Round 46: IssuedDate is TEXT in this layer; IssuedDateDtm is the date column (2026-12-04 field list, quoted in full in the email).
+    kind: 'permit', subtype: 'permit', idField: 'PermitNum', dateField: 'IssuedDateDtm', dateType: 'date', statusField: 'StatusCurrent',
     latField: 'Latitude', lonField: 'Longitude',
     titleFields: ['Description', 'PermitTypeDesc'], textFields: ['Description', 'PermitClass', 'PermitType', 'PermitTypeDesc', 'WorkClass'],
     summaryFields: ['PermitTypeDesc', 'WorkClass', 'StatusCurrent'], addressFields: ['OriginalAddress1'], zipField: 'OriginalZip', strictAddress: true,
     windowForwardDays: 0, lookbackOverride: 14, cadenceMinutes: 360, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: M(TEMPE_PERMITS), checkedOn: CHECKED, fieldSource: 'assumed',
-    note: 'ON PROBATION. City of Tempe "Permits Issued by Building Safety" (Accela in the BLDS schema), last updated 2026-11-18, weekly, CC BY 4.0 [3P]. EVERY column name is ASSUMED from the BLDS standard [A]: PermitNum, IssuedDate, Description, PermitClass, PermitType, PermitTypeDesc, WorkClass, StatusCurrent, OriginalAddress1, OriginalZip, Latitude, Longitude, ContractorCompanyName, EstProjectCost.',
+    note: 'ON PROBATION. City of Tempe "Permits Issued by Building Safety" (Accela in the BLDS schema), last updated 2026-11-18, weekly, CC BY 4.0 [3P]. Round 46: the layer\'s full field list was read by the scan on 2026-12-04 [O]: every column below exists except WorkClass (left out of the query), and the date is IssuedDateDtm (IssuedDate is text). ContractorEmail and ContractorPhone are never read. Originally assumed from the BLDS standard [A]: PermitNum, IssuedDate, Description, PermitClass, PermitType, PermitTypeDesc, WorkClass, StatusCurrent, OriginalAddress1, OriginalZip, Latitude, Longitude, ContractorCompanyName, EstProjectCost.',
   },
   // ---- Houston ----------------------------------------------------------------------------------------------------------------------
   {
@@ -116,6 +126,8 @@ export const COVERAGE_ARCGIS_DATASETS: ArcgisDataset[] = [
     site311: { addressFields: ['IncidentAddress'], typeFields: ['CaseType'], propertyTypes: PROPERTY_CONDITION_311_RE },
     windowForwardDays: 0, cadenceMinutes: 180, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: M(HOUSTON_311), checkedOn: CHECKED, fieldSource: 'sourced',
+    // Round 46: RETIRED while HOLLER_RETIRED_FEEDS_ENABLED is on (lib/signals/retired-sources.ts): layer 0 answers ArcGIS error 404 on
+    // every run since 2026-11-23. Layers 1 (SR311_OPEN) and 2 (SR311_CLOSED) were listed by the round 19 research and were not tried.
     note: 'ON PROBATION. City of Houston 311 (Dynamics 365), MapServer layer 0 SR311_NEW [O]. Columns [O]: CaseNumber, CreatedDate, CaseType, Title, Department, Division, Status, Latitude, Longitude. The code-related CaseType and Department values were not seen; rows that name no trade are dropped by the 311 rules. Title is classified but never printed (free text). ResolutionNotes (staff free text) is never read. Round 20: IncidentAddress is read ONLY into the block-level site rule (lib/signals/site-311.ts) and never printed. Freshness not confirmed. Houston has NO permit feed in this unit: the only fresh permit list is an HTML report that needs a page scraper.',
   },
 ];
@@ -134,10 +146,12 @@ export const COVERAGE_CONTACT_SPECS: Record<string, ContactSpec> = {
     verifiedUrl: M(MIAMIDADE_PERMITS),
     checkedOn: CHECKED,
     fieldStatus: 'assumed',
-    assumedFields: ['CONTRNAME', 'ADDRESS'],
-    site: { addressFields: ['ADDRESS'] },
-    // CONTRNAME can be a sole proprietor's own name [A]: cleanOrgName keeps only an organisation. CONTRNUM is never read.
-    orgs: [{ role: 'contractor', nameFields: ['CONTRNAME'] }],
+    // Round 46: ContractorName is in the layer's own list [O]; PropertyAddress is [A] (see the dataset note).
+    assumedFields: ['PropertyAddress'],
+    site: { addressFields: ['PropertyAddress'] },
+    // ContractorName can be a sole proprietor's own name [A]: the contractor name rule keeps only a business. ContractorNumber (a licence,
+    // which belongs to a person, the qualifier), ContractorPhone and ContractorAddress are never read.
+    orgs: [{ role: 'contractor', nameFields: ['ContractorName'] }],
   },
   'arcgis-tempe-permits': {
     verifiedUrl: M(TEMPE_PERMITS),
@@ -158,6 +172,6 @@ export const COVERAGE_CONTACT_SPECS: Record<string, ContactSpec> = {
 /** Project value columns (candidates: the adapter asks only for those the layer's own field list has). */
 export const COVERAGE_VALUE_FIELDS: Record<string, { fields: string[]; assumed?: string[] }> = {
   'arcgis-arlington-permits': { fields: ['ConstructionValuationDeclared', 'SignConstructionValue'] },
-  'arcgis-miamidade-permits': { fields: ['ESTVALUE'], assumed: ['ESTVALUE'] },
+  'arcgis-miamidade-permits': { fields: ['EstimatedValue'] },
   'arcgis-tempe-permits': { fields: ['EstProjectCost'], assumed: ['EstProjectCost'] },
 };

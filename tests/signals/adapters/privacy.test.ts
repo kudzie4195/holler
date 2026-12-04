@@ -273,10 +273,12 @@ afterAll(() => vi.unstubAllEnvs());
 const KEEP_PASS: Record<string, Record<string, unknown>> = {
   // Round 45: the heat-only HPD source keeps a heat or hot water order only (hpdHeatOnly).
   'socrata-nyc-hpd-heat': { class: 'C', novdescription: '§ 27-2031 ADM CODE PROVIDE HOT WATER AT ALL HOT WATER FIXTURES' },
-  'socrata-txsales-dallas-business': { taxpayer_organizational_type: 'Texas Limited Liability Company', outlet_naics_code: '722511' },
-  'socrata-txsales-houston-business': { taxpayer_organizational_type: 'Texas Limited Liability Company', outlet_naics_code: '722511' },
-  'socrata-tabc-dallas-business': { ownership_type: 'Corporation' },
-  'socrata-tabc-houston-business': { ownership_type: 'Corporation' },
+  'socrata-txsales-dallas-business': { taxpayer_organization_type: 'Texas Limited Liability Company', outlet_naics_code: '722511' },
+  'socrata-txsales-houston-business': { taxpayer_organization_type: 'Texas Limited Liability Company', outlet_naics_code: '722511' },
+  // Round 46: TABC keeps a row only when its trade name passes the business name rule (a person trade name drops the whole row), so the
+  // guard row carries a business trade name; every other name-like column (owner included) still holds a person.
+  'socrata-tabc-dallas-business': { trade_name: 'BAYOU GRILL LLC' },
+  'socrata-tabc-houston-business': { trade_name: 'BAYOU GRILL LLC' },
   'arcgis-miamidade-business': { NEWBUS: 'Y' },
 };
 
