@@ -7,12 +7,14 @@ import { feedbackPostAnswer, signedInMember } from '@/lib/site-feedback/page-rou
 import { feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
 import { submitFeedback } from '@/lib/site-feedback/service';
 import { issueFormToken } from '@/lib/site-feedback/token';
+import { feedbackWords } from '@/lib/site-feedback/words';
 import type { FeedbackError } from '@/lib/site-feedback/model';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Round 49: the site feedback form (HOLLER_FEEDBACK_WIDGET; off, both methods answer 404 like an unknown path).
- *   GET  -> { t }: a signed form time token for the dialog (the /feedback page puts one in its own form).
+ *   GET ?lang=en|es -> { t, member, words }: for the dialog when it opens: a signed form time token, whether the visitor is a signed-in
+ *        member (then no email field, on any page), and the form's words and trade list (so pages do not carry them).
  *   POST application/json (the dialog)            -> { ok: true } or { ok: false, error }.
  *   POST application/x-www-form-urlencoded (the /feedback page, no JavaScript) -> an HTML page: "thank you", or the form again
  *        with the answers kept and the problem named (lib/site-feedback/page-route.ts), in the form's language.
@@ -27,10 +29,12 @@ function notFound(): Response {
 
 const STATUS: Record<string, number> = { empty: 400, email: 400, message: 400, fast: 400, limited: 429, failed: 503 };
 
-export async function GET() {
+export async function GET(req: Request) {
   await connection(); // per request: a fresh token, and the switch read now, never at build
   if (!feedbackWidgetEnabled()) return notFound();
-  return Response.json({ t: issueFormToken(Date.now()) }, { headers: HEADERS });
+  const lang = new URL(req.url).searchParams.get('lang') === 'es' ? 'es' : 'en';
+  const member = !!(await signedInMember());
+  return Response.json({ t: issueFormToken(Date.now()), member, words: feedbackWords(lang) }, { headers: HEADERS });
 }
 
 export async function POST(req: Request) {

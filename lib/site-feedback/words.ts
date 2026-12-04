@@ -68,3 +68,8 @@ export function feedbackWords(lang: Lang): FeedbackWords {
     max: { message: MESSAGE_MAX, other: OTHER_MAX, place: PLACE_MAX, email: EMAIL_MAX },
   };
 }
+
+/** Round 49 (review P2-5): the only words every page carries for the button; the form's words come when the dialog opens. */
+export function feedbackLabels(lang: Lang): { button: string; close: string; loading: string; failed: string } {
+  return { button: t(lang, 'fb.button'), close: t(lang, 'fb.close'), loading: t(lang, 'fb.loading'), failed: t(lang, 'fb.err.failed') };
+}

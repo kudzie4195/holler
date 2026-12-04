@@ -19,8 +19,11 @@ export const PATH_MAX = 200;
 
 /** Seconds a person needs at least between opening the form and sending it. */
 export const MIN_FORM_SECONDS = 3;
-/** A form token older than this is refused (the page was left open for a day). */
-export const MAX_FORM_HOURS = 24;
+/**
+ * A form token older than this is refused (review P2-3: a short window, so one token cannot feed a bot for a day; the per-IP limit stays).
+ * The dialog asks for a fresh token each time it opens, and the no-JavaScript page answers a refused post with the form and a new one.
+ */
+export const MAX_FORM_HOURS = 2;
 
 export type FeedbackError = 'empty' | 'email' | 'message' | 'fast' | 'limited' | 'failed';
 export const FEEDBACK_ERRORS: readonly FeedbackError[] = ['empty', 'email', 'message', 'fast', 'limited', 'failed'];
@@ -43,9 +46,15 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
-/** One line, no control characters, trimmed. */
+/** True when a text has something a person can see: not only spaces, format characters (zero-width, bidi marks) or separators. */
+export function hasVisible(text: string): boolean {
+  return text.replace(/[\p{Cf}\p{Z}\s\p{Cc}]+/gu, '') !== '';
+}
+
+/** One line, no control characters, trimmed; '' when nothing in it is visible. */
 function line(v: unknown, max: number): string {
-  return str(v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const out = str(v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return hasVisible(out) ? out : '';
 }
 
 /** The page the form was sent from: a site path only, never a query string, a fragment or another host. "/" when unusable. */
@@ -85,7 +94,8 @@ export function parseFeedback(
   const place = line(input.place, PLACE_MAX) || null;
   const rawMessage = str(input.message).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, '').trim();
   if (rawMessage.length > MESSAGE_MAX) return { ok: false, error: 'message' };
-  const message = rawMessage || null;
+  // A message of only invisible characters (zero-width, bidi marks, spaces) is no answer (review P2-7).
+  const message = hasVisible(rawMessage) ? rawMessage : null;
   if (!trade && !app && !place && !message) return { ok: false, error: 'empty' };
   let email: string | null = null;
   if (!ctx.userId) {

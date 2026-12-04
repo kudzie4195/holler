@@ -104,6 +104,11 @@ describe('answers', () => {
     const notOther = parseFeedback({ missing_trade: 'roofing', missing_trade_other: 'nope' }, { userId: null });
     expect(notOther.ok && notOther.row.missing_trade_other).toBeNull();
   });
+  it('an answer of only invisible characters (zero-width, bidi marks, spaces) is no answer (review P2-7)', () => {
+    expect(parseFeedback({ message: '\u202e\u200b \u2060\ufeff', place: '\u200b', missing_trade_other: '\u200e' }, { userId: null })).toEqual({ ok: false, error: 'empty' });
+    const r = parseFeedback({ message: '\u200bPools', place: '' }, { userId: null });
+    expect(r.ok && r.row.message).toBe('\u200bPools');
+  });
   it('a message over 1,000 characters is refused, not cut', () => {
     expect(parseFeedback({ message: 'a'.repeat(1001) }, { userId: null })).toEqual({ ok: false, error: 'message' });
     expect(parseFeedback({ message: 'a'.repeat(1000) }, { userId: null }).ok).toBe(true);
@@ -125,8 +130,10 @@ describe('answers', () => {
 });
 
 describe('the time token', () => {
-  it('ok after 3 seconds, fast before, bad when forged, from the future or older than a day', () => {
+  it('ok after 3 seconds, fast before, bad when forged, from the future or older than 2 hours (review P2-3)', () => {
     expect(checkFormToken(tokenAgo(5), T0, 'sekret')).toBe('ok');
+    expect(checkFormToken(tokenAgo(110 * 60), T0, 'sekret')).toBe('ok');
+    expect(checkFormToken(tokenAgo(121 * 60), T0, 'sekret')).toBe('bad');
     expect(checkFormToken(tokenAgo(1), T0, 'sekret')).toBe('fast');
     expect(checkFormToken(tokenAgo(25 * 3600), T0, 'sekret')).toBe('bad');
     expect(checkFormToken(issueFormToken(T0 + 600_000, 'sekret'), T0, 'sekret')).toBe('bad');
@@ -184,15 +191,20 @@ describe('POST /api/site-feedback', () => {
     new Request('https://localholler.com/api/site-feedback', { method: 'POST', body, headers: { 'content-type': type, origin: 'https://localholler.com', host: 'localholler.com', ...headers } });
   it('off: GET and POST are 404 and nothing is written', async () => {
     const { GET, POST } = await route();
-    expect((await GET()).status).toBe(404);
+    expect((await GET(new Request('https://localholler.com/api/site-feedback'))).status).toBe(404);
     expect((await POST(post('{}', 'application/json'))).status).toBe(404);
     expect(h.inserts).toEqual([]);
   });
   it('on: GET gives a token; JSON post stored with user id null', async () => {
     on();
     const { GET, POST } = await route();
-    const t = ((await (await GET()).json()) as { t: string }).t;
-    expect(checkFormToken(t, Date.now() + 5000)).toBe('ok');
+    const got = (await (await GET(new Request('https://localholler.com/api/site-feedback?lang=es'))).json()) as { t: string; member: boolean; words: { lang: string; title: string } };
+    expect(checkFormToken(got.t, Date.now() + 5000)).toBe('ok');
+    expect(got.member).toBe(false);
+    expect(got.words).toMatchObject({ lang: 'es', title: 'Díganos qué necesita' });
+    h.user = { id: OWNER };
+    expect(((await (await GET(new Request('https://localholler.com/api/site-feedback'))).json()) as { member: boolean }).member).toBe(true);
+    h.user = null;
     const res = await POST(post(JSON.stringify({ t: issueFormToken(Date.now() - 10_000), app_choice: 'iphone', page: '/pricing' }), 'application/json'));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
@@ -316,6 +328,30 @@ describe('health line and the yearly wipe', () => {
     report.feedbackLine = 'Feedback: 2 new (top missing trade: HVAC)';
     expect(renderHealthEmail(report).text).toMatch(/- Users emailed: 0\n- Feedback: 2 new \(top missing trade: HVAC\)\n$/);
   });
+  it('the table check asks the REST API table list (a 200, never a failing query) and says no on any doubt', async () => {
+    const { feedbackTableExists } = await import('@/lib/site-feedback/service');
+    const calls: string[] = [];
+    const f = (paths: Record<string, unknown>, ok = true) => (async (url: string) => (calls.push(url), { ok, json: async () => ({ paths }) })) as unknown as typeof fetch;
+    expect(await feedbackTableExists({ url: 'https://x.supabase.co', key: 'k' }, f({ '/': {}, '/holler_signals': {} }))).toBe(false);
+    expect(await feedbackTableExists({ url: 'https://x.supabase.co', key: 'k' }, f({ '/holler_feedback': {} }))).toBe(true);
+    expect(await feedbackTableExists({ url: 'https://x.supabase.co', key: 'k' }, f({ '/holler_feedback': {} }, false))).toBe(false);
+    expect(await feedbackTableExists({ url: '', key: 'k' }, f({ '/holler_feedback': {} }))).toBe(false);
+    expect(calls).toEqual(['https://x.supabase.co/rest/v1/', 'https://x.supabase.co/rest/v1/', 'https://x.supabase.co/rest/v1/']);
+  });
+  it('the wipe is due at 04:xx UTC only, never dry; switch off: only once the table exists (before 0048 nothing is sent)', async () => {
+    const { feedbackPurgeDue } = await import('@/lib/site-feedback/service');
+    let asked = 0;
+    const exists = (v: boolean) => async () => (asked++, v);
+    const at4 = new Date('2026-12-04T04:03:00.000Z');
+    expect(await feedbackPurgeDue({ dry: false, now: new Date('2026-12-04T05:03:00.000Z'), on: true, exists: exists(true) })).toBe(false);
+    expect(await feedbackPurgeDue({ dry: true, now: at4, on: true, exists: exists(true) })).toBe(false);
+    expect(asked).toBe(0);
+    expect(await feedbackPurgeDue({ dry: false, now: at4, on: true, exists: exists(false) })).toBe(true);
+    expect(asked).toBe(0);
+    expect(await feedbackPurgeDue({ dry: false, now: at4, on: false, exists: exists(false) })).toBe(false);
+    expect(await feedbackPurgeDue({ dry: false, now: at4, on: false, exists: exists(true) })).toBe(true);
+    expect(asked).toBe(2);
+  });
   it('wipes email and message older than 365 days and nothing else', async () => {
     const { createAdminClient } = await import('@/lib/supabase/admin');
     expect(await purgeOldFeedback(createAdminClient() as never, new Date(T0))).toBe(true);
@@ -373,17 +409,18 @@ describe('pages and the button', () => {
   });
   it('the button in the server HTML: an in-flow link to the form page (no JavaScript needed, covers nothing); Spanish on /es; none on the form page', async () => {
     const { FeedbackWidget } = await import('@/components/feedback/feedback-widget');
-    const words = { en: feedbackWords('en'), es: feedbackWords('es') };
+    const { feedbackLabels } = await import('@/lib/site-feedback/words');
+    const labels = { en: feedbackLabels('en'), es: feedbackLabels('es') };
     h.path = '/pricing';
-    const en = renderToStaticMarkup(createElement(FeedbackWidget, { words }));
+    const en = renderToStaticMarkup(createElement(FeedbackWidget, { labels }));
     expect(en).toMatch(/^<div class="flex justify-end px-3 py-3 print:hidden"><a href="\/feedback" class="[^"]*">Feedback<\/a><\/div>$/);
     expect(en).not.toContain('fixed');
     h.path = '/es/check';
-    const es = renderToStaticMarkup(createElement(FeedbackWidget, { words }));
+    const es = renderToStaticMarkup(createElement(FeedbackWidget, { labels }));
     expect(es).toContain('href="/es/feedback"');
     expect(es).toContain('>Comentarios</a>');
     h.path = '/feedback';
-    expect(renderToStaticMarkup(createElement(FeedbackWidget, { words }))).toBe('');
+    expect(renderToStaticMarkup(createElement(FeedbackWidget, { labels }))).toBe('');
   });
   it('the dialog form: every field, no email field in the member app', async () => {
     const { FeedbackFields } = await import('@/components/feedback/feedback-fields');

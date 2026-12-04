@@ -17,7 +17,17 @@ import { FeedbackFields } from './feedback-fields';
  * not clickable, out of the tab order) whenever a link, button or form control is under it, so it never covers a call to action; it
  * comes back as soon as the page scrolls clear. A spacer of its height closes the page, so at the very bottom nothing is under it. The
  * site has no bottom navigation bar. Not shown on the form pages themselves.
+ *
+ * Payload (review P2-5): the page carries only the button's few words in each language (FeedbackLabels). The form's words, the trade list,
+ * a fresh time token and whether the visitor is a signed-in member (review P2-4: no email field for a member on any page) come from
+ * GET /api/site-feedback when the dialog opens.
  */
+export interface FeedbackLabels {
+  button: string;
+  close: string;
+  loading: string;
+  failed: string;
+}
 type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; error: FeedbackError };
 
 const ERRORS: readonly FeedbackError[] = ['empty', 'email', 'message', 'fast', 'limited', 'failed'];
@@ -45,11 +55,13 @@ function coversControl(btn: HTMLElement): boolean {
   return false;
 }
 
-export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: FeedbackWords } }) {
+type Loaded = { t: string; member: boolean; words: FeedbackWords } | 'loading' | 'failed';
+
+export function FeedbackWidget({ labels }: { labels: { en: FeedbackLabels; es: FeedbackLabels } }) {
   const pathname = usePathname() ?? '/';
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<State>({ kind: 'idle' });
-  const [token, setToken] = useState<string | null>(null);
+  const [form, setForm] = useState<Loaded>('loading');
   // The member app writes the member's language on <html> before the first paint (components/app-header.tsx AppLangScript).
   const docLang = useSyncExternalStore(noSubscribe, () => document.documentElement.lang, () => '');
   // False in the server HTML and before hydration: the in-flow link. True in the browser: the fixed button.
@@ -82,8 +94,8 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
 
   if (pathname === '/feedback' || pathname === '/es/feedback') return null;
   const es = pathname === '/es' || pathname.startsWith('/es/') || (pathname.startsWith('/app') && docLang === 'es');
-  const w = es ? words.es : words.en;
-  const member = pathname === '/app' || pathname.startsWith('/app/');
+  const lang = es ? 'es' : 'en';
+  const l = es ? labels.es : labels.en;
   const href = es ? '/es/feedback' : '/feedback';
 
   async function open(e: MouseEvent<HTMLAnchorElement>) {
@@ -91,14 +103,14 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
     if (!d || typeof d.showModal !== 'function') return; // no dialog support: follow the link to the form page
     e.preventDefault();
     setState({ kind: 'idle' });
-    setToken(null);
+    setForm('loading');
     d.showModal();
     try {
-      const res = await fetch('/api/site-feedback', { cache: 'no-store' });
-      const body = (await res.json()) as { t?: unknown };
-      setToken(typeof body.t === 'string' ? body.t : null);
+      const res = await fetch(`/api/site-feedback?lang=${lang}`, { cache: 'no-store' });
+      const body = (await res.json()) as { t?: unknown; member?: unknown; words?: FeedbackWords };
+      setForm(typeof body.t === 'string' && body.words && typeof body.words.title === 'string' ? { t: body.t, member: body.member === true, words: body.words } : 'failed');
     } catch {
-      setToken(null);
+      setForm('failed');
     }
   }
 
@@ -124,7 +136,7 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
     return (
       <div className="flex justify-end px-3 py-3 print:hidden">
         <a href={href} className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:border-ink">
-          {w.button}
+          {l.button}
         </a>
       </div>
     );
@@ -142,39 +154,47 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
         data-covering={covering ? 'true' : undefined}
         className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-lift transition-opacity duration-150 hover:border-ink print:hidden ${covering ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
       >
-        {w.button}
+        {l.button}
       </a>
       <dialog
         ref={dialog}
         aria-labelledby="fb-dialog-h"
-        lang={w.lang}
+        lang={lang}
         className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40 sm:m-auto sm:max-w-lg sm:rounded-card"
       >
         <div className="p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <h2 id="fb-dialog-h" className="text-2xl text-ink">
-              {w.title}
+              {typeof form === 'object' ? form.words.title : l.button}
             </h2>
             <button type="button" onClick={() => dialog.current?.close()} className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
-              {w.close}
+              {l.close}
             </button>
           </div>
-          {state.kind === 'sent' ? (
+          {form === 'loading' ? (
+            <p role="status" className="mt-4 text-muted">
+              {l.loading}
+            </p>
+          ) : form === 'failed' ? (
+            <p role="alert" className="mt-4 text-danger">
+              {l.failed}
+            </p>
+          ) : state.kind === 'sent' ? (
             <p role="status" className="mt-4 text-ink">
-              {w.thanks}
+              {form.words.thanks}
             </p>
           ) : (
             <form onSubmit={submit} className="relative mt-3 flex flex-col gap-5" noValidate>
-              <p className="text-muted">{w.intro}</p>
-              <FeedbackFields words={w} member={member} idPrefix="fbd" page={pathname} token={token} />
+              <p className="text-muted">{form.words.intro}</p>
+              <FeedbackFields words={form.words} member={form.member} idPrefix="fbd" page={pathname} token={form.t} />
               {state.kind === 'error' ? (
                 <p role="alert" className="text-sm font-medium text-danger">
-                  {w.errors[state.error]}
+                  {form.words.errors[state.error]}
                 </p>
               ) : null}
               <div>
                 <button type="submit" disabled={state.kind === 'sending'} className={buttonClasses({ variant: 'primary', size: 'md' })}>
-                  {state.kind === 'sending' ? w.sending : w.send}
+                  {state.kind === 'sending' ? form.words.sending : form.words.send}
                 </button>
               </div>
             </form>

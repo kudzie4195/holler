@@ -6,7 +6,7 @@ import { FROM_MONTHLY } from '@/lib/plan/price-copy';
 import { siteLd } from '@/lib/seo/jsonld';
 import { jsonLdString } from '@/lib/seo/serialize';
 import { feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
-import { feedbackWords } from '@/lib/site-feedback/words';
+import { feedbackLabels } from '@/lib/site-feedback/words';
 import './globals.css';
 
 const description =
@@ -64,7 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Analytics />
         {children}
         {/* Round 49 (HOLLER_FEEDBACK_WIDGET): the "Feedback" button on every page and in the member app. Off: nothing here. */}
-        {feedbackWidgetEnabled() ? <FeedbackWidget words={{ en: feedbackWords('en'), es: feedbackWords('es') }} /> : null}
+        {feedbackWidgetEnabled() ? <FeedbackWidget labels={{ en: feedbackLabels('en'), es: feedbackLabels('es') }} /> : null}
       </body>
     </html>
   );

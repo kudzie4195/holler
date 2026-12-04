@@ -55,7 +55,7 @@ export const EN_SHOWCASE = {
   // ---- the feedback form ----
   'fb.button': 'Feedback',
   'fb.title': 'Tell us what you need',
-  'fb.intro': 'Every question is optional. Answer one or all of them.',
+  'fb.intro': 'Every question is optional, but answer at least one besides your email.',
   'fb.trade': 'Which trade or service are you missing?',
   'fb.trade_none': 'Pick one',
   'fb.trade_other': 'Other',
@@ -75,6 +75,7 @@ export const EN_SHOWCASE = {
   'fb.send': 'Send feedback',
   'fb.sending': 'Sending...',
   'fb.back': 'Back to the page you were on',
+  'fb.loading': 'Loading the form...',
   'fb.close': 'Close',
   'fb.thanks': 'Thank you. We read every answer.',
   'fb.err.empty': 'Answer at least one question first.',

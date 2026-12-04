@@ -164,9 +164,42 @@ export async function loadFeedbackLine(db: AnyDb, now: Date): Promise<string> {
 }
 
 /**
+ * Does holler_feedback exist yet (migration 0048)? Asked of the REST API's own table list (the OpenAPI description at /rest/v1/, a plain
+ * 200 either way), so the daily wipe never sends a query that fails, and logs nothing, before 0048 is run (review P2-6). False on any
+ * failure or missing configuration.
+ */
+export async function feedbackTableExists(
+  cfg: { url?: string; key?: string } = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY },
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  if (!cfg.url || !cfg.key) return false;
+  try {
+    const res = await fetchImpl(`${cfg.url.replace(/\/$/, '')}/rest/v1/`, {
+      headers: { apikey: cfg.key, authorization: `Bearer ${cfg.key}`, accept: 'application/openapi+json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return false;
+    const body = (await res.json()) as { paths?: Record<string, unknown>; definitions?: Record<string, unknown> };
+    return !!(body.paths && `/${FEEDBACK_TABLE}` in body.paths) || !!(body.definitions && FEEDBACK_TABLE in body.definitions);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Is the daily wipe due in this lifecycle run? The 04:xx UTC run, never a dry one; while the switch is on the table exists (0048 is its
+ * first step), while it is off only once feedbackTableExists says so. `exists` is called only when it decides.
+ */
+export async function feedbackPurgeDue(o: { dry: boolean; now: Date; on: boolean; exists: () => Promise<boolean> }): Promise<boolean> {
+  if (o.dry || o.now.getUTCHours() !== 4) return false;
+  return o.on || (await o.exists());
+}
+
+/**
  * Housekeeping: email and message wiped from answers older than FEEDBACK_RETENTION_DAYS (the rest of the row, with no email and no free
- * text, stays for the counts). Run once a day by the lifecycle cron whatever the switch says, as the /check log prune is. True when the
- * update ran; before migration 0048 it fails and is ignored.
+ * text, stays for the counts). Run once a day by the lifecycle cron whatever the switch says, as the /check log prune is, but only once
+ * feedbackTableExists says the table is there (before 0048: a no-op, no failing query). True when the update ran.
  */
 export async function purgeOldFeedback(db: AnyDb, now: Date = new Date(), days: number = FEEDBACK_RETENTION_DAYS): Promise<boolean> {
   try {
