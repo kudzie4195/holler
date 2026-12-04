@@ -1,0 +1,9 @@
+<html lang="en">
+<head>
+<link rel="preload" href="file:///home/claude/wt/r49-showcase/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin="anonymous"/>
+</head>
+<body class="bg-background text-ink antialiased">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Holler","url":"http://localhost:3000","@id":"http://localhost:3000/#organization","legalName":"ColorLabPro, Inc.","logo":"http://localhost:3000/icon.svg","address":{"@type":"PostalAddress","streetAddress":"2535 Dallas Highway SW STE B #1036","addressLocality":"Marietta","addressRegion":"GA","postalCode":"30064","addressCountry":"US"}},{"@type":"WebSite","@id":"http://localhost:3000/#website","name":"Holler","url":"http://localhost:3000","inLanguage":"en-US","publisher":{"@id":"http://localhost:3000/#organization"}}]}</script>
+<p>child</p>
+</body>
+</html>

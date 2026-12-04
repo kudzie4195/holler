@@ -1,0 +1,32 @@
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-signal focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink" data-es="Saltar al contenido">Skip to content</a>
+<header class="sticky top-0 z-40 border-b border-line bg-background/90 backdrop-blur print:hidden">
+<div class="mx-auto w-full max-w-[1200px] px-6 flex h-16 items-center justify-between gap-2">
+<a class="inline-flex shrink-0 items-center gap-2.5 max-[479px]:[&amp;&gt;span]:hidden min-h-11" aria-label="Holler home" href="/app">
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.75rem">Holler</span>
+</a>
+<nav aria-label="App" class="flex items-center gap-0.5 sm:gap-1" data-es-label="Aplicación">
+<a aria-current="page" data-es="Coincidencias" class="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium min-[400px]:px-3 bg-sand text-ink underline decoration-2 underline-offset-[6px]" href="/app">Matches</a>
+<a data-es="Listas" class="hidden min-[375px]:inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium min-[400px]:px-3 text-muted hover:bg-sand hover:text-ink" href="/app/lists">Lists</a>
+<a data-es="Ajustes" class="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium min-[400px]:px-3 text-muted hover:bg-sand hover:text-ink" href="/app/settings">Settings</a>
+<form action="/api/auth/signout" method="post">
+<button type="submit" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9  text-muted max-[399px]:px-2.5" data-es="Salir" data-es-label="Cerrar sesión">Sign out</button>
+</form>
+</nav>
+</div>
+</header>
+<script type="text/javascript">(function(){try{var r=/(?:^|;\s*)holler_lang=es(?:;|$)/,d=document;if(!r.test(d.cookie))return;d.documentElement.lang="es";d.querySelectorAll("[data-es]").forEach(function(e){e.textContent=e.getAttribute("data-es")});d.querySelectorAll("[data-es-label]").forEach(function(e){e.setAttribute("aria-label",e.getAttribute("data-es-label"))});var l=d.querySelector('header a[aria-label="Holler home"]');if(l)l.setAttribute("aria-label","Holler, inicio");var m={"/app":"Sus coincidencias | Holler","/app/settings":"Configuración | Holler","/app/lists":"Listas | Holler","/app/lists/storm":"Lista de tormenta | Holler","/app/lists/area":"Lista del vecindario | Holler","/app/lists/door-hanger":"Colgante de puerta | Holler"},p=location.pathname,w=m[p];if(w){d.title=w;var o=new MutationObserver(function(){if(!r.test(d.cookie)){o.disconnect();return}if(location.pathname===p&&d.title!==w)d.title=w});o.observe(d.head,{childList:true,characterData:true,subtree:true});setTimeout(function(){o.disconnect()},15000)}}catch(e){}})()</script>
+<main id="main" class="mx-auto w-full max-w-[1200px] px-6 flex-1 pb-20 pt-8 print:p-0">
+<div class="max-w-3xl">
+<p>child</p>
+</div>
+</main>

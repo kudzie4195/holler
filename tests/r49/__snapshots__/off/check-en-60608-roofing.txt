@@ -1,0 +1,118 @@
+<div>
+<div class="on-light rounded-card border border-line bg-surface p-5 shadow-lift sm:p-6">
+<div class="@container">
+<form noValidate="" class="grid grid-cols-1 gap-4 @sm:grid-cols-[8rem_minmax(0,1fr)] @3xl:grid-cols-[8rem_minmax(0,1fr)_auto] @3xl:items-start" action="/check" method="get">
+<div class="min-w-0">
+<div class="flex flex-col gap-1.5">
+<label for="check-zip" class="text-sm font-semibold text-ink">ZIP code</label>
+<input id="check-zip" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " inputMode="numeric" autoComplete="postal-code" maxLength="10" placeholder="30030" name="zip" value="60608"/>
+</div>
+</div>
+<div class="min-w-0">
+<div class="flex flex-col gap-1.5">
+<label for="check-trade" class="text-sm font-semibold text-ink">What you do</label>
+<select id="check-trade" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " name="trade">
+<option value="">Pick a trade</option>
+<optgroup label="Home and property">
+<option value="roofing" selected="">Roofing</option>
+<option value="hvac">Heating and air (HVAC)</option>
+<option value="plumbing">Plumbing</option>
+<option value="electrical">Electrical</option>
+<option value="landscaping">Landscaping</option>
+<option value="lawn-care">Lawn care</option>
+<option value="pest-control">Pest control</option>
+<option value="pressure-washing">Pressure washing</option>
+<option value="cleaning">House cleaning</option>
+<option value="general-contractor">General contractor</option>
+<option value="painting">Painting</option>
+<option value="pool-spa">Pool and spa</option>
+<option value="solar">Solar</option>
+<option value="junk-removal">Junk removal and hauling</option>
+<option value="fencing">Fencing</option>
+<option value="concrete-paving">Concrete and paving</option>
+<option value="windows-doors">Windows and doors</option>
+<option value="siding-gutters">Siding and gutters</option>
+<option value="flooring">Flooring</option>
+<option value="handyman">Handyman</option>
+</optgroup>
+<optgroup label="Storm and disaster">
+<option value="tree-service">Tree service</option>
+<option value="snow-removal">Snow removal</option>
+<option value="restoration">Water, fire and storm restoration</option>
+<option value="public-adjuster">Public adjuster</option>
+</optgroup>
+<optgroup label="Auto">
+<option value="auto-glass">Auto glass</option>
+<option value="auto-body">Auto body and dent repair</option>
+<option value="towing">Towing and roadside</option>
+<option value="auto-repair">Auto repair</option>
+</optgroup>
+<optgroup label="Business services">
+<option value="insurance">Insurance</option>
+<option value="janitorial-commercial">Commercial cleaning</option>
+<option value="security">Security</option>
+<option value="signs-printing">Signs and printing</option>
+</optgroup>
+<optgroup label="Food and events">
+<option value="food-truck">Food truck</option>
+<option value="catering">Catering</option>
+<option value="event-services">Event services</option>
+</optgroup>
+<optgroup label="Other services">
+<option value="moving">Moving</option>
+<option value="real-estate">Real estate</option>
+<option value="rideshare-delivery">Rideshare and delivery driving</option>
+</optgroup>
+</select>
+</div>
+</div>
+<div class="@sm:col-span-2 @3xl:col-span-1 @3xl:pt-[1.625rem]">
+<button type="submit" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-brand text-on-brand hover:bg-brand-raised active:bg-brand-deep min-h-11 px-5 text-base w-full @sm:w-auto">See what happened near you</button>
+</div>
+</form>
+</div>
+</div>
+<section aria-labelledby="check-heading" class="mt-10">
+<h2 id="check-heading" class="text-3xl text-ink md:text-4xl">Holler is watching near Chicago, IL for roofing work</h2>
+<p class="mt-3 max-w-2xl text-muted">In the records Holler has read so far, nothing within 25 miles of Chicago, IL matched roofing in the last 30 days. Holler checked 7 hr ago.</p>
+<div class="mt-6">
+<div class="mb-8 max-w-2xl rounded-card border-2 border-ink bg-surface p-5" data-testid="check-verdict" data-verdict="limited">
+<p class="font-display text-3xl text-ink">Too early to say here.</p>
+<p class="mt-2 text-lg text-ink" data-testid="check-verdict-count">Recently, no alerts would have been emailed to a roofing business within 25 miles of 60608.</p>
+</div>
+</div>
+<div class="mt-4 max-w-2xl rounded-card border border-line bg-surface p-4 text-muted">
+<p>Few roofing records near here so far, and some weeks bring none. The trial is free and needs no card, so you can judge it before you pay.</p>
+<p class="mt-2">Storm alerts for roofing arrive when a storm hits near you. Between storms there may be few or no alerts.</p>
+</div>
+<div class="mt-4 max-w-2xl empty:hidden">
+</div>
+<div class="mt-8">
+<h3 class="text-xl text-ink">What Holler watches for this trade near you</h3>
+<ul class="mt-3 border-t-2 border-ink">
+<li class="border-b border-line py-3 text-ink">weather warnings from the National Weather Service</li>
+<li class="border-b border-line py-3 text-ink">hail, wind and tornado reports</li>
+<li class="border-b border-line py-3 text-ink">FEMA disaster declarations</li>
+<li class="border-b border-line py-3 text-ink">new building permits</li>
+<li class="border-b border-line py-3 text-ink">code violations</li>
+</ul>
+<p class="mt-4 text-muted">Some weeks are quiet, and some cities publish more than others. Holler checks each public source on its own schedule, every 15 minutes to 12 hours, and emails you at most once an hour. An alert can arrive a little after the event.</p>
+</div>
+<div class="mt-10" data-testid="check-reads">
+<h3 class="text-xl text-ink">What Holler reads near you</h3>
+<ul class="mt-3 border-t-2 border-ink">
+<li class="border-b border-line py-3 text-ink">Chicago open data: building permits</li>
+<li class="border-b border-line py-3 text-ink">Chicago open data: 311 requests</li>
+<li class="border-b border-line py-3 text-ink">Chicago open data: food inspections</li>
+<li class="border-b border-line py-3 text-ink">Chicago open data: code violations</li>
+<li class="border-b border-line py-3 text-ink">Chicago open data: new business licenses</li>
+<li class="border-b border-line py-3 text-ink">Chicago open data: special event permits</li>
+</ul>
+<p class="mt-3 text-muted">Local public feeds based within 25 miles of 60608. Weather alerts and storm reports are read for the whole country.</p>
+</div>
+<div class="on-brand mt-10 rounded-card bg-brand px-6 py-8 md:px-8">
+<a class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-signal text-ink hover:bg-signal-hover min-h-12 px-6 text-base  max-w-full whitespace-normal! py-3 text-center" href="/signup?city=chicago-il">Start your 30-day free trial, no card</a>
+<p class="mt-3 text-sm text-on-brand-muted">Then from $7.99 a month or $79.99 a year. Holler never posts for you.</p>
+</div>
+</section>
+</div>

@@ -1,0 +1,145 @@
+<div>
+<div class="on-light rounded-card border border-line bg-surface p-5 shadow-lift sm:p-6">
+<div class="@container">
+<form noValidate="" class="grid grid-cols-1 gap-4 @sm:grid-cols-[8rem_minmax(0,1fr)] @3xl:grid-cols-[8rem_minmax(0,1fr)_auto] @3xl:items-start" action="/es/check" method="get">
+<div class="min-w-0">
+<div class="flex flex-col gap-1.5">
+<label for="check-zip" class="text-sm font-semibold text-ink">Código postal (ZIP)</label>
+<input id="check-zip" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " inputMode="numeric" autoComplete="postal-code" maxLength="10" placeholder="30030" name="zip" value="60608"/>
+</div>
+</div>
+<div class="min-w-0">
+<div class="flex flex-col gap-1.5">
+<label for="check-trade" class="text-sm font-semibold text-ink">Lo que usted hace</label>
+<select id="check-trade" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " name="trade">
+<option value="">Elija un oficio</option>
+<optgroup label="Casa y propiedad">
+<option value="roofing">Techos</option>
+<option value="hvac">Calefacción y aire acondicionado (HVAC)</option>
+<option value="plumbing" selected="">Plomería</option>
+<option value="electrical">Electricidad</option>
+<option value="landscaping">Jardinería y paisajismo</option>
+<option value="lawn-care">Cuidado del césped</option>
+<option value="pest-control">Control de plagas</option>
+<option value="pressure-washing">Lavado a presión</option>
+<option value="cleaning">Limpieza de casas</option>
+<option value="general-contractor">Contratista general</option>
+<option value="painting">Pintura</option>
+<option value="pool-spa">Piscinas y spas</option>
+<option value="solar">Energía solar</option>
+<option value="junk-removal">Acarreo y remoción de desechos</option>
+<option value="fencing">Cercas</option>
+<option value="concrete-paving">Concreto y pavimentación</option>
+<option value="windows-doors">Ventanas y puertas</option>
+<option value="siding-gutters">Revestimiento y canaletas</option>
+<option value="flooring">Pisos</option>
+<option value="handyman">Arreglos y reparaciones (handyman)</option>
+</optgroup>
+<optgroup label="Tormentas y desastres">
+<option value="tree-service">Servicio de árboles</option>
+<option value="snow-removal">Remoción de nieve</option>
+<option value="restoration">Restauración por agua, fuego y tormentas</option>
+<option value="public-adjuster">Ajustador público de reclamos</option>
+</optgroup>
+<optgroup label="Autos">
+<option value="auto-glass">Vidrios de auto</option>
+<option value="auto-body">Carrocería y reparación de abolladuras</option>
+<option value="towing">Grúa y auxilio vial</option>
+<option value="auto-repair">Reparación de autos</option>
+</optgroup>
+<optgroup label="Servicios para negocios">
+<option value="insurance">Seguros</option>
+<option value="janitorial-commercial">Limpieza comercial</option>
+<option value="security">Seguridad</option>
+<option value="signs-printing">Letreros e impresión</option>
+</optgroup>
+<optgroup label="Comida y eventos">
+<option value="food-truck">Camión de comida</option>
+<option value="catering">Banquetes (catering)</option>
+<option value="event-services">Servicios para eventos</option>
+</optgroup>
+<optgroup label="Otros servicios">
+<option value="moving">Mudanzas</option>
+<option value="real-estate">Bienes raíces</option>
+<option value="rideshare-delivery">Viajes compartidos y entregas</option>
+</optgroup>
+</select>
+</div>
+</div>
+<div class="@sm:col-span-2 @3xl:col-span-1 @3xl:pt-[1.625rem]">
+<button type="submit" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-brand text-on-brand hover:bg-brand-raised active:bg-brand-deep min-h-11 px-5 text-base w-full @sm:w-auto">Ver qué pasó cerca de usted</button>
+</div>
+</form>
+</div>
+</div>
+<section aria-labelledby="_R_" class="mt-10">
+<p class="font-mono text-sm uppercase tracking-[0.06em] text-brand-text">Próximamente en su zona</p>
+<h2 id="_R_" class="mt-2 text-3xl text-ink md:text-4xl">Todavía no hay suficiente trabajo de plomería cerca de Chicago, IL.</h2>
+<p class="mt-2 max-w-2xl text-muted">Deje su correo y le avisaremos cuando lo haya.</p>
+<p class="mt-2 max-w-2xl text-muted">Holler todavía no acepta inscripciones para plomería: no ha encontrado suficiente de este trabajo en las ciudades que midió. Elija otro oficio arriba, o deje su correo y le avisaremos cuando se abra.</p>
+<div class="mt-6 border-t-2 border-ink pt-5">
+<form noValidate="" class="max-w-3xl">
+<div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+<div class="flex flex-col gap-1.5">
+<label for="waitlist-email" class="text-sm font-semibold text-ink">Su correo</label>
+<input id="waitlist-email" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " type="email" autoComplete="email" inputMode="email" required="" maxLength="254" name="email"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label for="waitlist-trade" class="text-sm font-semibold text-ink">Su oficio</label>
+<select id="waitlist-trade" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " name="trade">
+<optgroup label="Casa y propiedad">
+<option value="hvac">Calefacción y aire acondicionado (HVAC)</option>
+<option value="plumbing" selected="">Plomería</option>
+<option value="electrical">Electricidad</option>
+<option value="pest-control">Control de plagas</option>
+<option value="cleaning">Limpieza de casas y lavado a presión</option>
+<option value="pool-spa">Piscinas y spas</option>
+<option value="solar">Energía solar</option>
+<option value="locksmith">Cerrajería</option>
+<option value="concrete-paving">Concreto y pavimentación</option>
+<option value="flooring">Pisos</option>
+</optgroup>
+<optgroup label="Tormentas y desastres">
+<option value="public-adjuster">Ajustador público de reclamos</option>
+</optgroup>
+<optgroup label="Autos">
+<option value="towing">Grúa y auxilio vial</option>
+<option value="auto-repair">Reparación de autos</option>
+</optgroup>
+<optgroup label="Servicios para negocios">
+<option value="insurance">Seguros</option>
+<option value="janitorial-commercial">Limpieza comercial</option>
+<option value="security">Seguridad</option>
+<option value="signs-printing">Letreros e impresión</option>
+<option value="business-services">Contabilidad, nómina y configuración de TI</option>
+</optgroup>
+<optgroup label="Comida y eventos">
+<option value="food-truck">Camión de comida</option>
+<option value="catering">Banquetes (catering)</option>
+<option value="event-services">Servicios para eventos</option>
+</optgroup>
+<optgroup label="Otros servicios">
+<option value="moving">Mudanzas</option>
+<option value="real-estate">Bienes raíces</option>
+<option value="rideshare-delivery">Viajes compartidos y entregas</option>
+<option value="childcare">Cuidado de niños</option>
+<option value="beauty">Cabello y belleza</option>
+</optgroup>
+</select>
+</div>
+</div>
+<div aria-hidden="true" class="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+<label for="waitlist-leave-blank">Leave this empty</label>
+<input id="waitlist-leave-blank" type="text" tabindex="-1" autoComplete="off" name="leave_blank" value=""/>
+</div>
+<p class="mt-3 font-mono text-xs uppercase tracking-[0.06em] text-muted">ZIP 60608</p>
+<div class="mt-4">
+<button type="submit" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-brand text-on-brand hover:bg-brand-raised active:bg-brand-deep min-h-12 px-6 text-base  w-full sm:w-auto">Avísenme cuando la cubra</button>
+</div>
+<p class="mt-3 max-w-2xl text-sm text-muted">Le enviamos un correo para confirmar su dirección, y después la usamos únicamente para avisarle cuando esta zona tenga cobertura. Nunca la vendemos.</p>
+<p id="_R_" role="status" class="mt-2 min-h-6 text-sm text-danger">
+</p>
+</form>
+</div>
+</section>
+</div>
