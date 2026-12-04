@@ -26,7 +26,7 @@ vi.mock('@/lib/check/load', () => ({
   })),
 }));
 type HitAnswer = 'allowed' | 'limited' | 'error';
-const hitMock = vi.fn(async (limits: { key: string; max: number; windowSeconds: number }[]): Promise<HitAnswer> => (limits.length ? 'allowed' : 'allowed'));
+const hitMock = vi.fn<(limits: { key: string; max: number; windowSeconds: number }[]) => Promise<HitAnswer>>(async () => 'allowed');
 vi.mock('@/lib/auth/ratelimit', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth/ratelimit')>()),
   hit: (limits: { key: string; max: number; windowSeconds: number }[]) => hitMock(limits),
