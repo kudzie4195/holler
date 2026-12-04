@@ -132,12 +132,20 @@ export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<Owne
     .update({ route_state: 'closing', route_done_at: now.toISOString() })
     .eq('id', id)
     .eq('route_state', 'queued')
-    // Not if the expiry step already settled it (review D1-P2-4): the resident was told then.
+    // Not once it ran out: the expiry step owns it from then on (it may be sending at this moment). Not if expiry ever tried or settled
+    // it (review D1-P2-4, D2-P2-2): the resident was told then.
+    .gt('expires_at', now.toISOString())
+    .eq('route_notify_attempts', 0)
     .is('route_notified_at', null)
     .select(QUEUE_COLUMNS);
   if (cErr) return FAILED;
   const r = ((won ?? []) as QueueRow[])[0];
-  if (!r) return NOT_FOUND;
+  if (!r) {
+    const { data: cur } = await deps.db.from('holler_requests').select('route_state, expires_at, route_notify_attempts, route_notified_at').eq('id', id).maybeSingle();
+    const c = cur as { route_state: string | null; expires_at: string | null; route_notify_attempts: number | null; route_notified_at: string | null } | null;
+    const ranOut = !!c && ((!!c.expires_at && Date.parse(c.expires_at) <= now.getTime()) || (c.route_notify_attempts ?? 0) > 0 || !!c.route_notified_at);
+    return ranOut ? { ok: false, error: 'This request already ran out. Holler emails the resident itself; nothing was sent.' } : NOT_FOUND;
+  }
   const finish = (state: 'no_match' | 'queued') =>
     deps.db.from('holler_requests').update(state === 'no_match' ? { route_state: 'no_match', route_done_at: now.toISOString() } : { route_state: 'queued', route_done_at: null }).eq('id', r.id).eq('route_state', 'closing');
 
@@ -148,7 +156,12 @@ export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<Owne
     const mail = renderNoMatch({ lang, tradeLabel: tradeLabelIn(lang, r.trade), place, requestUrl: `${deps.siteUrl}${lang === 'es' ? '/es/request' : '/request'}` });
     const sent = await deps.send({ to: r.email, subject: mail.subject, html: mail.html, text: mail.text }).catch(() => false);
     if (!sent) {
-      await finish('queued');
+      const { error: qErr } = await finish('queued');
+      if (qErr) {
+        // Left in 'closing' with no email sent: the expiry cleanup would close it without telling the resident (review D2-P2-4).
+        console.error('[requests] close as no match: email not sent AND the request could not be put back in the queue', qErr.code ?? 'unknown');
+        return { ok: false, error: 'Email not sent, and the request could not be put back in the queue. Check it before it is closed.' };
+      }
       return { ok: false, error: 'Email not sent. The request is unchanged and back in the queue. Try again.' };
     }
     emailed = true;
@@ -176,6 +189,9 @@ export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<Owne
  * table cannot confirm a guessed address. Only this is stored, never the address. The opt-out table stores the same value, so the key
  * must never be rotated (review D1-P2-3).
  */
+/** HOLLER_OPTOUT_SECRET shorter than this is refused (review D2-P2-4). */
+export const OPTOUT_SECRET_MIN = 32;
+
 export function inviteEmailHash(email: string, secret: string): string {
   if (!secret) throw new Error('missing secret');
   return createHmac('sha256', secret).update(`holler-request:invite-email:v1:${email.trim().toLowerCase()}`).digest('hex');
@@ -200,7 +216,7 @@ export async function inviteBusiness(
 ): Promise<OwnerResult> {
   if (!deps.invites) return { ok: false, error: 'Invites are off (HOLLER_REQUEST_INVITES).' };
   // Fail closed: without its own key the opt-out list cannot be checked, so nothing is sent (review D1-P2-3).
-  if (!deps.optoutSecret) return { ok: false, error: 'Invites need HOLLER_OPTOUT_SECRET. Set it once and never change it.' };
+  if (!deps.optoutSecret || deps.optoutSecret.length < OPTOUT_SECRET_MIN) return { ok: false, error: `Invites need HOLLER_OPTOUT_SECRET, at least ${OPTOUT_SECRET_MIN} characters. Set it once and never change it.` };
   if (!deps.secret) return FAILED;
   if (input.confirmed !== true) return { ok: false, error: 'Tick the box to confirm before sending.' };
   const parsed = inviteSchema.safeParse({ email: input.email, name: input.name, place: typeof input.place === 'string' ? input.place : '', lang: parseLang(input.lang) });

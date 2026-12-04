@@ -11,7 +11,7 @@ import { RESIDENT, SECRET, T0, VALID, harness, profile, tokenIn, type Harness } 
 
 vi.mock('server-only', () => ({}));
 
-const OPT = 'optout-secret-for-tests';
+const OPT = 'optout-secret-for-tests-0123456789abcdef';
 
 const DAY = 86_400_000;
 beforeEach(() => {
@@ -155,6 +155,7 @@ describe('the owner queue (unit 2)', () => {
     const h = harness({ holler_profiles: [] });
     on(h);
     const { row } = await live(h);
+    row.route_notify_attempts = 0; // the column's database default (migration 0047)
     return { h, row };
   }
 

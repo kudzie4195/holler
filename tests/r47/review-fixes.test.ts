@@ -11,7 +11,7 @@ import { RESIDENT, SECRET, SITE, T0, VALID, harness, tokenIn, type Harness } fro
 
 vi.mock('server-only', () => ({}));
 
-const OPT = 'optout-secret-for-tests';
+const OPT = 'optout-secret-for-tests-0123456789abcdef';
 vi.mock('next/cache', () => ({ revalidateTag: () => {} }));
 
 const DAY = 86_400_000;
@@ -295,11 +295,43 @@ describe('Delta 1: the expiry step is bounded, claims late and races safely', ()
     expect(claimedUnsent).toHaveLength(0);
   });
 
-  it('a send that hangs is cut off by the per-send timeout and counted as failed', async () => {
+  it('a send that hangs is cut off, treated as unknown (it may have gone out): settled, never retried, logged', async () => {
     const { h, row } = await queued();
     const slow = { ...routed(h, AFTER), send: () => new Promise<boolean>(() => {}) };
     expect(await runRoutedExpiry(slow, { sendTimeoutMs: 5 })).toMatchObject({ notified: 0, failed: 1 });
     expect(row.email).toBe(RESIDENT);
+    expect(row.route_notified_at).toBe(AFTER.toISOString());
+    expect(logs.join('\n')).toContain('timed out; not retried');
+    const before = h.sent.length;
+    expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + DAY)))).toMatchObject({ notified: 0, failed: 0 });
+    expect(h.sent.length).toBe(before);
+  });
+
+  it('D2-P2-1: the email went out but the wipe write failed: settled on its own, never sent again', async () => {
+    const { h, row } = await queued();
+    let updates = 0;
+    const orig = h.db.from.bind(h.db);
+    h.db.from = ((t: string) => {
+      const b = orig(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (t === 'holler_requests') {
+        const u = b.update.bind(b);
+        b.update = (patch: unknown) => {
+          updates += 1;
+          // 1: the claim, 2: the wipe (fails), 3: the stamp alone.
+          if (updates === 2) h.db.failOn['holler_requests.update'] = 'boom';
+          else delete h.db.failOn['holler_requests.update'];
+          return u(patch);
+        };
+      }
+      return b;
+    }) as never;
+    const before = h.sent.length;
+    expect(await runRoutedExpiry(routed(h, AFTER))).toMatchObject({ notified: 1 });
+    h.db.from = orig as never;
+    delete h.db.failOn['holler_requests.update'];
+    expect(row).toMatchObject({ email: RESIDENT, route_notified_at: AFTER.toISOString() });
+    expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + DAY)))).toMatchObject({ notified: 0 });
+    expect(h.sent.length).toBe(before + 1);
   });
 
   it('a run killed between the claim and the send leaves a request the next run sends to', async () => {
@@ -379,5 +411,93 @@ describe('Delta 1: the expiry step is bounded, claims late and races safely', ()
     const m = renderRanOut({ lang: 'es', tradeLabel: 'Techos', place: 'Atlanta, GA', openDays: 14, requestUrl: 'https://x/es/request' });
     expect(m.text).toContain('Su solicitud de Techos en Atlanta, GA venció después de 14 días sin respuesta de ningún negocio.');
     expect(m.text).not.toMatch(/Buscamos/);
+  });
+});
+
+describe('Delta 2', () => {
+  it('D2-P2-2: close as no match is refused once the request ran out, or once expiry tried it', async () => {
+    const { h, row } = await queued();
+    h.setNow(AFTER);
+    const before = h.sent.length;
+    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: false, error: expect.stringContaining('already ran out') });
+    h.setNow(T0);
+    row.route_notify_attempts = 1;
+    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: false, error: expect.stringContaining('already ran out') });
+    expect(h.sent.length).toBe(before);
+    expect(row.route_state).toBe('queued');
+  });
+
+  it('L3: a failed close leaves a stamped "closing" claim that the cron cleans up after 10 minutes, without a second email', async () => {
+    const { h, row } = await queued();
+    let updates = 0;
+    const orig = h.db.from.bind(h.db);
+    h.db.from = ((t: string) => {
+      const b = orig(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (t === 'holler_requests') {
+        const u = b.update.bind(b);
+        b.update = (patch: unknown) => {
+          updates += 1;
+          if (updates >= 2) h.db.failOn['holler_requests.update'] = 'boom';
+          return u(patch);
+        };
+      }
+      return b;
+    }) as never;
+    await closeNoMatch(h.deps, row.id);
+    h.db.from = orig as never;
+    delete h.db.failOn['holler_requests.update'];
+    expect(row.route_state).toBe('closing');
+    expect(row.route_done_at).toBe(T0.toISOString());
+    const sent = h.sent.length;
+    expect(await runRoutedExpiry(routed(h, new Date(T0.getTime() + 5 * 60_000)))).toMatchObject({ closesRetried: 0 });
+    expect(await runRoutedExpiry(routed(h, new Date(T0.getTime() + 11 * 60_000)))).toMatchObject({ closesRetried: 1 });
+    expect(row).toMatchObject({ status: 'closed', email: null, route_state: 'no_match' });
+    expect(h.sent.length).toBe(sent);
+  });
+
+  it('D2-P2-4: a failed send whose requeue also fails is logged and the owner is told', async () => {
+    const { h, row } = await queued();
+    h.setSend(() => false);
+    let updates = 0;
+    const orig = h.db.from.bind(h.db);
+    h.db.from = ((t: string) => {
+      const b = orig(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (t === 'holler_requests') {
+        const u = b.update.bind(b);
+        b.update = (patch: unknown) => {
+          updates += 1;
+          if (updates >= 2) h.db.failOn['holler_requests.update'] = 'boom';
+          return u(patch);
+        };
+      }
+      return b;
+    }) as never;
+    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: false, error: expect.stringContaining('could not be put back') });
+    h.db.from = orig as never;
+    delete h.db.failOn['holler_requests.update'];
+    expect(logs.join('\n')).toContain('could not be put back in the queue');
+  });
+
+  it('D2-P2-4: HOLLER_OPTOUT_SECRET under 32 characters is refused', async () => {
+    const { h, row } = await queued();
+    h.deps.optoutSecret = 'short-secret';
+    expect(await inviteBusiness(h.deps, { id: row.id, email: 'office@peach.test', name: 'Peach Roofing LLC', place: '', lang: 'en', confirmed: true })).toMatchObject({ ok: false, error: expect.stringContaining('32') });
+  });
+
+  it('D2-P2-3 / P2: the purge reads only wiped rows, oldest first, past any number of live rows', async () => {
+    const { h, row } = await queued();
+    const { purgeInvites } = await import('@/lib/requests/routed-expiry');
+    const live = row.id;
+    const wiped = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+    for (let i = 0; i < 3; i++) h.db.rows('holler_requests').push({ id: wiped(i), purged_at: T0.toISOString(), status: 'closed' });
+    let id = 1;
+    // 600 rows of the live request, all OLDER than the wiped ones: a bounded read of arbitrary rows would never reach the wiped ones.
+    for (let i = 0; i < 600; i++) h.db.rows('holler_request_invites').push({ id: id++, request_id: live, created_at: '2026-11-01T00:00:00.000Z' });
+    for (let i = 0; i < 3; i++) h.db.rows('holler_request_invites').push({ id: id++, request_id: wiped(i), created_at: `2026-11-1${i}T00:00:00.000Z` });
+    expect(await purgeInvites(h.deps.db, 2)).toBe(2);
+    // Oldest first: the newest wiped one is the one left.
+    expect(h.db.rows('holler_request_invites').filter((r) => r.request_id !== live).map((r) => r.request_id)).toEqual([wiped(2)]);
+    expect(await purgeInvites(h.deps.db, 2)).toBe(1);
+    expect(h.db.rows('holler_request_invites').filter((r) => r.request_id === live)).toHaveLength(600);
   });
 });

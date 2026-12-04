@@ -67,7 +67,10 @@ export const ROUTED_SEND_TIMEOUT_MS = 3_000;
 export const MAX_NOTIFY_ATTEMPTS = 2;
 /** A 'closing' claim older than this is a close that failed (the owner's own action finishes in seconds). */
 export const CLOSING_STALE_MS = 10 * 60_000;
-/** Invite rows read per run, oldest first. More than the most that can be live (20 a day for 14 days = 280), so wiped ones are reached. */
+/**
+ * Invite rows deleted per run at most, oldest first. The read selects only rows whose request is already wiped (an inner join on
+ * holler_requests.purged_at), so live rows never use up the batch and every wiped one is reached within a few runs.
+ */
 export const INVITE_PURGE_BATCH = 500;
 
 interface Candidate {
@@ -81,9 +84,13 @@ interface Candidate {
   route_notify_attempts: number | null;
 }
 
-function withTimeout(p: Promise<boolean>, ms: number): Promise<boolean> {
+/** 'sent', 'failed' (the provider said no, or threw), or 'unknown' (no answer in time: it may still have gone out). */
+function withTimeout(p: Promise<boolean>, ms: number): Promise<'sent' | 'failed' | 'unknown'> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([p.catch(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), ms)))]).finally(() => {
+  return Promise.race([
+    p.then((ok) => (ok ? ('sent' as const) : ('failed' as const))).catch(() => 'failed' as const),
+    new Promise<'unknown'>((resolve) => (timer = setTimeout(() => resolve('unknown'), ms))),
+  ]).finally(() => {
     if (timer) clearTimeout(timer);
   });
 }
@@ -157,7 +164,16 @@ export async function runRoutedExpiry(deps: RoutedDeps, opts: RoutedOptions = {}
       const place = r.city && r.state ? `${r.city}, ${r.state}` : (r.city ?? `ZIP ${r.zip}`);
       const mail = renderRanOut({ lang, tradeLabel: tradeLabelIn(lang, r.trade), place, openDays: OPEN_DAYS, requestUrl: `${deps.siteUrl}${lang === 'es' ? '/es/request' : '/request'}` });
       const sent = await withTimeout(deps.send({ to: r.email, subject: mail.subject, html: mail.html, text: mail.text }), sendTimeout);
-      if (!sent) {
+      const stamp = () => deps.db.from('holler_requests').update({ route_notified_at: nowIso }).eq('id', r.id).is('route_notified_at', null);
+      if (sent === 'unknown') {
+        // It may have gone out: never send again (review D2-P2-2). Settled now; the address is wiped on schedule.
+        out.failed += 1;
+        const { error: tErr } = await stamp();
+        if (tErr) errors.push(tErr.message);
+        console.error('[requests] ran-out email send timed out; not retried, the address is wiped on schedule');
+        continue;
+      }
+      if (sent === 'failed') {
         out.failed += 1;
         console.error(
           attempts + 1 < MAX_NOTIFY_ATTEMPTS
@@ -167,9 +183,17 @@ export async function runRoutedExpiry(deps: RoutedDeps, opts: RoutedOptions = {}
         continue;
       }
       out.notified += 1;
-      // The email says the request is closed and the address deleted: make it true now.
+      // The email says the request is closed and the address deleted: make it true now. Settled in the same write; if that write fails,
+      // settled on its own, so the next run can never send again (review D2-P2-1). The wipe then happens on schedule.
       const { error: wErr } = await deps.db.from('holler_requests').update({ ...wipe, route_notified_at: nowIso }).eq('id', r.id).eq('status', 'open');
-      if (wErr) errors.push(wErr.message);
+      if (wErr) {
+        errors.push(wErr.message);
+        const { error: tErr } = await stamp();
+        if (tErr) {
+          errors.push(tErr.message);
+          console.error('[requests] ran-out email sent but the request could not be marked; it may be emailed once more');
+        }
+      }
     }
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
@@ -203,20 +227,21 @@ export async function runRoutedExpiry(deps: RoutedDeps, opts: RoutedOptions = {}
 }
 
 /**
- * Deletes the invite rows of requests whose personal data has been wiped (purged_at set). Reads the oldest INVITE_PURGE_BATCH invite rows
- * (a request is open at most 14 days after its invites, so the live ones are always fewer than that and the wiped ones are reached), then
- * deletes only those whose request is wiped. Invite rows of a live request are never touched.
+ * Deletes the invite rows of requests whose personal data has been wiped (purged_at set). One read selects exactly those rows (inner join
+ * on the request, filtered on purged_at, oldest first, at most `limit`), then they are deleted by id. Invite rows of a live request are
+ * never read or touched. Review D2-P2-3.
  */
-async function purgeInvites(db: Db): Promise<number> {
-  const { data: inv, error } = await db.from('holler_request_invites').select('request_id, created_at').order('created_at', { ascending: true }).limit(INVITE_PURGE_BATCH);
+export async function purgeInvites(db: Db, limit: number = INVITE_PURGE_BATCH): Promise<number> {
+  const { data, error } = await db
+    .from('holler_request_invites')
+    .select('id, created_at, holler_requests!inner(purged_at)')
+    .not('holler_requests.purged_at', 'is', null)
+    .order('created_at', { ascending: true })
+    .limit(limit);
   if (error) throw new Error(error.message);
-  const ids = [...new Set(((inv ?? []) as { request_id: string }[]).map((i) => i.request_id))];
+  const ids = ((data ?? []) as { id: number }[]).map((r) => r.id);
   if (ids.length === 0) return 0;
-  const { data: gone, error: gErr } = await db.from('holler_requests').select('id').in('id', ids).not('purged_at', 'is', null);
-  if (gErr) throw new Error(gErr.message);
-  const wiped = ((gone ?? []) as { id: string }[]).map((g) => g.id);
-  if (wiped.length === 0) return 0;
-  const { data: del, error: dErr } = await db.from('holler_request_invites').delete().in('request_id', wiped).select('id');
+  const { data: del, error: dErr } = await db.from('holler_request_invites').delete().in('id', ids).select('id');
   if (dErr) throw new Error(dErr.message);
   return (del ?? []).length;
 }

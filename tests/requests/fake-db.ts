@@ -72,10 +72,17 @@ class Builder implements PromiseLike<{ data: any; error: Err; count?: number | n
   is(c: string, v: null) { this.filters.push((r) => (r[c] ?? null) === v); return this; }
   lt(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] < v); return this; }
   gte(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] >= v); return this; }
+  gt(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] > v); return this; }
   lte(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] <= v); return this; }
   /** Only the form the service uses: not(col, 'is', null). */
   not(c: string, op: string, v: any) {
     if (op !== 'is' || v !== null) throw new Error(`fake: unsupported not(${c}, ${op}, ${v})`);
+    // An embedded inner join filter ('holler_requests.purged_at'): the parent row found by request_id (round 47 invite purge).
+    if (c.includes('.')) {
+      const [parent, col] = c.split('.');
+      this.filters.push((r) => (this.db.rows(parent).find((x) => x.id === r.request_id)?.[col] ?? null) !== null);
+      return this;
+    }
     this.filters.push((r) => (r[c] ?? null) !== null);
     return this;
   }
