@@ -23,6 +23,8 @@ const TYPE_KEY: Record<string, DictKey> = {
   'restaurant liquor licenses': 'srcl.type.liquor',
   // Round 45
   'HPD heat and hot water orders': 'srcl.type.hpd_heat',
+  // Work Coming
+  'city contracts ending soon': 'srcl.type.contracts_ending',
 };
 
 /** The label rebuilt from the dictionary for any language (used for 'en' too, by the drift test). Null when the id has no label. */

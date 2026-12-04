@@ -52,6 +52,7 @@ export type BriefFamily =
   | 'federal-award'
   | 'city-bid'
   | 'school-bid'
+  | 'contract-ending'
   | 'public-post'
   | 'resident-request'
   | 'sale'
@@ -74,6 +75,7 @@ export const BRIEF_FAMILIES: readonly BriefFamily[] = [
   'federal-award',
   'city-bid',
   'school-bid',
+  'contract-ending',
   'public-post',
   'resident-request',
   'sale',
@@ -128,6 +130,8 @@ const SUBTYPE_FAMILY: Record<string, BriefFamily> = {
   'business': 'business',
   'event-permit': 'event-permit',
   'bid': 'city-bid',
+  // Work Coming: a city contract that ends soon (lib/signals/adapters/work-coming-datasets.ts).
+  'contract-expiry': 'contract-ending',
   // Round 20 SALES: a recorded property sale (lib/signals/adapters/sales.ts).
   'sale': 'sale',
 };
@@ -140,7 +144,7 @@ export function briefFamilyOf(sig: BriefInput): BriefFamily {
   if (source === ERATE_SOURCE_ID) return 'school-bid';
   if (source.startsWith('bids-')) return 'city-bid';
   // Socrata, ArcGIS and Carto ids end in what the dataset is: socrata-chicago-311, arcgis-dekalb-violations, carto-phl-business ...
-  const tail = source.replace(/^(?:socrata|arcgis|carto)-.*?-(permits|311|violations|inspections|business|events|sales)$/, '$1');
+  const tail = source.replace(/^(?:socrata|arcgis|carto)-.*?-(permits|311|violations|inspections|business|events|sales|contracts-ending)$/, '$1');
   const byTail: Record<string, BriefFamily> = {
     permits: 'permit',
     '311': '311',
@@ -149,6 +153,7 @@ export function briefFamilyOf(sig: BriefInput): BriefFamily {
     business: 'business',
     events: 'event-permit',
     sales: 'sale',
+    'contracts-ending': 'contract-ending',
   };
   if (tail !== source && byTail[tail]) return byTail[tail];
   const subtype = norm(sig.subtype);
@@ -480,6 +485,10 @@ const WHY: Record<BriefFamily, Partial<Record<BriefLabel, WhyFn>>> = {
   'school-bid': {
     coming_soon: () => 'A school or library is asking for bids on cabling; nothing is awarded.',
   },
+  // Work Coming: the contract ends, so the work is likely bought again. Never says a bid is open or when it will be.
+  'contract-ending': {
+    coming_soon: (w) => `A city contract for ${w} work ends soon; it may be bid again.`,
+  },
   'public-post': {
     act_now: (w) => `Someone posted publicly asking for ${w} nearby.`,
   },
@@ -695,6 +704,7 @@ const UNCERTAIN: Record<BriefFamily, { base: Uncertainty; byLabel?: Partial<Reco
   'federal-award': { base: { confidence: 'High', known: 'the award was made', unknown: 'it is closed to bids' } },
   'city-bid': { base: { confidence: 'High', known: 'the bid is listed', unknown: 'who may respond is not known' } },
   'school-bid': { base: { confidence: 'High', known: 'the request is listed', unknown: 'only USAC-registered providers (a SPIN) are paid' } },
+  'contract-ending': { base: { confidence: 'Medium', known: 'the contract end date is published', unknown: 'whether and when the city will bid it again' } },
   'public-post': { base: { confidence: 'Low', known: 'a post asked for this', unknown: 'the author is unchecked' } },
   'resident-request': { base: { confidence: 'Medium', known: 'a resident asked on Holler', unknown: 'details are unchecked' } },
   sale: { base: { confidence: 'High', known: 'the sale was recorded', unknown: 'the need is not known' } },
@@ -722,6 +732,7 @@ export const NEXT_STEP: Record<BriefFamily, string> = {
   'federal-award': 'Check who won and how large the contract is.',
   'city-bid': "Check the due date and the buyer's bid page.",
   'school-bid': 'Read the whole request; it may cover more than cabling.',
+  'contract-ending': "Watch the city's bid page and register as a vendor before it is posted.",
   'public-post': 'Read the whole post before you reply.',
   'resident-request': 'Reply through Holler if it fits what you do.',
   // Review P1-2: never "check the address" (a residential sale has none, only its block), never a claim about a person.
@@ -1030,6 +1041,7 @@ function sourceOfFamily(f: BriefFamily): string {
     'event-permit': 'socrata-chicago-events',
     'city-bid': 'bids-sf',
     'school-bid': 'bids-erate',
+    'contract-ending': 'socrata-chicago-contracts-ending',
   };
   return bySubtype[f] ?? 'unknown-source';
 }

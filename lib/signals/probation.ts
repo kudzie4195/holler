@@ -23,10 +23,10 @@ export type ProbationPlatform = 'socrata' | 'arcgis' | 'carto' | 'html' | 'page-
 /** One source added by round 19 COVERAGE: where it is, what it can carry, and how sure the schema is (COVERAGE-research.md tags). */
 export interface CoverageSource {
   id: string;
-  metro: 'dallas-fort-worth' | 'houston' | 'miami' | 'phoenix' | 'new-york' | 'los-angeles' | 'washington-dc';
+  metro: 'dallas-fort-worth' | 'houston' | 'miami' | 'phoenix' | 'new-york' | 'los-angeles' | 'washington-dc' | 'chicago';
   platform: ProbationPlatform;
   endpoint: string;
-  offers: { contractor: boolean; value: boolean; coordinates: 'geometry' | 'lat/lon columns' | 'zip centroid'; status: boolean };
+  offers: { contractor: boolean; value: boolean; coordinates: 'geometry' | 'lat/lon columns' | 'zip centroid' | 'city centre'; status: boolean };
   /** Research tag of the column names: O opened, 3P third party, A assumed. */
   schemaTag: 'O' | '3P' | 'A';
   /**
@@ -139,6 +139,17 @@ export const NEXT_R20_SOURCES: readonly CoverageSource[] = [
 ];
 
 /**
+ * Work Coming (Dec 2026): city contracts about to end (lib/signals/adapters/work-coming-datasets.ts), on probation. Proposed label
+ * coming_soon: the work is months out and will be bid again. Gets a SOURCE_DEFAULTS entry only at promotion.
+ */
+export const WORK_COMING_SOURCES: readonly CoverageSource[] = [
+  {
+    id: 'socrata-chicago-contracts-ending', metro: 'chicago', platform: 'socrata', endpoint: 'https://data.cityofchicago.org/resource/rsxa-ify5.json',
+    offers: { contractor: false, value: false, coordinates: 'city centre', status: false }, schemaTag: 'O', label: 'coming_soon',
+  },
+];
+
+/**
  * Round 41: Philadelphia 311 (lib/signals/adapters/carto-datasets.ts carto-phl-311), on probation, schema-unverified (Open311 column names
  * assumed) and fetched only while HOLLER_PHL_311_ENABLED is on. Its proposed label is in lib/signals/proposed-labels.ts (311 city work is
  * context, like arcgis-dc-311); it gets a SOURCE_DEFAULTS entry only at promotion.
@@ -165,6 +176,7 @@ export const LABEL_PENDING_INTEGRATION: readonly string[] = [
   ...LAUNCH_R41_SOURCES,
   ...LAUNCH_R45_SOURCES,
   ...NYC_HEAT_PENDING,
+  ...WORK_COMING_SOURCES.map((s) => s.id),
   // Round 20 page watch: proposed labels in lib/signals/proposed-labels.ts (urgent when due 3+ days out, else heads-up), not yet in lead-rules.ts.
   ...PAGE_WATCH_DATASETS.filter((d) => d.verified && d.probation).map((d) => d.id),
 ];

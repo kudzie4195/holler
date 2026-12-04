@@ -489,6 +489,7 @@ export function buildArcgisAdapter(ds: ArcgisDataset): Adapter {
     business: 'new business licenses',
     violation: 'code violations',
     'event-permit': 'special event permits',
+    'contract-expiry': 'city contracts ending soon',
   };
   return {
     id: ds.id,

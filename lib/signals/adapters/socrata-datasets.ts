@@ -3,6 +3,7 @@ import type { ContactSpec } from '@/lib/contacts/extract';
 import { VIOL_SOCRATA_DATASETS } from './viol-datasets';
 import { PROPERTY_CONDITION_311_RE, type Site311Rule } from '@/lib/signals/site-311';
 import { NEXT_SOCRATA_DATASETS } from './next-datasets';
+import { WORK_COMING_SOCRATA_DATASETS } from './work-coming-datasets';
 
 /**
  * Config for the Socrata (SODA) adapters. Every dataset id and field name below was read from the
@@ -13,7 +14,7 @@ import { NEXT_SOCRATA_DATASETS } from './next-datasets';
  *             assumed = inferred (value vocabularies such as permit_type text, failure rules)
  */
 
-export type SocrataSubtype = 'permit' | '311' | 'inspection' | 'business' | 'violation' | 'event-permit';
+export type SocrataSubtype = 'permit' | '311' | 'inspection' | 'business' | 'violation' | 'event-permit' | 'contract-expiry';
 
 export interface CategoryRule {
   re: RegExp;
@@ -43,7 +44,8 @@ export interface SocrataDataset {
   /** IANA zone of the portal's floating (zoneless) timestamps; they hold local wall-clock time. */
   tz: string;
   datasetId: string;
-  kind: 'permit' | 'civic' | 'event';
+  /** 'contract': Work Coming city contracts ending (work-coming-datasets.ts). */
+  kind: 'permit' | 'civic' | 'event' | 'contract';
   subtype: SocrataSubtype;
   /** Row field that uniquely identifies the record (combined with the date for inspections). */
   idField: string;
@@ -83,6 +85,11 @@ export interface SocrataDataset {
   maxPages?: number;
   /** When set, adds `dateField <= now + N days` (0 = never in the future). Needed for upcoming events and for portals that carry future-dated rows. */
   windowForwardDays?: number;
+  /**
+   * Work Coming (contract-expiry): read the window oldest-first (soonest-ending contract first) instead of newest-first, so a capped page
+   * keeps the contracts that end soonest. With lookbackOverride 0 and windowForwardDays N the window is "ends in the next N days".
+   */
+  orderAsc?: boolean;
   /** Event permits: column holding the end of the event, used as expiresAt. */
   endDateField?: string;
   /** Business name field (inspections). Read only into the private contacts spec; the public inspection path never reads it. */
@@ -444,6 +451,8 @@ export const RULES_BY_SUBTYPE: Record<SocrataSubtype, CategoryRule[]> = {
   business: BUSINESS_RULES,
   violation: VIOLATION_RULES,
   'event-permit': EVENT_RULES,
+  // Work Coming: the trade comes from the contract description through classifyText (categories.ts) only.
+  'contract-expiry': [],
 };
 
 /** Keywords for the server-side upper(type) like '%X%' narrowing of 311 feeds (re-checked client side). */
@@ -1139,6 +1148,8 @@ export const SOCRATA_DATASETS: SocrataDataset[] = [
   ...VIOL_SOCRATA_DATASETS,
   // Round 20 NEXT (Texas new outlets and liquor applications, LA and NYC certificates of occupancy): ALL ON PROBATION. See next-datasets.ts.
   ...NEXT_SOCRATA_DATASETS,
+  // Work Coming (Dec 2026): city contracts about to end (Chicago rsxa-ify5). ON PROBATION. See work-coming-datasets.ts.
+  ...WORK_COMING_SOCRATA_DATASETS,
 ];
 
 // Round 20 NEXT: the probation feeds carry their spec in next-datasets.ts; it is listed here too (one object, as for every other feed).

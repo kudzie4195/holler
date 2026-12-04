@@ -63,10 +63,10 @@ describe('every registered source has an explicit rule (acceptance 1)', () => {
     expect(unhandled).toEqual([]);
   });
 
-  it('counts: explicit rules exist for 59 sources and 6 dataset subtypes, with the specific rules listed in RULES', () => {
+  it('counts: explicit rules exist for 59 sources and 7 dataset subtypes, with the specific rules listed in RULES', () => {
     expect(REGISTERED.length).toBe(Object.keys(SOURCE_DEFAULTS).length);
     expect(Object.keys(SOURCE_DEFAULTS).length).toBeGreaterThanOrEqual(59);
-    expect(HANDLED_SUBTYPES.length).toBe(6);
+    expect(HANDLED_SUBTYPES.length).toBe(7);
     expect(new Set(RULES.map((r) => r.id)).size).toBe(RULES.length); // ids are unique
   });
 

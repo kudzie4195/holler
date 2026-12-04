@@ -495,6 +495,8 @@ function buildTitle(ds: SocrataDataset, titleBitsRaw: string[], summaryBits: str
       return `Code violation in ${ds.city}: ${trunc(titleBits[0] ?? (withheld ? civicLabel(categories, 'property violation') : 'property violation'), 110)}`;
     case 'event-permit':
       return `Permitted event in ${ds.city}: ${trunc(titleBits[0] ?? 'special event', 80)}${address ? ` at ${trunc(address, 60)}` : ''}`;
+    case 'contract-expiry':
+      return `${ds.city} city contract ending: ${trunc(titleBits[0] ?? 'city services contract', 110)}`;
     default:
       return inspectionTitle(ds.city);
   }
@@ -727,7 +729,9 @@ export function buildSocrataQuery(ds: SocrataDataset, now: Date = new Date()): U
   const p = new URLSearchParams();
   p.set('$where', clauses.join(' AND '));
   // Paged datasets order by the id too: many rows share one date-only timestamp, and an unstable order would repeat or skip rows across pages.
-  p.set('$order', pages(ds) > 1 ? `${qField} DESC, ${ds.idField}` : `${qField} DESC`);
+  // Work Coming: soonest-ending first (orderAsc).
+  const dir = ds.orderAsc ? 'ASC' : 'DESC';
+  p.set('$order', pages(ds) > 1 ? `${qField} ${dir}, ${ds.idField}` : `${qField} ${dir}`);
   p.set('$limit', String(LIMIT));
   return p;
 }
@@ -876,6 +880,7 @@ const LABEL_SUFFIX: Record<SocrataDataset['subtype'], string> = {
   business: 'new business licenses',
   violation: 'code violations',
   'event-permit': 'special event permits',
+  'contract-expiry': 'city contracts ending soon',
 };
 
 /** Round 45: the reader of each default-off switch a Socrata dataset can name (SocrataDataset.flag). An unknown name is off. */

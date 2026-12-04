@@ -363,6 +363,7 @@ const FAMILY_SOURCE: Partial<Record<BriefFamily, string>> = {
   'federal-award': 'usaspending',
   'city-bid': 'bids-sf',
   'school-bid': 'bids-erate',
+  'contract-ending': 'socrata-chicago-contracts-ending',
   'public-post': 'bluesky',
   'resident-request': 'holler-request',
   sale: 'carto-phl-sales',

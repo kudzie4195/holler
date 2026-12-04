@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeDb } from '../ops/fakedb';
 import { ALL_ADAPTERS } from '@/lib/signals/registry';
 import { runScan } from '@/lib/signals/run';
-import { LABEL_PENDING_INTEGRATION, NEXT_R20_SOURCES, PROBATION_SOURCE_IDS, SALE_SOURCE_IDS, VIOL_R20_SOURCES } from '@/lib/signals/probation';
+import { LABEL_PENDING_INTEGRATION, NEXT_R20_SOURCES, PROBATION_SOURCE_IDS, SALE_SOURCE_IDS, VIOL_R20_SOURCES, WORK_COMING_SOURCES } from '@/lib/signals/probation';
 import { NEXT_PROPOSED_LABELS, PROPOSED_LABELS, WATCH_PROPOSED_LABELS } from '@/lib/signals/proposed-labels';
 import { SOURCE_DEFAULTS } from '@/lib/signals/lead-rules';
 import { PAGE_WATCH_DATASETS, accessCleared, type PageWatchDataset } from '@/lib/signals/adapters/page-watch-datasets';
@@ -135,7 +135,8 @@ describe('1. probation holds for every new id of both round 21 units (NEXT 10, W
     // occupancy went live 2026-12-01), WATCH twelve.
     // Round 41 adds carto-phl-311 (on probation behind HOLLER_PHL_311_ENABLED).
     // Round 45 adds socrata-nyc-hpd-heat (probation while HOLLER_NYC_HEAT_LIVE is off) and odata-arlingtonva-permits.
-    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12 + 1 + 2);
+    // Work Coming adds its city-contract feeds (WORK_COMING_SOURCES).
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + 9 + 12 + 1 + 2 + WORK_COMING_SOURCES.length);
     // The unregistered page-watch entries (vendor portals) are not in the probation set: they are not registered at all.
     for (const d of PAGE_WATCH_DATASETS.filter((x) => !x.verified)) {
       expect(adapterOf(d.id), d.id).toBeUndefined();

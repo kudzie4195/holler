@@ -15,6 +15,8 @@ const SUBTYPE_INTENT: Record<string, Intent> = {
   permit: 'spending',
   business: 'spending',
   'event-permit': 'spending',
+  // Work Coming: a city contract ending soon will be bought again.
+  'contract-expiry': 'spending',
   '311': 'demand',
   violation: 'demand',
   inspection: 'demand',

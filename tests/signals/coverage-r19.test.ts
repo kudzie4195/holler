@@ -12,7 +12,7 @@ import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
 import { ARCGIS_DATASETS, type ArcgisDataset } from '@/lib/signals/adapters/arcgis-datasets';
 import { buildSocrataAdapter, buildSocrataQuery, mdyToFloating, parseSocrataReport, recordDateIso } from '@/lib/signals/adapters/socrata';
 import { buildArcgisAdapter, buildArcgisQuery, isConfidential, layerSchemaCheck, parseArcgisReport, requestTimeoutMs, resetArcgisFieldCache } from '@/lib/signals/adapters/arcgis';
-import { COVERAGE_R19_SOURCES, VIOL_R20_SOURCES, NEXT_R20_SOURCES, LABEL_PENDING_INTEGRATION, monitoredSourceIds, probationCheck, probationOverview } from '@/lib/signals/probation';
+import { COVERAGE_R19_SOURCES, VIOL_R20_SOURCES, NEXT_R20_SOURCES, WORK_COMING_SOURCES, LABEL_PENDING_INTEGRATION, monitoredSourceIds, probationCheck, probationOverview } from '@/lib/signals/probation';
 import { isProbationNote, isRunNote } from '@/lib/signals/probation-note';
 import { computeSourceStates } from '@/lib/signals/source-state';
 import { PROBATION_TIMEOUT_MS } from '@/lib/signals/run';
@@ -169,7 +169,7 @@ describe('the new sources are declared on probation, like Philadelphia', () => {
     }
     // Round 20 VIOL and NEXT add their own probation sources to the same exemption (lib/signals/probation.ts VIOL_R20_SOURCES, NEXT_R20_SOURCES);
     // round 20 page watch adds its own probation ids (tests/signals/page-watch).
-    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_IDS, 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */].sort());
+    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_IDS, 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */, ...WORK_COMING_SOURCES.map((s) => s.id) /* Work Coming */].sort());
   });
 
   it('no Fort Worth source was added; Houston: 311 of round 19, then round 20 NEXT added the permit report page reader and two Texas feeds', () => {

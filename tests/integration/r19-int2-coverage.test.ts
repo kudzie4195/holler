@@ -20,7 +20,7 @@ import { runScan } from '@/lib/signals/run';
 import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
 import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
 import { CARTO_DATASETS } from '@/lib/signals/adapters/carto-datasets';
-import { COVERAGE_R19_SOURCES, VIOL_R20_SOURCES, NEXT_R20_SOURCES, LABEL_PENDING_INTEGRATION, PROBATION_SOURCE_IDS, isProbationSource, monitoredSourceIds, probationCheck, probationOverview } from '@/lib/signals/probation';
+import { COVERAGE_R19_SOURCES, VIOL_R20_SOURCES, NEXT_R20_SOURCES, WORK_COMING_SOURCES, LABEL_PENDING_INTEGRATION, PROBATION_SOURCE_IDS, isProbationSource, monitoredSourceIds, probationCheck, probationOverview } from '@/lib/signals/probation';
 import { matchArea, matchOne, matchSignals, type MatchProfile, type MatchSignal } from '@/lib/signals/match';
 import { isListablePermit } from '@/lib/lists/core';
 import { lookupForCards, lookupSettings, newBudget } from '@/lib/enrich/business-lookup';
@@ -289,6 +289,8 @@ describe('7. metros and the label exemption', () => {
       // Round 45 (switches off): NYC HPD heat (probation until HOLLER_NYC_HEAT_LIVE) and Arlington County, Virginia permits.
       'socrata-nyc-hpd-heat': 'new-york',
       'odata-arlingtonva-permits': 'washington-dc',
+      // Work Coming (lib/signals/probation.ts WORK_COMING_SOURCES).
+      ...Object.fromEntries(WORK_COMING_SOURCES.map((s) => [s.id, s.metro])),
     };
     for (const [id, metro] of Object.entries(want)) expect(places.get(id), id).toBe(metro);
     // Round 20 page watch: its own probation ids (PW_REGISTERED, exact ids) sit under their metros too (tests/signals/page-watch/adapter.test.ts).
@@ -299,7 +301,7 @@ describe('7. metros and the label exemption', () => {
   it('the eight ids have no label yet and are exempt only while on probation', () => {
     // Round 20 VIOL and NEXT add their probation sources to the exemption (no SOURCE_DEFAULTS entry this round; proposals in lib/signals/proposed-labels.ts);
     // round 20 page watch adds its registered pages (PW_REGISTERED, exact ids).
-    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_R20_SOURCES.map((s) => s.id), 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */].sort());
+    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_R20_SOURCES.map((s) => s.id), 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */, ...WORK_COMING_SOURCES.map((s) => s.id) /* Work Coming */].sort());
     expect([...LABEL_PENDING_INTEGRATION].filter((id) => PW_REGISTERED.has(id)).sort()).toEqual([...PW_REGISTERED].sort());
     for (const id of IDS) {
       expect(SOURCE_DEFAULTS[id], id).toBeUndefined();

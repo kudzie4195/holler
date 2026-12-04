@@ -55,6 +55,7 @@ export const SOURCE_META: Record<string, SourceMeta> = {
   "socrata-orlando-business": { id: "socrata-orlando-business", label: "Orlando open data: new business licenses", sourceUrl: "https://data.cityoforlando.net/d/7388-4re5" },
   "socrata-nyc-events": { id: "socrata-nyc-events", label: "New York City open data: special event permits", sourceUrl: "https://data.cityofnewyork.us/d/tvpp-9vvx" },
   "socrata-chicago-events": { id: "socrata-chicago-events", label: "Chicago open data: special event permits", sourceUrl: "https://data.cityofchicago.org/d/pk66-w54g" },
+  "socrata-chicago-contracts-ending": { id: "socrata-chicago-contracts-ending", label: "Chicago open data: city contracts ending soon", sourceUrl: "https://data.cityofchicago.org/d/rsxa-ify5" },
   "carto-phl-permits": { id: "carto-phl-permits", label: "Philadelphia open data: building permits", sourceUrl: "https://opendataphilly.org/datasets/licenses-and-inspections-building-permits/" },
   "carto-phl-violations": { id: "carto-phl-violations", label: "Philadelphia open data: code violations", sourceUrl: "https://opendataphilly.org/datasets/licenses-and-inspections-violations/" },
   "carto-phl-business": { id: "carto-phl-business", label: "Philadelphia open data: new business licenses", sourceUrl: "https://opendataphilly.org/datasets/licenses-and-inspections-business-licenses/" },

@@ -1359,7 +1359,8 @@ export const SOURCE_DEFAULTS: Readonly<Record<string, OpportunityLabel>> = {
 export const FALLBACK_LABEL: OpportunityLabel = 'coming_soon';
 
 /** data.subtype values the Socrata and ArcGIS datasets write. Each is handled by at least one rule above or by SOURCE_DEFAULTS. */
-export const HANDLED_SUBTYPES = ['permit', '311', 'violation', 'inspection', 'business', 'event-permit'] as const;
+// 'contract-expiry' (Work Coming): on probation it gets FALLBACK_LABEL coming_soon, which is its proposed label (probation.ts WORK_COMING_SOURCES).
+export const HANDLED_SUBTYPES = ['permit', '311', 'violation', 'inspection', 'business', 'event-permit', 'contract-expiry'] as const;
 
 const norm = (v: string | null | undefined) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 

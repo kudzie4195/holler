@@ -29,7 +29,8 @@ export interface IntentInput {
 const ASKING_SOURCES = new Set(['holler-request', 'bluesky', 'websearch-brave', 'websearch-serper']);
 
 /** data.subtype values written by the Socrata and ArcGIS adapters. */
-const SPENDING_SUBTYPES = new Set(['permit', 'business', 'event-permit']);
+// Work Coming: a city contract that ends soon will be bought again (lib/signals/adapters/work-coming-datasets.ts).
+const SPENDING_SUBTYPES = new Set(['permit', 'business', 'event-permit', 'contract-expiry']);
 const DEMAND_SUBTYPES = new Set(['311', 'violation', 'inspection']);
 
 const SPENDING_KINDS = new Set(['permit', 'contract']);
