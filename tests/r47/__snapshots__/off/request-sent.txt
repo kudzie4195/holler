@@ -1,0 +1,189 @@
+{
+ "title": "Check your email",
+ "description": "We sent you a link to confirm your request on Holler.",
+ "alternates": {
+  "canonical": "/request/sent"
+ },
+ "robots": {
+  "index": false,
+  "follow": true
+ }
+}
+<div>
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-signal focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-ink">Skip to content</a>
+<header class="on-brand sticky top-0 z-40 bg-brand">
+<div class="mx-auto w-full max-w-[1200px] px-6 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+<a class="inline-flex shrink-0 items-center gap-2.5  min-h-11" aria-label="Holler home" href="/">
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.75rem">Holler</span>
+</a>
+<div class="flex items-center gap-3 sm:gap-4 lg:gap-6">
+<nav aria-label="Main" class="hidden md:block">
+<ul class="flex items-center gap-4 lg:gap-6">
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/check">Check your area</a>
+</li>
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/#how">How it works</a>
+</li>
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/pricing">Pricing</a>
+</li>
+</ul>
+</nav>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand hidden min-[22.5rem]:inline-flex" href="/login">Log in</a>
+<a class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border-[1.5px] border-signal bg-transparent text-on-brand hover:bg-signal hover:text-ink min-h-11 px-5 text-base  shrink-0 max-[22.5rem]:px-4" href="/signup">Start free</a>
+</div>
+</div>
+</header>
+<main id="main" class="w-full flex-1 text-[1.0625rem]">
+<div class="on-brand bg-brand">
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-8 pt-6 md:pb-10 md:pt-8">
+<div class="max-w-2xl">
+<p class="eyebrow mb-3">Request received</p>
+<h1 class="text-4xl sm:text-5xl max-w-[22ch] break-words text-on-brand">Check your email.</h1>
+<div class="mt-4 flex max-w-2xl flex-col gap-2 text-lg text-on-brand-muted">
+<div class="flex flex-col gap-3" role="status">
+<p>We sent you a link. Open it, then press the button on the page to post your request.</p>
+<p>The link works for 7 days. Until you press the button, nothing is shown to anyone. If you never do, we delete the request.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-20 pt-10">
+<div class="max-w-2xl">
+<div class="flex flex-col gap-3 text-ink">
+<p>No email? Look in your spam folder first. We send at most 3 links a day to one address, so a repeat may not get a new one.</p>
+<p>Wrong address? Send the form again with the right one.</p>
+</div>
+<div class="mt-8">
+<a class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-5 text-base" href="/request">Back to the form</a>
+</div>
+</div>
+</div>
+</main>
+<footer class="on-brand mt-auto bg-ink">
+<div class="mx-auto w-full max-w-[1200px] px-6 grid gap-10 pb-8 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-12">
+<div class="flex max-w-sm flex-col gap-3">
+<a class="inline-flex shrink-0 items-center gap-2.5 self-start min-h-11" aria-label="Holler home" href="/">
+<svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.875rem">Holler</span>
+</a>
+<p class="text-balance text-[0.9375rem] text-on-brand-faint">See where the work is near you this week.</p>
+</div>
+<nav aria-label="Footer" class="grid grid-cols-1 gap-x-5 gap-y-8 min-[18rem]:grid-cols-2 md:grid-cols-4">
+<div class="min-w-0">
+<h2 class="eyebrow">Product</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/check">Check your area</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/pricing">Pricing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/#how">How it works</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/storms">Storm reports</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/request">Request a service</a>
+</li>
+<li>
+<a lang="es" hrefLang="es" class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/es">Español</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Trades</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/landscaping">Landscaping</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/lawn-care">Lawn care</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/siding-gutters">Gutters and siding</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/check?trade=pressure-washing">Pressure washing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/fencing">Fencing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/painting">Painting</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/cleaning">Cleaning</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for">All trades</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Learn</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/local">By city</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/guides">Guides</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/faq">FAQ</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/data">Local public records in numbers</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/about">About</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Company</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/privacy">Privacy</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/terms">Terms</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/delete-account">Delete account</a>
+</li>
+</ul>
+</div>
+</nav>
+</div>
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-10">
+<div class="flex flex-col gap-2 border-t border-brand-raised pt-6 text-sm text-on-brand-faint">
+<p class="text-pretty">Data comes from public government records and can be late or wrong, and Holler is not affiliated with or endorsed by any government agency. Check the source before you act.</p>
+<address class="not-italic">Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.</address>
+</div>
+</div>
+</footer>
+</div>

@@ -1,0 +1,314 @@
+{
+ "title": "Ask local businesses for a quote",
+ "description": "Tell local businesses what you need. Holler sends your request to matching businesses near you and they reply by email. Your address stays private. Free.",
+ "alternates": {
+  "canonical": "/request"
+ },
+ "robots": {
+  "index": true,
+  "follow": true
+ },
+ "openGraph": {
+  "title": "Ask local businesses for a quote | Holler",
+  "description": "Tell local businesses what you need. Holler sends your request to matching businesses near you and they reply by email. Your address stays private. Free.",
+  "url": "/request",
+  "siteName": "Holler",
+  "type": "website",
+  "images": [
+   {
+    "url": "/og.png",
+    "width": 1200,
+    "height": 630,
+    "alt": "Holler: see where the work is near you this week"
+   }
+  ]
+ },
+ "twitter": {
+  "card": "summary_large_image",
+  "title": "Ask local businesses for a quote | Holler",
+  "description": "Tell local businesses what you need. Holler sends your request to matching businesses near you and they reply by email. Your address stays private. Free.",
+  "images": [
+   "/og.png"
+  ]
+ }
+}
+<div>
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-signal focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-ink">Skip to content</a>
+<header class="on-brand sticky top-0 z-40 bg-brand">
+<div class="mx-auto w-full max-w-[1200px] px-6 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+<a class="inline-flex shrink-0 items-center gap-2.5  min-h-11" aria-label="Holler home" href="/">
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.75rem">Holler</span>
+</a>
+<div class="flex items-center gap-3 sm:gap-4 lg:gap-6">
+<nav aria-label="Main" class="hidden md:block">
+<ul class="flex items-center gap-4 lg:gap-6">
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/check">Check your area</a>
+</li>
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/#how">How it works</a>
+</li>
+<li>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand" href="/pricing">Pricing</a>
+</li>
+</ul>
+</nav>
+<a class="h-link shrink-0 whitespace-nowrap px-1 text-[0.9375rem] font-medium text-on-brand hidden min-[22.5rem]:inline-flex" href="/login">Log in</a>
+<a class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border-[1.5px] border-signal bg-transparent text-on-brand hover:bg-signal hover:text-ink min-h-11 px-5 text-base  shrink-0 max-[22.5rem]:px-4" href="/signup">Start free</a>
+</div>
+</div>
+</header>
+<main id="main" class="w-full flex-1 text-[1.0625rem]">
+<div class="on-brand bg-brand">
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6 md:pb-28 md:pt-10">
+<p class="eyebrow mb-3">For residents · Free</p>
+<h1 class="max-w-[22ch] text-5xl sm:text-6xl md:text-7xl">Ask local businesses for a quote.</h1>
+<p class="mt-4 max-w-xl text-lg text-on-brand-muted">Tell us what you need and your ZIP code. We send it to businesses on Holler that do that work near you. It is free.</p>
+</div>
+</div>
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-20">
+<div class="max-w-3xl">
+<section aria-labelledby="request-form-title" class="on-light relative -mt-16 rounded-card border border-line bg-surface p-5 shadow-lift md:-mt-20 md:p-7">
+<h2 id="request-form-title" class="h-plain text-2xl text-ink">Your request</h2>
+<div class="mt-5">
+<form class="flex flex-col gap-5" action="/api/requests" method="post">
+<p id="request-form-message" role="alert" class="text-sm font-medium text-danger empty:hidden">
+</p>
+<div class="flex flex-col gap-1.5">
+<label for="request-trade" class="text-sm font-semibold text-ink">What do you need?</label>
+<select id="request-trade" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " name="trade" required="">
+<option value="" disabled="" selected="">Pick a service</option>
+<optgroup label="Home and property">
+<option value="roofing">Roofing</option>
+<option value="hvac">Heating and air (HVAC)</option>
+<option value="plumbing">Plumbing</option>
+<option value="electrical">Electrical</option>
+<option value="landscaping">Landscaping</option>
+<option value="lawn-care">Lawn care</option>
+<option value="pest-control">Pest control</option>
+<option value="cleaning">House cleaning</option>
+<option value="general-contractor">General contractor</option>
+<option value="painting">Painting</option>
+<option value="pool-spa">Pool and spa</option>
+<option value="solar">Solar</option>
+<option value="junk-removal">Junk removal and hauling</option>
+<option value="locksmith">Locksmith</option>
+<option value="fencing">Fencing</option>
+<option value="concrete-paving">Concrete and paving</option>
+<option value="windows-doors">Windows and doors</option>
+<option value="siding-gutters">Siding and gutters</option>
+<option value="flooring">Flooring</option>
+<option value="handyman">Handyman</option>
+</optgroup>
+<optgroup label="Storm and disaster">
+<option value="tree-service">Tree service</option>
+<option value="snow-removal">Snow removal</option>
+<option value="restoration">Water, fire and storm restoration</option>
+<option value="public-adjuster">Public adjuster</option>
+</optgroup>
+<optgroup label="Auto">
+<option value="auto-glass">Auto glass</option>
+<option value="auto-body">Auto body and dent repair</option>
+<option value="towing">Towing and roadside</option>
+<option value="auto-repair">Auto repair</option>
+</optgroup>
+<optgroup label="Business services">
+<option value="insurance">Insurance</option>
+<option value="janitorial-commercial">Commercial cleaning</option>
+<option value="security">Security</option>
+<option value="signs-printing">Signs and printing</option>
+<option value="business-services">Bookkeeping, payroll and IT setup</option>
+</optgroup>
+<optgroup label="Food and events">
+<option value="food-truck">Food truck</option>
+<option value="catering">Catering</option>
+<option value="event-services">Event services</option>
+</optgroup>
+<optgroup label="Other services">
+<option value="moving">Moving</option>
+<option value="real-estate">Real estate</option>
+</optgroup>
+</select>
+</div>
+<div class="sm:w-40">
+<div class="flex flex-col gap-1.5">
+<label for="request-zip" class="text-sm font-semibold text-ink">ZIP code</label>
+<input id="request-zip" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " inputMode="numeric" autoComplete="postal-code" pattern="[0-9]{5}" maxLength="5" required="" placeholder="30030" name="zip"/>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label for="_R_4q_" class="text-sm font-semibold text-ink">Describe the job</label>
+<textarea id="_R_4q_" name="description" required="" minLength="20" maxLength="500" rows="5" aria-describedby="_R_4q_-hint _R_4q_-count" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 resize-y py-3">
+</textarea>
+<p id="_R_4q_-count" class="text-right font-mono text-xs tabular-nums text-muted">0 / 500</p>
+<p id="_R_4q_-hint" class="text-sm text-muted">Say what needs doing and when. Only matching businesses see this. Leave out your phone number, street address and name.</p>
+</div>
+<div class="flex flex-col gap-1.5">
+<label for="request-email" class="text-sm font-semibold text-ink">Your email</label>
+<input id="request-email" aria-describedby="request-email-hint" class="w-full min-h-11 rounded-control border border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted transition-colors hover:border-ink focus-visible:border-ink aria-[invalid=true]:border-danger disabled:opacity-60 " type="email" autoComplete="email" required="" maxLength="254" name="email"/>
+<p id="request-email-hint" class="text-sm text-muted">For the confirm link and replies. Businesses never see it unless you answer them.</p>
+</div>
+<div aria-hidden="true" class="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+<label for="request-leave-blank">Leave this empty</label>
+<input id="request-leave-blank" type="text" tabindex="-1" autoComplete="off" name="leave_blank" value=""/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label for="_R_4qH1_" class="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
+<input id="_R_4qH1_" type="checkbox" required="" class="mt-0.5 h-5 w-5 shrink-0 accent-brand" name="consent"/>
+<span class="min-w-0 break-words">I am 18 or older and agree to the <a class="font-medium text-brand-text underline" href="/terms">Terms</a> and <a class="font-medium text-brand-text underline" href="/privacy">Privacy Policy</a>, Holler may send my request to local businesses and show only the service and my city on public pages, and I know Holler does not check or vouch for any business and this is not for emergencies.</span>
+</label>
+</div>
+<div>
+<button type="submit" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-brand text-on-brand hover:bg-brand-raised active:bg-brand-deep min-h-12 px-6 text-base  w-full sm:w-auto">Send my request</button>
+</div>
+</form>
+</div>
+</section>
+<section aria-labelledby="request-next" class="mt-12">
+<h2 id="request-next" class="text-3xl text-ink md:text-4xl">What happens after you send it</h2>
+<ol class="mt-6 flex list-none flex-col gap-5 text-ink [counter-reset:step] [&amp;&gt;li]:relative [&amp;&gt;li]:pl-12 [&amp;&gt;li]:[counter-increment:step] [&amp;&gt;li]:before:absolute [&amp;&gt;li]:before:left-0 [&amp;&gt;li]:before:top-0 [&amp;&gt;li]:before:inline-flex [&amp;&gt;li]:before:size-8 [&amp;&gt;li]:before:items-center [&amp;&gt;li]:before:justify-center [&amp;&gt;li]:before:rounded-full [&amp;&gt;li]:before:bg-brand [&amp;&gt;li]:before:font-mono [&amp;&gt;li]:before:text-sm [&amp;&gt;li]:before:text-signal [&amp;&gt;li]:before:content-[counter(step)]">
+<li>We email you a link. Open it, then press the button on the page. Nothing is posted until you press it. A request you never confirm is deleted after 7 days.</li>
+<li>Once you confirm, Holler&#x27;s public pages show only the service and your city. Your description is never on a public page.</li>
+<li>Matching businesses near you get your description in their Holler feed and alert email, after a filter takes out phone numbers, emails, links, street addresses and names. It can miss things. Leave them out.</li>
+<li>They reply by email through Holler. You see the business name, its city and its reply. Businesses never see your email address unless you answer them. Then they get your address and what you write back. Nothing else.</li>
+<li>Your request stays open for 14 days. Close it sooner with the link in the email we send when it goes live. It leaves Holler&#x27;s pages within about 15 minutes.</li>
+</ol>
+</section>
+<section aria-labelledby="request-know" class="mt-12">
+<h2 id="request-know" class="text-3xl text-ink md:text-4xl">Good to know</h2>
+<div class="mt-6 flex flex-col border-t-2 border-ink text-ink [&amp;&gt;p]:border-b [&amp;&gt;p]:border-line [&amp;&gt;p]:py-4">
+<p>Holler is new. Some areas have no businesses on it yet, so you may get no replies at all. Up to 5 businesses can answer one request.</p>
+<p>Holler does not check businesses or their work. Ask for a license and proof of insurance before you hire anyone.</p>
+<p>We email a copy of each confirmed request to Holler&#x27;s support inbox, so we can remove one that breaks the rules. Our email provider keeps its own delivery records.</p>
+<p>Close the request and we delete your email address and your description right away. If it just runs out, we delete them 30 days later. We keep only the service, ZIP code, city and dates. Read the <a class="font-medium text-brand-text underline decoration-1 underline-offset-4" href="/privacy">privacy policy</a> for the details.</p>
+<p>It costs you nothing. Businesses pay for Holler.</p>
+</div>
+</section>
+</div>
+</div>
+</main>
+<footer class="on-brand mt-auto bg-ink">
+<div class="mx-auto w-full max-w-[1200px] px-6 grid gap-10 pb-8 pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-12">
+<div class="flex max-w-sm flex-col gap-3">
+<a class="inline-flex shrink-0 items-center gap-2.5 self-start min-h-11" aria-label="Holler home" href="/">
+<svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+<rect width="32" height="32" rx="6" fill="var(--color-signal)">
+</rect>
+<g transform="translate(6.5 6.5) scale(0.7917)" stroke="var(--color-ink)" stroke-width="2.4" stroke-linecap="round">
+<circle cx="12" cy="12" r="2">
+</circle>
+<path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14">
+</path>
+</g>
+</svg>
+<span class="font-display leading-none tracking-[0.01em]" style="font-size:1.875rem">Holler</span>
+</a>
+<p class="text-balance text-[0.9375rem] text-on-brand-faint">See where the work is near you this week.</p>
+</div>
+<nav aria-label="Footer" class="grid grid-cols-1 gap-x-5 gap-y-8 min-[18rem]:grid-cols-2 md:grid-cols-4">
+<div class="min-w-0">
+<h2 class="eyebrow">Product</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/check">Check your area</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/pricing">Pricing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/#how">How it works</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/storms">Storm reports</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/request">Request a service</a>
+</li>
+<li>
+<a lang="es" hrefLang="es" class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/es">Español</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Trades</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/landscaping">Landscaping</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/lawn-care">Lawn care</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/siding-gutters">Gutters and siding</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/check?trade=pressure-washing">Pressure washing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/fencing">Fencing</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/painting">Painting</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for/cleaning">Cleaning</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/for">All trades</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Learn</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/local">By city</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/guides">Guides</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/faq">FAQ</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/data">Local public records in numbers</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/about">About</a>
+</li>
+</ul>
+</div>
+<div class="min-w-0">
+<h2 class="eyebrow">Company</h2>
+<ul class="mt-1 flex flex-col">
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/privacy">Privacy</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/terms">Terms</a>
+</li>
+<li>
+<a class="h-link text-[0.9375rem] leading-snug text-on-brand" href="/delete-account">Delete account</a>
+</li>
+</ul>
+</div>
+</nav>
+</div>
+<div class="mx-auto w-full max-w-[1200px] px-6 pb-10">
+<div class="flex flex-col gap-2 border-t border-brand-raised pt-6 text-sm text-on-brand-faint">
+<p class="text-pretty">Data comes from public government records and can be late or wrong, and Holler is not affiliated with or endorsed by any government agency. Check the source before you act.</p>
+<address class="not-italic">Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.</address>
+</div>
+</div>
+</footer>
+</div>

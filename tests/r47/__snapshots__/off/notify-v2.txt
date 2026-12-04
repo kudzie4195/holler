@@ -1,0 +1,76 @@
+## reads
+holler_matches | id, user_id, created_at, alert_hold, distance_mi, signal:holler_signals(id, source, external_id, expires_at, kind, title, summary, url, city, state, lat, lon, occurred_at, severity, categories, subtype:data->>subtype, approxLocation:data->>approxLocation, loc:data->>loc, alertId:data->>alertId, deadline:data->>deadline,fixBy:data->>fixBy,responseDeadline:data->>responseDeadline,dueDate:data->>dueDate, jobValue:data->>jobValue, permitStage:data->>permitStage,permitStageAt:data->>permitStageAt,permitStageUpdate:data->>permitStageUpdate, maxHailSizeIn:data->>maxHailSizeIn,maxWindGustMph:data->>maxWindGustMph,hazardFrom:data->>hazardFrom, bidBuyer:data->>buyer, samSetAside:data->>setAside, managerName:data->>managerName,managerRole:data->>managerRole) | eq:notified=false eq:status=new order:created_at={"ascending":false} order:id={"ascending":false}
+holler_profiles | user_id, business_name, categories, plan, alert_email, subscription_status, trial_ends_at, last_notified_at, email_verified_at, created_at, plan_source, store_expires_at | in:user_id=["a"]
+holler_profiles | user_id, language | in:user_id=["a"]
+holler_profiles | user_id, zip, city, state, lat, lon, radius_mi, extra_areas, keywords | in:user_id=["a"]
+holler_requests | public_id, status, expires_at, public_summary | in:public_id=["req_0123456789abcdef0123"]
+holler_signal_ai | signal_id,trades,notes,prompt_v | in:signal_id=[318349,990001]
+holler_signal_ai | signal_id,trades,notes,prompt_v | in:signal_id=[318349,990001]
+holler_matches | id, status, alert_hold, signal:holler_signals(id, title, summary, kind, source, url, expires_at, state, lat, lon, severity, categories, subtype:data->>subtype, deadline:data->>deadline,fixBy:data->>fixBy,responseDeadline:data->>responseDeadline,dueDate:data->>dueDate) | eq:user_id=a eq:notified=true in:status=["new","saved"] gte:created_at=2026-10-17T12:20:00.000Z order:created_at={"ascending":false} limit:200
+## writes
+holler_matches update {"notified":true} in:id=[1002]
+holler_matches update {"notified":true} in:id=[1000,5000]
+holler_profiles update {"last_notified_at":"2026-12-01T12:20:00.000Z"} eq:user_id=a
+holler_alert_log update {"emailed_at":"2026-12-01T12:20:00.000Z"} eq:user_id=a in:signal_id=[318349,990001] is:emailed_at=null
+## json
+{
+ "ok": true,
+ "users_considered": 1,
+ "emailed": 1,
+ "matches_marked": 2,
+ "matches_skipped_marked": 1,
+ "skipped_throttled": 0,
+ "skipped_not_entitled": 0,
+ "skipped_alerts_off": 0,
+ "skipped_unverified": 0,
+ "skipped_no_email_provider": 0,
+ "failed": 0,
+ "cards_v2": true,
+ "push": {},
+ "lookup": {
+  "calls": 0,
+  "found": 0,
+  "notFound": 0,
+  "cacheHits": 0,
+  "timedOut": 0,
+  "spentUsd": 0,
+  "msLeft": 6000,
+  "skipped": {},
+  "refused": {},
+  "breaker": null
+ }
+}
+## email 1 to a@member.test
+subject: Service request: Service request in Marietta: Roofing
+### text
+NEW SINCE YESTERDAY · 2 ALERTS
+
+A new request near 30060
+
+SERVICE REQUEST
+21 hr ago · 0.4 mi
+Service request in Marietta: Roofing
+Reply to this request: https://localholler.com/app#card-5000
+
+OPEN BID · DUE DEC 3
+5 days ago · about 32 mi · county-wide
+Fire Station #18 Roof Replacement
+Buyer: Gwinnett County Purchasing. Due Dec 3, 2026, 3 days left.
+Why you got it: the listing covers a whole county, so we send it up to 15 mi past your 25 mi radius.
+Open the bid notice: https://www.gwinnettcounty.com/static/upload/bid/802513/BL154-26%20NOT.pdf
+Add the due date to a calendar: https://calendar.google.com/calendar/render?action=TEMPLATE&text=Fire+Station+%2318+Roof+Replacement&dates=20261203%2F20261204&details=https%3A%2F%2Fwww.gwinnettcounty.com%2Fstatic%2Fupload%2Fbid%2F802513%2FBL154-26%2520NOT.pdf
+
+Nothing else new near 30060 since yesterday. Holler reads public records through the day and emails you about the ones that match.
+
+Each card that comes from a public record links to its public source. A bid listing does not say who will win. A request or a public post is in its writer's own words, and Holler has not checked them. Trial day 3 of 30.
+Alert settings: https://localholler.com/app/settings
+
+You get this because email alerts are on for your Holler account.
+Turn off email alerts: https://localholler.com/api/cron/notify/unsubscribe?t=YS51bnN1Yg.AJcMPxdUsQK7Vkx4ctVoOw4bXYzuraWvkicj44siIS4
+
+Questions? Contact us: support@localholler.com
+
+Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.
+
+### html
+<style>:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme:dark){.h-page{background:#101814 !important}.h-card,.h-item{background:#17211C !important;border-color:#2C3A32 !important}.h-h1,.h-head,.h-ink,.h-why{color:#ECEFE9 !important}.h-meta,.h-small,.h-page > p{color:#AEB7B0 !important}.h-link{color:#9FD6B4 !important}.h-chip{background:#21302A !important;border-color:#35463D !important;color:#ECEFE9 !important}.h-chip-strong{background:#2E5A41 !important;border-color:#2E5A41 !important;color:#F5F4EF !important}.h-btn{background:#2E5A41 !important}.h-btn a{color:#F5F4EF !important}.h-cta{background:#2E5A41 !important;color:#F5F4EF !important;border:1px solid #9FD6B4 !important}.h-quote{background:#17211C !important;border-left-color:#2E5A41 !important;color:#ECEFE9 !important}}</style><div class="h-page" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;max-width:560px;margin:0 auto;padding:16px;color:#14201A;background:#F5F4EF;line-height:1.5"><div style="background:#1E3A2C;border-radius:10px 10px 0 0;padding:14px 24px;line-height:30px"><img src="https://localholler.com/email-mark.png" width="30" height="30" alt="" style="display:inline-block;width:30px;height:30px;border:0;border-radius:6px;vertical-align:middle;margin:0 10px 0 0"><span style="font-family:'HelveticaNeue-CondensedBold','Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,Arial,sans-serif;font-size:26px;font-weight:700;text-transform:uppercase;letter-spacing:0.02em;line-height:30px;vertical-align:middle;color:#F5F4EF">HOLLER</span></div><div class="h-card" style="background:#FFFFFF;border:1px solid #DEDCD2;border-top:0;border-radius:0 0 10px 10px;padding:24px 20px"><p class="h-link" style="margin:0 0 6px 0;font-family:'JetBrains Mono', Menlo, Consolas, monospace;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;color:#2E5A41">NEW SINCE YESTERDAY · 2 ALERTS</p><h1 class="h-h1" style="font-family:'HelveticaNeue-CondensedBold','Avenir Next Condensed','Arial Narrow','Roboto Condensed',sans-serif-condensed,Arial,sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:0.01em;line-height:1.15;text-wrap:balance;color:#14201A;font-size:23px;margin:0 0 12px 0">A new request near 30060</h1><div role="list" style="margin:0;padding:0"><div role="listitem" style="margin:0 0 12px 0;padding:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="h-item" style="width:100%;border-collapse:separate;background:#FFFFFF;border:1px solid #DEDCD2;border-radius:12px"><tr><td style="padding:16px;overflow-wrap:anywhere;word-break:break-word"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="h-chip h-chip-strong" style="background:#1E3A2C;border:1px solid #1E3A2C;border-radius:999px;padding:5px 11px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:12px;font-weight:700;line-height:14px;color:#F5F4EF">SERVICE REQUEST</td></tr></table></td></tr></table><div class="h-meta" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:13px;line-height:1.5;color:#5B635D;margin:8px 0 0 0">21 hr ago · 0.4 mi</div><div class="h-head" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:19px;line-height:1.3;font-weight:700;margin:6px 0 0 0;color:#14201A">Service request in Marietta: Roofing</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 0 0;border-collapse:separate"><tr><td class="h-btn" style="background:#1E3A2C;border:1px solid #1E3A2C;border-radius:10px;padding:12px 16px"><a href="https://localholler.com/app#card-5000" style="display:block;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:15px;font-weight:600;line-height:18px;color:#F5F4EF;text-decoration:none">Reply to this request</a></td></tr></table></td></tr></table></div><div role="listitem" style="margin:0 0 12px 0;padding:0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="h-item" style="width:100%;border-collapse:separate;background:#FFFFFF;border:1px solid #DEDCD2;border-radius:12px"><tr><td style="padding:16px;overflow-wrap:anywhere;word-break:break-word"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="h-chip h-chip-strong" style="background:#1E3A2C;border:1px solid #1E3A2C;border-radius:999px;padding:5px 11px;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:12px;font-weight:700;line-height:14px;color:#F5F4EF">OPEN BID · DUE DEC 3</td></tr></table></td></tr></table><div class="h-meta" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:13px;line-height:1.5;color:#5B635D;margin:8px 0 0 0">5 days ago · about 32 mi · county-wide</div><div class="h-head" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:19px;line-height:1.3;font-weight:700;margin:6px 0 0 0;color:#14201A">Fire Station #18 Roof Replacement</div><div class="h-why" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:14px;line-height:1.5;color:#14201A;margin:6px 0 0 0">Buyer: Gwinnett County Purchasing. Due Dec 3, 2026, 3 days left.</div><div class="h-meta" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:13px;line-height:1.5;color:#5B635D;margin:6px 0 0 0">Why you got it: the listing covers a whole county, so we send it up to 15 mi past your 25 mi radius.</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px 0 0 0;border-collapse:separate"><tr><td class="h-btn" style="background:#1E3A2C;border:1px solid #1E3A2C;border-radius:10px;padding:12px 16px"><a href="https://www.gwinnettcounty.com/static/upload/bid/802513/BL154-26%20NOT.pdf" style="display:block;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:15px;font-weight:600;line-height:18px;color:#F5F4EF;text-decoration:none">Open the bid notice</a></td><td style="width:8px;font-size:0;line-height:0">&nbsp;</td><td class="h-btn" style="background:#FFFFFF;border:1px solid #7C847E;border-radius:10px;padding:12px 16px"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Fire+Station+%2318+Roof+Replacement&amp;dates=20261203%2F20261204&amp;details=https%3A%2F%2Fwww.gwinnettcounty.com%2Fstatic%2Fupload%2Fbid%2F802513%2FBL154-26%2520NOT.pdf" style="display:block;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:15px;font-weight:600;line-height:18px;color:#14201A;text-decoration:none">Add the due date to a calendar</a></td></tr></table></td></tr></table></div></div><p class="h-meta" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;font-size:14px;line-height:1.5;color:#5B635D;margin:0 0 12px 0;border-top:1px solid #DEDCD2;padding-top:12px">Nothing else new near 30060 since yesterday. Holler reads public records through the day and emails you about the ones that match.</p><p class="h-small" style="font-size:13px;color:#5B635D;line-height:1.6;margin:16px 0 0 0">Each card that comes from a public record links to its public source. A bid listing does not say who will win. A request or a public post is in its writer&#39;s own words, and Holler has not checked them. Trial day 3 of 30. <a class="h-link" href="https://localholler.com/app/settings" style="color:#5B635D">Alert settings</a> &middot; <a class="h-link" href="https://localholler.com/api/cron/notify/unsubscribe?t=YS51bnN1Yg.AJcMPxdUsQK7Vkx4ctVoOw4bXYzuraWvkicj44siIS4" style="color:#5B635D">Turn off email alerts</a></p><p class="h-small" style="font-size:13px;color:#5B635D;margin:12px 0 0 0">You get this because email alerts are on for your Holler account. Questions? <a class="h-link" href="mailto:support@localholler.com" style="color:#5B635D">Contact us</a>.</p></div><p style="font-size:13px;color:#5B635D;margin:16px 0 0 0">Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.</p></div>
