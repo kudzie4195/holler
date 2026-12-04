@@ -84,6 +84,7 @@ export const ENV_KEYS = [
   'HOLLER_NYC_HEAT_LIVE',
   'HOLLER_DC_311_LIVE',
   'HOLLER_ARLINGTONVA_PERMITS_ENABLED',
+  'HOLLER_RETIRED_FEEDS_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -223,6 +224,9 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_DC_311_LIVE: process.env.HOLLER_DC_311_LIVE,
   // Round 45: fetch the Arlington County VA permit feed (odata-arlingtonva-permits) ON PROBATION. Server only; read at call time.
   HOLLER_ARLINGTONVA_PERMITS_ENABLED: process.env.HOLLER_ARLINGTONVA_PERMITS_ENABLED,
+  // Round 46 (lib/signals/retired-sources.ts): skip the probation feeds whose upstream is gone and give quiet feeds their recorded reason
+  // in the health email. Server only; read at call time.
+  HOLLER_RETIRED_FEEDS_ENABLED: process.env.HOLLER_RETIRED_FEEDS_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

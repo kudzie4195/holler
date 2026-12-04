@@ -13,6 +13,7 @@ import { labelFor, ruleFor } from '@/lib/signals/lead-rules';
 import { markRepeats } from '@/lib/signals/repeat-marks';
 import { sanitizeSample } from '@/lib/signals/samples';
 import { dc311Live, nycHeatLive } from '@/lib/signals/launch-switches';
+import { isRunNote } from '@/lib/signals/probation-note';
 import {
   ARLINGTONVA_ATTRIBUTION,
   ARLINGTONVA_COLUMNS,
@@ -313,7 +314,9 @@ describe('NYC HPD heat and hot water (socrata-nyc-hpd-heat, HOLLER_NYC_HEAT_LIVE
     const live = buildSocrataAdapter({ ...HEAT_DS, probation: false });
     const report = await runScan({ dry: true, now: NOW, adapters: [live], fetchImpl: fetch as never });
     expect(report.sources[0].status).toBe('ok');
-    expect(report.sources[0].note).toBe('probation note: row cap reached: 1000 rows read (limit 1000); older rows in the window were not read');
+    // Round 46: a LIVE source's note is labelled "run note:", never "probation note:"; it is still read as a note, not a failure.
+    expect(report.sources[0].note).toBe('run note: row cap reached: 1000 rows read (limit 1000); older rows in the window were not read');
+    expect(isRunNote(report.sources[0].note)).toBe(true);
     // A live source without keepsRunNote keeps no note (unchanged).
     const plain = await runScan({ dry: true, now: NOW, adapters: [{ ...live, keepsRunNote: undefined }], fetchImpl: fetch as never });
     expect(plain.sources[0].note).toBeUndefined();

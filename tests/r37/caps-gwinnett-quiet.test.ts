@@ -38,7 +38,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe('row cap: socrata-dallas-permits reads up to six pages and stops on a short page', () => {
+// Round 46: socrata-dallas-permits itself is back to ONE page (its six pages sorted the oldest permits first: tests/signals/feed-health-r46.test.ts).
+// The paging machinery it proved stays, tested on the same dataset with maxPages 6 set here.
+const DALLAS_PAGED = () => ({ ...socrata('socrata-dallas-permits'), maxPages: 6 });
+describe('row cap: a six-page Socrata probation dataset (Dallas shape) reads up to six pages and stops on a short page', () => {
   function dallasPortal(total: number) {
     const offsets: number[] = [];
     const logs: string[] = [];
@@ -56,20 +59,20 @@ describe('row cap: socrata-dallas-permits reads up to six pages and stops on a s
   }
   it('1200 rows: three requests (500, 500, 200), no cap note', async () => {
     const p = dallasPortal(1200);
-    await buildSocrataAdapter(socrata('socrata-dallas-permits')).fetch(p.c);
+    await buildSocrataAdapter(DALLAS_PAGED()).fetch(p.c);
     expect(p.offsets).toEqual([0, 500, 1000]);
     expect(p.logs.join(' ')).not.toMatch(/row cap/);
   });
   it('a window with more than 3000 rows reads six pages and says what was not read', async () => {
     const p = dallasPortal(4000);
-    await buildSocrataAdapter(socrata('socrata-dallas-permits')).fetch(p.c);
+    await buildSocrataAdapter(DALLAS_PAGED()).fetch(p.c);
     expect(p.offsets).toEqual([0, 500, 1000, 1500, 2000, 2500]);
     expect(p.logs.join(' ')).toMatch(/row cap reached: 3000 rows read \(limit 3000\)/);
   });
   it('every page orders by :updated_at with the id as the tiebreak, so no row is read twice or skipped between pages', async () => {
     const urls: string[] = [];
     const c: AdapterContext = { since: NOW, now: NOW, env: {}, log: () => undefined, fetch: (async (u: unknown) => (urls.push(String(u)), new Response('[]', { status: 200 }))) as typeof fetch };
-    await buildSocrataAdapter(socrata('socrata-dallas-permits')).fetch(c);
+    await buildSocrataAdapter(DALLAS_PAGED()).fetch(c);
     expect(new URL(urls[0]).searchParams.get('$order')).toBe(':updated_at DESC, permit_number');
   });
   it('the paging guard: a probation source starts no further page with less than PAGE_START_LEFT_MS left of PAGING_BUDGET_MS', () => {

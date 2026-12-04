@@ -15,9 +15,10 @@ import { PROBATION_NOTE_PREFIX } from './probation-note';
 export const NEWEST_MIN_LEFT_MS = 3_000;
 
 /** The one-line note. `newest` is an ISO date or datetime, or null when it could not be read, or 'none' when the layer holds no record. */
-export function quietNote(id: string, days: number, kind: 'layer' | 'dataset', newest: string | null | 'none'): string {
+export function quietNote(id: string, days: number, kind: 'layer' | 'dataset', newest: string | null | 'none', probeDays?: number): string {
   const day = newest && newest !== 'none' ? newest.slice(0, 10) : null;
-  const tail = newest === 'none' ? `the ${kind} holds no record` : day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `the newest record in the ${kind} is ${day}` : `the newest record in the ${kind} could not be read`;
+  // Round 46: a bounded newest-record read (SocrataDataset.newestProbeDays) that found nothing says how far it looked.
+  const tail = newest === 'none' && probeDays ? `the ${kind} holds no record in the last ${probeDays} days` : newest === 'none' ? `the ${kind} holds no record` : day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `the newest record in the ${kind} is ${day}` : `the newest record in the ${kind} could not be read`;
   return `${PROBATION_NOTE_PREFIX} ${id}: no rows in the last ${days} days; ${tail}`;
 }
 

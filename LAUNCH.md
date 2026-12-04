@@ -743,6 +743,7 @@ Optional data sources. Each missing key shows up as "skipped(env)" in the scan t
 - [ ] `HOLLER_NYC_HEAT_LIVE` (round 45; off unless `1`, `true`, `on` or `yes`; leave empty at the deploy and follow "Launch data (round 45)" below). On: NYC HPD heat and hot water orders (`socrata-nyc-hpd-heat`) are a LIVE source for HVAC (heat) and plumbing (hot water) only, one heads-up per building per heating season, block-level location. Inlined at build (`lib/build-switches.ts`), so set it before a deploy and redeploy after a change. Rollback: empty it and redeploy.
 - [ ] `HOLLER_DC_311_LIVE` (round 45; off unless `1`, `true`, `on` or `yes`). On: DC 311 (`arcgis-dc-311`) stores its rows; every sampled request type is city work and stays background, so it adds no alert today, and it is never claimed as coverage (no "311" in DC titles or feeds) while that holds (see "Launch data (round 45)"). Inlined at build; redeploy after a change. Rollback: empty it and redeploy.
 - [ ] `HOLLER_ARLINGTONVA_PERMITS_ENABLED` (round 45; off unless `1`, `true`, `on` or `yes`; safe to turn on at once). On: the Arlington County, Virginia permit feed (`odata-arlingtonva-permits`) is fetched every 12 hours ON PROBATION: samples only. Its OData date filter and `$select` were not tried from here, so read the next health email or `GET /api/admin/sources` after one run. Server only; read at call time.
+- [ ] `HOLLER_RETIRED_FEEDS_ENABLED` (round 46; off unless `1`, `true`, `on` or `yes`; safe to turn on at once). On: five probation feeds whose upstream is gone stop being fetched and stop erroring every day, and the health email lists each under "Not configured (skipped on purpose)" with its reason; three quiet feeds with a recorded reason say why under "Watch". All eight are on probation, so no member, page, email or count changes (see "Feed health (round 46)"). Server only; read at call time. Rollback: empty it.
 - [ ] `HOLLER_STAGE_UPDATES_ENABLED` (round 17 construction stage updates; off unless `1`, `true`, `on` or `yes`; leave empty at first). The owner turns it on AFTER ONE DRY CHECK per source: `GET /api/admin/stage-probe?source=<id>` with `Authorization: Bearer <CRON_SECRET>` (Bearer only; ids are listed when `source` is left out). It runs the stage query once for that source, writes nothing, and returns `rowCount`, `sampleStatuses` (the portal's own status text) and `dateColumnAccepted`. Turn the flag on only for a source where `dateColumnAccepted` is true and the sample statuses look like permit statuses. The date columns (SF `status_date`, the others `:updated_at`) are not in this repo's fixtures, so this check is the live proof. Redeploy after setting it (env changes apply to new deployments only). Rollback: empty the variable and redeploy.
 - [ ] `HOLLER_VIOLATION_OWNERS_ENABLED` (round 18 owner companies on code-violation cards; off unless `1`, `true`, `on` or `yes`; leave empty). With it off no owner column is read, stored or shown. Two things must be true before it is set: the owner has decided that naming a property's owner beside a code violation is acceptable, and the two owner columns are confirmed on the live portals (Chicago 22u3-xenr `property_owner`, Austin 6wtj-zbtb `owner_name`; both are only in hand-written fixtures; `scripts/check-contact-columns.ts` lists a portal's columns). Until the columns are confirmed the feature shows nothing even when on. Needs migration 0030. Rollback: empty it and redeploy.
 - [ ] `HOLLER_LOCAL_BIDS_ENABLED` (Atlanta-area agency bid pages read with Firecrawl; off unless `1`, `true`, `on` or `yes`). Separate from `HOLLER_BIDS_ENABLED` on purpose: turning on the city bids does not start Firecrawl spend. Leave it empty for now; the "Round 16 order" block in step 1 says when to set it (steps 4 and 5: after the deploy and the probes).
@@ -1016,6 +1017,38 @@ Owner steps, in this order:
 3. Montgomery needs nothing. Its next quiet run says "the window holds N rows and every one has a corrected date". If a run ever stores samples, the county has started to publish uncorrected violations.
 4. Set `HOLLER_NYC_HEAT_LIVE=1` and redeploy. After a week, count the heads-up cards per trade in New York and re-measure the plumbing cell on Dec 8 with them. The figure holds for the heating season only.
 5. `HOLLER_DC_311_LIVE`: optional, and keeping it off is fine. It stores DC 311 rows but adds no alert and no public claim with today's request types.
+
+## Feed health (round 46)
+
+From the Dec 4 health email. Every source below is on probation (samples only) unless the row says live. Read only: `holler_scan_runs`, `holler_source_health`, `holler_source_samples`.
+
+| Source | What the email said | What it was | Change | State now |
+|---|---|---|---|---|
+| `socrata-chicago-permits` (live) | HTTP 503 | 3 x 503 and 1 timeout in 56 runs over 14 days, never two in a row; the run before and after worked | none | transient |
+| `socrata-montgomery-violations` | 76 rows, all corrected | the r45 outcome | none to the fetch; quiet reason recorded | probation, keeps running |
+| `carto-phl-sales` | newest 2026-08-11 | 23 runs, no deed after 2026-08-11 | retired (switch) | retired |
+| `socrata-nyc-hpd-violations` | newest record could not be read | the newest-date read sorted the whole dataset and timed out at 4 s | that read now looks at 30 days | probation |
+| `socrata-txsales-dallas-business`, `socrata-txsales-houston-business` | schema mismatch | column renamed | `taxpayer_organization_type` | probation |
+| `socrata-tabc-dallas-business`, `socrata-tabc-houston-business` | schema mismatch | `received_date` and `ownership_type` gone | date `submission_date`; keep rule on the trade name | probation |
+| `socrata-la-occupancy-permits` | schema mismatch | four columns renamed | `address_start` + `street_name`, `latitude_longitude`, `contractors_business_name` | probation |
+| `arcgis-miamidade-permits` | schema mismatch | new layer schema | `PermitNumber`, `PermitIssuedDate`, `ContractorName`, `EstimatedValue` | probation |
+| `arcgis-tempe-permits` | text date | `IssuedDate` is text | `IssuedDateDtm` | probation |
+| `arcgis-phoenix-violations`, `arcgis-phoenix-liquor-business` | schema mismatch | the new layers have no date column | retired (switch) | retired |
+| `socrata-dallas-permits` | newest 2020 | NOT frozen: round 37's six pages sorted the oldest permits first | back to one page | probation |
+| `arcgis-houston-311` | 404 | 404 on all 93 runs since tracking began | retired (switch) | retired |
+| `arcgis-phoenix-permits` | 503 | the layer's newest record is 2022-06-29 | retired (switch) | retired |
+| `arcgis-arlington-permits` | 8 s field list timeout | 1 of 47 runs | none | transient |
+| `bids-rockdale` (live) | check timeout | 4 of 12 daily runs | none (a longer check would eat the extraction's time inside the 36 s budget) | intermittent |
+| `bids-tucker` (live) | extract timeout 408 | 1 of 12 | none | transient |
+| `bids-dunwoody` (live) | robots.txt unreachable | every run since 2026-12-01 | the error now says why robots.txt could not be read; the page is still never fetched | owner check |
+
+Owner steps:
+
+1. Deploy with `HOLLER_RETIRED_FEEDS_ENABLED` empty. The schema fixes, the HPD read and the Dallas page fix take effect (all probation feeds); nothing a member sees changes.
+2. Read the next health email. A fixed feed either stores samples or shows a new "schema mismatch" line with the real names. Keep each on probation until its samples have been read.
+3. Set `HOLLER_RETIRED_FEEDS_ENABLED=1`. The five retired feeds leave "Needs attention". To bring one back, follow its `revive` line in `lib/signals/retired-sources.ts` and delete its entry.
+4. Philadelphia sales: run `select max(display_date), max(recording_date) from rtt_summary` on phl.carto.com. If `display_date` is current, the feed can come back on that column.
+5. Dunwoody: read the reason in the next error line (an HTTP status or "no answer"). If the city's robots.txt is down for good, ask the city or drop the page; it is never fetched without it.
 
 ## 8. Stripe
 

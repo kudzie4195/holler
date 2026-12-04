@@ -126,6 +126,12 @@ export interface SocrataDataset {
    * filter matched nothing" from "the window is empty"; these words say what the filter drops ("every one has a corrected date").
    */
   windowCountWhy?: string;
+  /**
+   * Round 46: the newest-record read of a quiet probation run (socrata.ts newestSocrataRecord) looks only at the last N days. A very large
+   * dataset (NYC HPD, millions of rows) could not sort the whole table in the read's 4 s, so the note said "could not be read"; a bounded
+   * read sorts N days only. An empty bounded read is said as "no record in the last N days". Absent: the whole dataset, as before.
+   */
+  newestProbeDays?: number;
   verifiedUrl: string;
   fieldSource: 'sourced' | 'assumed';
   note?: string;
@@ -920,8 +926,11 @@ export const SOCRATA_DATASETS: SocrataDataset[] = [
     // Round 19 coverage: ON PROBATION. issued_date is TEXT (MM/DD/YY), so the window and order use the system column :updated_at and the
     // issue date is parsed in code; a row issued more than 30 days ago is dropped. No coordinates: the ZIP centroid places the row.
     queryDateField: ':updated_at', dateFormat: 'mdy', maxRecordAgeDays: 30, zipCentroid: { near: { lat: 32.7767, lon: -96.797 }, maxMi: 40 }, strictAddress: true, schemaUnverified: true,
-    // Round 37: one page of 500 was full on every run ("row cap reached: 500 rows read"), so older rows in the window were never read. Up to six pages (3,000 rows), stopped early by the time budget.
-    maxPages: 6,
+    // Round 46: back to ONE page. Round 37 allowed six pages, and a paged query orders `:updated_at DESC, permit_number`: the city reloads
+    // the whole dataset, so every row shares one :updated_at and the tie-break by permit number put the OLDEST permits first (3,000 rows,
+    // newest issued 2020-11-19, "no rows in the last 30 days" on every run since the 2026-11-30 deploy). The single page, ordered by
+    // :updated_at alone, returned current permits on all 31 runs from 2026-11-23 to 11-30 (1,034 samples issued 2026-11-19 to 11-29).
+    // The dataset is NOT frozen. A full page still says "row cap reached" (older rows in the window not read): expected, samples only.
     titleFields: ['work_description', 'permit_type'], textFields: ['work_description', 'permit_type', 'land_use'],
     summaryFields: ['permit_type', 'value'], addressFields: ['street_address'], zipField: 'zip_code', cadenceMinutes: 360,
     verified: true, probation: true, verifiedUrl: D('www.dallasopendata.com', 'e7gq-4sah'), fieldSource: 'sourced',
