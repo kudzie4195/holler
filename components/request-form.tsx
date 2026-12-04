@@ -33,7 +33,10 @@ export interface RequestPreview {
   labels: Record<string, string>;
 }
 
-type CountState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'error' } | { kind: 'count'; n: number; trade: string; zip: string };
+/** The server answers a band, never an exact count above 1 (lib/requests/precount.ts countBand). */
+type Band = 'none' | 'one' | 'few' | 'many';
+type CountState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'error' } | { kind: 'count'; band: Band; trade: string; zip: string };
+const BANDS: readonly Band[] = ['none', 'one', 'few', 'many'];
 
 /** "Heating and air (HVAC)" reads "heating and air (HVAC)" inside a sentence; "HVAC" stays as it is. */
 function inSentence(label: string): string {
@@ -46,8 +49,9 @@ export function countLine(lang: Lang, state: CountState, preview: RequestPreview
   if (state.kind === 'error') return t(lang, 'req.count.error');
   if (state.kind !== 'count') return '';
   const trade = inSentence(preview.labels[state.trade] ?? state.trade);
-  if (state.n === 1) return t(lang, 'req.count.one', { trade, zip: state.zip });
-  if (state.n > 1) return t(lang, 'req.count.many', { n: state.n, trade, zip: state.zip });
+  if (state.band === 'one') return t(lang, 'req.count.one', { trade, zip: state.zip });
+  if (state.band === 'few') return t(lang, 'req.count.few', { trade, zip: state.zip });
+  if (state.band === 'many') return t(lang, 'req.count.many', { trade, zip: state.zip });
   return t(lang, preview.routing ? 'req.count.none_routing' : 'req.count.none', { trade, zip: state.zip });
 }
 
@@ -101,9 +105,9 @@ export function RequestForm({
     timer.current = setTimeout(async () => {
       try {
         const res = await fetch(`/api/requests/count?trade=${encodeURIComponent(trade)}&zip=${encodeURIComponent(zip)}`, { headers: { accept: 'application/json' } });
-        const json = (await res.json().catch(() => ({}))) as { ok?: boolean; count?: unknown };
+        const json = (await res.json().catch(() => ({}))) as { ok?: boolean; band?: unknown };
         if (lastAsk.current !== key) return;
-        if (res.ok && json.ok && typeof json.count === 'number' && Number.isInteger(json.count) && json.count >= 0) setCount({ kind: 'count', n: json.count, trade, zip });
+        if (res.ok && json.ok && BANDS.includes(json.band as Band)) setCount({ kind: 'count', band: json.band as Band, trade, zip });
         else setCount({ kind: 'error' });
       } catch {
         if (lastAsk.current === key) setCount({ kind: 'error' });

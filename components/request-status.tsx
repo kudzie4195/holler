@@ -32,7 +32,8 @@ export function RequestStatusBody({ view }: { view: StatusView }) {
         ? t(L, view.routed ? 'req.status.seen_none_routing' : 'req.status.seen_none')
         : view.matched === 1
           ? t(L, 'req.status.seen_some_one')
-          : t(L, 'req.status.seen_some_many', { n: view.matched })
+          : // The same bands as the form's count line (lib/requests/precount.ts countBand): never an exact number above 1.
+            t(L, view.matched <= 5 ? 'req.status.seen_some_few' : 'req.status.seen_some_many')
       : null;
 
   return (

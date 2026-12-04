@@ -19,11 +19,14 @@ export function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const L = langFrom(new URL(req.url).searchParams.get('lang'));
+  const url = new URL(req.url);
+  const L = langFrom(url.searchParams.get('lang'));
   const form = await req.formData().catch(() => null);
+  // The button posts the token in the form; a one-click opt-out (List-Unsubscribe-Post) posts to the link itself, token in the query.
+  const token = tokenFrom(form?.get('token')) || tokenFrom(url.searchParams.get('token'));
   let r: Awaited<ReturnType<typeof optOut>>;
   try {
-    r = await optOut(createAdminClient(), tokenFrom(form?.get('token')));
+    r = await optOut(createAdminClient(), token);
   } catch {
     r = 'error';
   }

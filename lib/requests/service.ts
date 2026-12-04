@@ -667,8 +667,9 @@ export async function replyToRequest(
     .select('id', { count: 'exact', head: true })
     .eq('request_id', request.id);
   if (cErr) return { code: 'unavailable' };
-  // Round 47 (HOLLER_REQUEST_INVITES): a reply from an invited business counts toward the same cap of 5.
-  const invited = deps.invites ? await inviteReplyCount(db, request.id) : 0;
+  // Round 47: a reply from an invited business counts toward the same cap of 5, whenever any round 47 switch is on (invites may have gone
+  // out before HOLLER_REQUEST_INVITES was turned off again). Migration 0047's guard enforces the same in the database.
+  const invited = deps.v2 || deps.routing || deps.invites ? await inviteReplyCount(db, request.id) : 0;
   if (invited === null) return { code: 'unavailable' };
   if ((forRequest ?? 0) + invited >= MAX_REPLIES_PER_REQUEST) return { code: 'full' };
 
@@ -761,7 +762,14 @@ export async function inviteReplyCount(db: Db, requestId: string): Promise<numbe
 export type ReplyState = 'open' | 'replied' | 'closed' | 'full';
 
 /** For the signed-in feed: what the Reply control should show for each of this member's request matches. Other ids are left out. */
-export async function replyStates(db: Db, userId: string, matchIds: number[], now: Date = new Date()): Promise<Record<number, ReplyState>> {
+export async function replyStates(
+  db: Db,
+  userId: string,
+  matchIds: number[],
+  now: Date = new Date(),
+  /** Round 47: count invite replies toward the cap too (any round 47 switch on). Absent: exactly as before. */
+  opts: { invites?: boolean } = {},
+): Promise<Record<number, ReplyState>> {
   const ids = [...new Set(matchIds.filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, 200);
   const out: Record<number, ReplyState> = {};
   if (ids.length === 0) return out;
@@ -786,6 +794,11 @@ export async function replyStates(db: Db, userId: string, matchIds: number[], no
     ? await db.from('holler_request_replies').select('request_id, user_id').in('request_id', reqIds)
     : { data: [] };
   const rep = (replies ?? []) as { request_id: string; user_id: string }[];
+  const invitedBy = new Map<string, number>();
+  if (opts.invites && reqIds.length > 0) {
+    const { data: inv } = await db.from('holler_request_invites').select('request_id').in('request_id', reqIds).not('replied_at', 'is', null);
+    for (const i of (inv ?? []) as { request_id: string }[]) invitedBy.set(i.request_id, (invitedBy.get(i.request_id) ?? 0) + 1);
+  }
 
   const bySignal = new Map(s.map((x) => [x.id, x.external_id]));
   const byPublic = new Map(r.map((x) => [x.public_id, x]));
@@ -796,7 +809,7 @@ export async function replyStates(db: Db, userId: string, matchIds: number[], no
     const forReq = rep.filter((x) => x.request_id === req.id);
     if (forReq.some((x) => x.user_id === userId)) out[match.id] = 'replied';
     else if (!isOpen(req, now)) out[match.id] = 'closed';
-    else if (forReq.length >= MAX_REPLIES_PER_REQUEST) out[match.id] = 'full';
+    else if (forReq.length + (invitedBy.get(req.id) ?? 0) >= MAX_REPLIES_PER_REQUEST) out[match.id] = 'full';
     else out[match.id] = 'open';
   }
   return out;
@@ -807,6 +820,8 @@ export async function replyStates(db: Db, userId: string, matchIds: number[], no
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 export interface PurgeResult {
+  /** Round 47: the routed-request step (lib/requests/routed-expiry.ts), present only while a request switch is on. */
+  routed?: import('./routed-expiry').RoutedResult;
   purged: number;
   deletedPending: number;
   /** Public holler_signals rows of ended requests deleted this run (their holler_matches rows go with them, ON DELETE CASCADE). */

@@ -97,7 +97,11 @@ async function InviteContent({ searchParams }: Pick<PageProps<'/request/invite'>
           ) : null}
           <form method="post" action="/api/requests/invite-reply" className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5">
             <input type="hidden" name="token" value={token} />
-            <Input id="invite-name" name="name" label={t(L, 'req.invp.name')} required maxLength={80} defaultValue={view.businessName} autoComplete="organization" />
+            {/* The name the resident sees is the one the owner entered; it is shown here and cannot be changed (review P2-4). */}
+            <div>
+              <p className="text-sm font-semibold text-ink">{t(L, 'req.invp.name')}</p>
+              <p className="mt-1 break-words text-ink">{view.businessName}</p>
+            </div>
             <Input id="invite-email" name="email" type="email" label={t(L, 'req.invp.email')} hint={t(L, 'req.invp.email_hint')} required maxLength={254} autoComplete="email" />
             <Field id="invite-message" label={t(L, 'req.invp.message')} hint={t(L, 'req.invp.message_hint')}>
               <textarea

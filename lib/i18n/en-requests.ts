@@ -42,7 +42,8 @@ export const EN_REQUESTS = {
 
   // ---- the "who will see it" line (round 47, HOLLER_REQUESTS_V2). Counts are real active members, never padded. ----
   'req.count.one': '1 business on Holler does {trade} near {zip}.',
-  'req.count.many': '{n} businesses on Holler do {trade} near {zip}.',
+  'req.count.few': 'A few businesses on Holler (2 to 5) do {trade} near {zip}.',
+  'req.count.many': 'More than 5 businesses on Holler do {trade} near {zip}.',
   'req.count.none_routing': 'No {trade} business on Holler near you yet. Holler will look for one and email you.',
   'req.count.none': 'No {trade} business on Holler near you yet, so no business may see this request.',
   'req.count.checking': 'Checking who is on Holler near you...',
@@ -143,7 +144,8 @@ export const EN_REQUESTS = {
   'req.status.seen_none': 'No business on Holler does this near you yet.',
   'req.status.seen_none_routing': 'No business on Holler does this near you yet. Holler is looking for one and will email you.',
   'req.status.seen_some_one': 'Holler sent it to 1 business near you.',
-  'req.status.seen_some_many': 'Holler sent it to {n} businesses near you.',
+  'req.status.seen_some_few': 'Holler sent it to a few businesses near you (2 to 5).',
+  'req.status.seen_some_many': 'Holler sent it to more than 5 businesses near you.',
   'req.status.close_h': 'Done with it?',
   'req.status.close_p': 'Close it when you have what you need. It stops replies and we delete your email address and your description.',
   'req.status.close_b': 'Close my request',
@@ -197,6 +199,7 @@ export const EN_REQUESTS = {
   'req.mr.report_q': 'Something wrong with this reply?',
   'req.mr.report_link': 'Report this reply',
   'req.mr.report_text': 'Report it: {address} (subject: Report reply {ref})',
+  'req.mr.invited': 'Holler invited this business to answer your request by email. It is not a Holler member.',
   'req.mr.unknown': 'A business',
 
   // ---- the invite email to one business (HOLLER_REQUEST_INVITES) ----
@@ -208,7 +211,7 @@ export const EN_REQUESTS = {
   'req.inv.join': 'Want requests like this in your feed? Join Holler:',
   'req.inv.once': 'This is the only email you will get from us about this request.',
   'req.inv.optout': 'Do not want emails like this? Opt out here and we never email this address again:',
-  'req.inv.why': 'You got this because the Holler owner picked your business from public permit records near the request.',
+  'req.inv.why': 'You got this because a resident near you asked for {trade}.',
 
   // ---- the one-time reply page (/request/invite) ----
   'req.invp.meta': 'Reply to a request on Holler',

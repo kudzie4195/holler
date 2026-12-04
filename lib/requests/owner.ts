@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import { renderInvite, renderNoMatch } from '@/lib/email/request-emails-v2';
 import { parseLang, type Lang } from '@/lib/i18n';
@@ -14,7 +14,7 @@ import { cleanBusinessName } from '@/lib/email/request-emails';
  * closes like any close: email address and description wiped at once), or, with invites on, invite ONE business by email.
  *
  * Every function here is called only after the owner gate (lib/requests/owner-gate.ts) said yes. None returns the resident's email.
- * Invites: no business address is stored, only a sha256 of it (inviteEmailHash), so the same address is never emailed twice for one
+ * Invites: no business address is stored, only a keyed hash of it (inviteEmailHash, HMAC with the server secret), so the same address is never emailed twice for one
  * request, and an opted-out address (holler_request_optouts) is never emailed again. At most 3 invites per request and 20 a day.
  */
 
@@ -30,7 +30,7 @@ export interface QueueItem {
   summary: string | null;
   confirmedAt: string | null;
   routedAt: string | null;
-  routeState: 'queued' | 'handled' | 'no_match';
+  routeState: 'queued' | 'handled' | 'closing' | 'no_match';
   routeNote: string | null;
   open: boolean;
   invites: number;
@@ -42,7 +42,7 @@ const QUEUE_COLUMNS =
 
 interface QueueRow extends Pick<RequestRow, 'id' | 'status' | 'trade' | 'zip' | 'city' | 'state' | 'lat' | 'lon' | 'public_summary' | 'email' | 'expires_at' | 'confirmed_at'> {
   routed_at: string | null;
-  route_state: 'queued' | 'handled' | 'no_match';
+  route_state: 'queued' | 'handled' | 'closing' | 'no_match';
   route_note: string | null;
 }
 
@@ -51,7 +51,7 @@ export async function listQueue(db: Db, now: Date = new Date()): Promise<{ waiti
   const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
   const [w, d] = await Promise.all([
     db.from('holler_requests').select(QUEUE_COLUMNS).eq('route_state', 'queued').order('routed_at', { ascending: true }).limit(50),
-    db.from('holler_requests').select(QUEUE_COLUMNS).in('route_state', ['handled', 'no_match']).gte('routed_at', since).order('routed_at', { ascending: false }).limit(30),
+    db.from('holler_requests').select(QUEUE_COLUMNS).in('route_state', ['handled', 'closing', 'no_match']).gte('routed_at', since).order('routed_at', { ascending: false }).limit(30),
   ]);
   if (w.error || d.error) return null;
   const rows = [...((w.data ?? []) as QueueRow[]), ...((d.data ?? []) as QueueRow[])];
@@ -120,31 +120,62 @@ export async function markHandled(deps: Pick<RequestDeps, 'db' | 'now'>, id: unk
 /**
  * "Close as no match": the resident gets the honest "we did not find a business" email, then the request closes through closeRequest
  * (the same wipe as the resident's own close: email address, description and filtered text deleted at once, public record expired).
- * The email goes first because the address is gone after the close. If it cannot be sent, nothing changes.
+ * One atomic claim first (route_state 'queued' -> 'closing'), so a double click or a retry can never send the email twice. The email goes
+ * before the close because the address is gone after it. The answer says exactly what happened.
  */
 export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<OwnerResult> {
   if (!deps.secret) return FAILED;
-  const r = await queued(deps.db, id);
-  if (r === 'error') return FAILED;
-  if (!r) return NOT_FOUND;
+  if (typeof id !== 'string' || !UUID_RE.test(id)) return NOT_FOUND;
   const now = (deps.now ?? (() => new Date()))();
-  const lang = (await readV2Fields(deps.db, r.id)).lang;
+  const { data: won, error: cErr } = await deps.db
+    .from('holler_requests')
+    .update({ route_state: 'closing' })
+    .eq('id', id)
+    .eq('route_state', 'queued')
+    .select(QUEUE_COLUMNS);
+  if (cErr) return FAILED;
+  const r = ((won ?? []) as QueueRow[])[0];
+  if (!r) return NOT_FOUND;
+  const finish = (state: 'no_match' | 'queued') =>
+    deps.db.from('holler_requests').update(state === 'no_match' ? { route_state: 'no_match', route_done_at: now.toISOString() } : { route_state: 'queued' }).eq('id', r.id).eq('route_state', 'closing');
+
+  let emailed = false;
   if (r.email && (r.status === 'open' || r.status === 'pending')) {
+    const lang = (await readV2Fields(deps.db, r.id)).lang;
     const place = r.city && r.state ? `${r.city}, ${r.state}` : (r.city ?? `ZIP ${r.zip}`);
     const mail = renderNoMatch({ lang, tradeLabel: tradeLabelIn(lang, r.trade), place, requestUrl: `${deps.siteUrl}${lang === 'es' ? '/es/request' : '/request'}` });
     const sent = await deps.send({ to: r.email, subject: mail.subject, html: mail.html, text: mail.text }).catch(() => false);
-    if (!sent) return { ok: false, error: 'The email to the resident could not be sent, so the request was not closed. Try again.' };
+    if (!sent) {
+      await finish('queued');
+      return { ok: false, error: 'Email not sent. The request is unchanged and back in the queue. Try again.' };
+    }
+    emailed = true;
   }
   const closed = await closeRequest(deps, linkToken('close', r.id, deps.secret));
-  if (closed.state === 'error' || closed.state === 'invalid') return FAILED;
-  const { error } = await deps.db.from('holler_requests').update({ route_state: 'no_match', route_done_at: now.toISOString() }).eq('id', r.id);
+  if (closed.state === 'error' || closed.state === 'invalid') {
+    // The email went out and the claim stays 'closing', so it is never sent again. The address is wiped on schedule by the housekeeping.
+    return {
+      ok: false,
+      error: emailed
+        ? 'Email sent to the resident, but closing the request failed. It will not be emailed again; it runs out on its own and its address is deleted on schedule.'
+        : 'No email was sent (no address on file), and closing the request failed. Try again later.',
+    };
+  }
+  const { error } = await finish('no_match');
   if (error) console.error('[requests] queue state not updated', error.code ?? 'unknown');
-  return { ok: true, message: 'Closed as no match. The resident was told.' };
+  return {
+    ok: true,
+    message: emailed ? 'Email sent to the resident. Request closed as no match.' : 'No email sent: the request had already ended and its address was deleted. Marked no match.',
+  };
 }
 
-/** sha256 of the address as typed (trimmed, lower case). Only this is stored, never the address. */
-export function inviteEmailHash(email: string): string {
-  return createHash('sha256').update(`holler-request:invite-email:v1:${email.trim().toLowerCase()}`).digest('hex');
+/**
+ * Keyed hash of the address as typed (trimmed, lower case): HMAC-SHA256 with the server secret, so the table cannot confirm a guessed
+ * address. Only this is stored, never the address. The opt-out table stores the same value. Changing CRON_SECRET resets both.
+ */
+export function inviteEmailHash(email: string, secret: string): string {
+  if (!secret) throw new Error('missing secret');
+  return createHmac('sha256', secret).update(`holler-request:invite-email:v1:${email.trim().toLowerCase()}`).digest('hex');
 }
 
 const inviteSchema = z.object({
@@ -180,7 +211,7 @@ export async function inviteBusiness(
   if (!r) return NOT_FOUND;
   if (!isOpen(r, now)) return { ok: false, error: 'This request is closed. Close it as no match or mark it handled instead.' };
 
-  const hash = inviteEmailHash(parsed.data.email);
+  const hash = inviteEmailHash(parsed.data.email, deps.secret);
   const { data: opted, error: oErr } = await deps.db.from('holler_request_optouts').select('email_hash').eq('email_hash', hash).maybeSingle();
   if (oErr) return FAILED;
   if (opted) return { ok: false, error: 'That address opted out of Holler emails. It is never emailed again.' };
@@ -238,7 +269,8 @@ export async function inviteBusiness(
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
-      headers: { 'List-Unsubscribe': `<${optoutHttp}>` },
+      // One-click opt-out (RFC 8058): a mail client POSTs List-Unsubscribe=One-Click to this URL; the route reads the token from it.
+      headers: { 'List-Unsubscribe': `<${optoutHttp}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     })
     .catch(() => false);
   if (!sent) {

@@ -53,6 +53,8 @@ export const LIMITS = {
   requestReplyUser: (userId: string): Limit => ({ key: rateKey('reply', 'user', userId), max: 30, windowSeconds: 3600 }),
   /** Round 47: the "who will see it" count on the request form (GET /api/requests/count), per IP per hour. */
   requestCountIp: (ip: string): Limit => ({ key: rateKey('request-count', 'ip', ip), max: 60, windowSeconds: 3600 }),
+  /** Round 47 review P2-3: the same count, site-wide per hour (a brake on a sweep spread over many addresses). */
+  requestCountGlobal: (): Limit => ({ key: 'request-count:global', max: 3000, windowSeconds: 3600 }),
   /** Round 47: replies through an invite link (POST /request/invite), per IP per hour. Each link works once anyway. */
   inviteReplyIp: (ip: string): Limit => ({ key: rateKey('invite', 'ip', ip), max: 10, windowSeconds: 3600 }),
   /** Plan switches (POST /api/stripe/change-plan) per member per hour. Each real switch creates a Stripe price and invoice lines. */

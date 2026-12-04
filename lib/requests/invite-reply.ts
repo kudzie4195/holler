@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { LIMITS } from '@/lib/auth/limits';
 import { contactAddress } from '@/lib/email/templates';
-import { cleanBusinessName, renderRequestReply } from '@/lib/email/request-emails';
+import { cleanBusinessName } from '@/lib/email/request-emails';
 import { renderReplyV2 } from '@/lib/email/request-emails-v2';
 import { parseLang, type Lang } from '@/lib/i18n';
 import { MAX_REPLIES_PER_REQUEST } from './constants';
@@ -18,15 +18,16 @@ import {
   type RequestDeps,
 } from './service';
 import { hashToken, isTokenShape } from './tokens';
-import { tradeLabel } from './trades';
 import { parseReplyMessage } from './validate';
 
 /**
  * Round 47 (HOLLER_REQUEST_INVITES): an invited business replies ONCE, without an account, through the link in its invite email
  * (/request/invite?token=...). The reply reaches the resident through the same relay as a member reply: one email from Holler to the
  * resident's address, the business's own address as Reply-To, the close and report links. The reply text is never stored, and neither is
- * the business address it typed (it is only the Reply-To of that one email). The link is single use: replied_at is claimed before the
- * email goes out and released again if the send fails. It counts toward the 5 replies a request can take.
+ * the business address it typed (it is only the Reply-To of that one email, which is how the resident's answer reaches it). The name
+ * the resident sees is the one the owner entered for the invite; the replier cannot change it, and the email says the business was
+ * invited and is not a Holler member. The link is single use: replied_at is claimed before the email goes out (the 0047 database guard
+ * checks the request is open and has fewer than 5 replies of either kind, with the request row locked) and released if the send fails.
  */
 
 interface InviteRow {
@@ -84,13 +85,13 @@ export async function loadInvite(db: Db, token: unknown, now: Date = new Date())
   return { ...base, state: 'ok', summary: r.public_summary };
 }
 
-export type InviteReplyCode = 'sent' | 'invalid_link' | 'used' | 'closed' | 'full' | 'bad_name' | 'bad_email' | 'bad_message' | 'limited' | 'send_failed' | 'unavailable';
+export type InviteReplyCode = 'sent' | 'invalid_link' | 'used' | 'closed' | 'full' | 'bad_email' | 'bad_message' | 'limited' | 'send_failed' | 'unavailable';
 
 const emailSchema = z.string().trim().max(254).pipe(z.email());
 
 export async function replyViaInvite(
   deps: RequestDeps,
-  input: { token: unknown; name: unknown; email: unknown; message: unknown },
+  input: { token: unknown; email: unknown; message: unknown },
   ip: string,
 ): Promise<{ code: InviteReplyCode; lang: Lang; error?: string }> {
   const now = (deps.now ?? (() => new Date()))();
@@ -101,8 +102,8 @@ export async function replyViaInvite(
   const lang = parseLang(inv.lang);
   if (inv.replied_at) return { code: 'used', lang };
 
-  const name = cleanBusinessName(typeof input.name === 'string' ? input.name : '');
-  if (name === 'A business') return { code: 'bad_name', lang };
+  // The owner-entered name, never one the replier types (review P2-4).
+  const name = cleanBusinessName(inv.business_name);
   const email = emailSchema.safeParse(input.email);
   if (!email.success) return { code: 'bad_email', lang };
   const msg = parseReplyMessage(input.message);
@@ -122,13 +123,18 @@ export async function replyViaInvite(
   // Claim the one use first, so two clicks can never send two replies.
   const { data: won, error: cErr } = await deps.db
     .from('holler_request_invites')
-    .update({ replied_at: now.toISOString(), business_name: name })
+    .update({ replied_at: now.toISOString() })
     .eq('id', inv.id)
     .is('replied_at', null)
     .select('id');
-  if (cErr) return { code: 'unavailable', lang };
+  if (cErr) {
+    const text = `${cErr.code ?? ''} ${cErr.message ?? ''}`;
+    if (/holler_request_reply_cap/.test(text)) return { code: 'full', lang };
+    if (/holler_request_not_open/.test(text)) return { code: 'closed', lang };
+    return { code: 'unavailable', lang };
+  }
   if (!won || (won as unknown[]).length === 0) return { code: 'used', lang };
-  const release = () => deps.db.from('holler_request_invites').update({ replied_at: null, business_name: inv.business_name }).eq('id', inv.id);
+  const release = () => deps.db.from('holler_request_invites').update({ replied_at: null }).eq('id', inv.id);
 
   // Read once more right before sending: a close that landed in between deleted the address, and nothing may go to it.
   const latest = await requestById(deps.db, r.id);
@@ -145,9 +151,15 @@ export async function replyViaInvite(
     reportAddress: contactAddress(),
     replyRef: `${r.public_id}-i${inv.id}`,
   };
-  const mail = deps.v2
-    ? renderReplyV2({ ...common, lang: reqLang, tradeLabel: tradeLabelIn(reqLang, r.trade), closeUrl: closeUrlFor(deps.siteUrl, r.id, deps.secret, reqLang), statusUrl: statusUrlFor(deps.siteUrl, r.id, deps.secret) })
-    : renderRequestReply({ ...common, tradeLabel: tradeLabel(r.trade), closeUrl: closeUrlFor(deps.siteUrl, r.id, deps.secret) });
+  const mail = renderReplyV2({
+    ...common,
+    lang: reqLang,
+    tradeLabel: tradeLabelIn(reqLang, r.trade),
+    closeUrl: closeUrlFor(deps.siteUrl, r.id, deps.secret, deps.v2 ? reqLang : undefined),
+    // The status page exists only for requests made with HOLLER_REQUESTS_V2 on.
+    statusUrl: deps.v2 ? statusUrlFor(deps.siteUrl, r.id, deps.secret) : null,
+    invited: true,
+  });
   const sent = await deps
     .send({ to: latest.row.email, replyTo: email.data, subject: mail.subject, html: mail.html, text: mail.text })
     .catch(() => false);

@@ -25,8 +25,6 @@ function answer(code: InviteReplyCode, lang: Lang, token: string): Response {
       return htmlPage(t(lang, 'req.invp.full_t'), t(lang, 'req.invp.full_p'), { lang, status: 409, links: join });
     case 'invalid_link':
       return htmlPage(t(lang, 'req.link.inactive_t'), t(lang, 'req.invp.used_p'), { lang, status: 404 });
-    case 'bad_name':
-      return htmlPage(t(lang, 'req.invp.err_t'), t(lang, 'req.invp.err.name'), { lang, status: 400, links: back });
     case 'bad_email':
       return htmlPage(t(lang, 'req.invp.err_t'), t(lang, 'req.invp.err.email'), { lang, status: 400, links: back });
     case 'bad_message':
@@ -49,7 +47,7 @@ export async function POST(req: Request) {
   };
   const token = str('token').trim();
   try {
-    const r = await replyViaInvite(requestDeps(), { token, name: str('name'), email: str('email'), message: str('message') }, clientIp(req));
+    const r = await replyViaInvite(requestDeps(), { token, email: str('email'), message: str('message') }, clientIp(req));
     return answer(r.code, r.lang, token);
   } catch {
     return answer('unavailable', 'en', token);

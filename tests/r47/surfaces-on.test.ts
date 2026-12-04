@@ -11,6 +11,8 @@ import { ES_BANNED } from '@/lib/i18n/rules';
 import { countLine, RequestForm } from '@/components/request-form';
 import { RequestCta, requestHref, withBefore } from '@/components/request-cta';
 import { rankSuggestions } from '@/lib/requests/suggest';
+import { countBand, ipBucket } from '@/lib/requests/precount';
+import { hashToken } from '@/lib/requests/tokens';
 import { requestPageAllowed } from '@/lib/requests/v2-paths';
 import { requestInvitesEnabled, requestRoutingEnabled, requestsV2Enabled } from '@/lib/requests/v2-switch';
 import { residentFirst } from '@/lib/requests/resident-first';
@@ -62,13 +64,24 @@ describe('copy (EN/ES twins and the wording rules)', () => {
 
 describe('the form (units 1 and 4)', () => {
   const preview = { routing: true, labels: { roofing: 'Roofing', hvac: 'Heating and air (HVAC)' } };
-  it('the count line, both languages, both routing states', () => {
-    expect(countLine('en', { kind: 'count', n: 3, trade: 'roofing', zip: '30301' }, preview)).toBe('3 businesses on Holler do roofing near 30301.');
-    expect(countLine('en', { kind: 'count', n: 1, trade: 'hvac', zip: '30301' }, preview)).toBe('1 business on Holler does heating and air (HVAC) near 30301.');
-    expect(countLine('en', { kind: 'count', n: 0, trade: 'roofing', zip: '30301' }, preview)).toBe('No roofing business on Holler near you yet. Holler will look for one and email you.');
-    expect(countLine('en', { kind: 'count', n: 0, trade: 'roofing', zip: '30301' }, { ...preview, routing: false })).toBe('No roofing business on Holler near you yet, so no business may see this request.');
-    expect(countLine('es', { kind: 'count', n: 2, trade: 'roofing', zip: '30301' }, { routing: true, labels: { roofing: 'Techos' } })).toBe('2 negocios en Holler hacen techos cerca de 30301.');
+  it('the count line, both languages, both routing states, in bands', () => {
+    expect(countLine('en', { kind: 'count', band: 'many', trade: 'roofing', zip: '30301' }, preview)).toBe('More than 5 businesses on Holler do roofing near 30301.');
+    expect(countLine('en', { kind: 'count', band: 'few', trade: 'roofing', zip: '30301' }, preview)).toBe('A few businesses on Holler (2 to 5) do roofing near 30301.');
+    expect(countLine('en', { kind: 'count', band: 'one', trade: 'hvac', zip: '30301' }, preview)).toBe('1 business on Holler does heating and air (HVAC) near 30301.');
+    expect(countLine('en', { kind: 'count', band: 'none', trade: 'roofing', zip: '30301' }, preview)).toBe('No roofing business on Holler near you yet. Holler will look for one and email you.');
+    expect(countLine('en', { kind: 'count', band: 'none', trade: 'roofing', zip: '30301' }, { ...preview, routing: false })).toBe('No roofing business on Holler near you yet, so no business may see this request.');
+    expect(countLine('es', { kind: 'count', band: 'few', trade: 'roofing', zip: '30301' }, { routing: true, labels: { roofing: 'Techos' } })).toBe('Algunos negocios en Holler (de 2 a 5) hacen techos cerca de 30301.');
     expect(countLine('en', { kind: 'idle' }, preview)).toBe('');
+  });
+
+  it('the API answers a band, never an exact count above 1; IPv6 is limited by /64', () => {
+    expect([0, 1, 2, 5, 6, 40].map(countBand)).toEqual(['none', 'one', 'few', 'few', 'many', 'many']);
+    expect(ipBucket('203.0.113.9')).toBe('203.0.113.9');
+    expect(ipBucket('2001:db8:abcd:12:1:2:3:4')).toBe('2001:db8:abcd:12::/64');
+    expect(ipBucket('2001:db8:abcd:12::99')).toBe(ipBucket('2001:0db8:abcd:0012:ffff::1'));
+    expect(ipBucket('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(ipBucket('::ffff:198.51.100.7')).toBe('198.51.100.7');
+    expect(ipBucket('2001:db8:abcd:13::1')).not.toBe(ipBucket('2001:db8:abcd:12::1'));
   });
 
   it('Spanish form: Spanish labels, a hidden lang field, the status line slot', () => {
@@ -134,6 +147,15 @@ describe('pages, sitemap and hreflang with HOLLER_REQUESTS_V2 on', () => {
     vi.stubEnv('HOLLER_REQUESTS_V2', '1');
     expect((await GET(new Request('http://x/api/requests/count?trade=roofing&zip=3030'))).status).toBe(400);
     expect((await GET(new Request('http://x/api/requests/count?trade=nope&zip=30301'))).status).toBe(400);
+  });
+});
+
+describe('tokens', () => {
+  it('each kind hashes the same value differently (the kind prefix is part of the hash)', () => {
+    const x = 'A'.repeat(43);
+    const kinds = ['confirm', 'close', 'remove', 'status', 'invite', 'optout'] as const;
+    expect(new Set(kinds.map((k) => hashToken(k, x))).size).toBe(kinds.length);
+    expect(hashToken('status', x)).not.toBe(hashToken('close', x));
   });
 });
 

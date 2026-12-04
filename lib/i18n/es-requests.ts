@@ -38,7 +38,8 @@ export const ES_REQUESTS: Record<keyof typeof EN_REQUESTS, string> = {
   'req.err.paused': 'Ahora no estamos recibiendo solicitudes nuevas. Intente más tarde.',
 
   'req.count.one': '1 negocio en Holler hace {trade} cerca de {zip}.',
-  'req.count.many': '{n} negocios en Holler hacen {trade} cerca de {zip}.',
+  'req.count.few': 'Algunos negocios en Holler (de 2 a 5) hacen {trade} cerca de {zip}.',
+  'req.count.many': 'Más de 5 negocios en Holler hacen {trade} cerca de {zip}.',
   'req.count.none_routing': 'Todavía no hay un negocio de {trade} en Holler cerca de usted. Holler buscará uno y le escribirá por correo.',
   'req.count.none': 'Todavía no hay un negocio de {trade} en Holler cerca de usted, así que puede que ningún negocio vea esta solicitud.',
   'req.count.checking': 'Buscando quién está en Holler cerca de usted...',
@@ -135,7 +136,8 @@ export const ES_REQUESTS: Record<keyof typeof EN_REQUESTS, string> = {
   'req.status.seen_none': 'Todavía no hay un negocio en Holler que haga esto cerca de usted.',
   'req.status.seen_none_routing': 'Todavía no hay un negocio en Holler que haga esto cerca de usted. Holler está buscando uno y le escribirá por correo.',
   'req.status.seen_some_one': 'Holler la envió a 1 negocio cerca de usted.',
-  'req.status.seen_some_many': 'Holler la envió a {n} negocios cerca de usted.',
+  'req.status.seen_some_few': 'Holler la envió a algunos negocios cerca de usted (de 2 a 5).',
+  'req.status.seen_some_many': 'Holler la envió a más de 5 negocios cerca de usted.',
   'req.status.close_h': '¿Ya terminó?',
   'req.status.close_p': 'Ciérrela cuando tenga lo que necesita. Se detienen las respuestas y borramos su correo y su descripción.',
   'req.status.close_b': 'Cerrar mi solicitud',
@@ -187,6 +189,7 @@ export const ES_REQUESTS: Record<keyof typeof EN_REQUESTS, string> = {
   'req.mr.report_q': '¿Algo está mal con esta respuesta?',
   'req.mr.report_link': 'Reportar esta respuesta',
   'req.mr.report_text': 'Repórtela: {address} (asunto: Report reply {ref})',
+  'req.mr.invited': 'Holler invitó a este negocio por correo a responder su solicitud. No es miembro de Holler.',
   'req.mr.unknown': 'Un negocio',
 
   'req.inv.subject': 'Un residente de {place} pidió {trade}',
@@ -197,7 +200,7 @@ export const ES_REQUESTS: Record<keyof typeof EN_REQUESTS, string> = {
   'req.inv.join': '¿Quiere recibir solicitudes como esta en su feed? Únase a Holler:',
   'req.inv.once': 'Este es el único correo que le enviaremos sobre esta solicitud.',
   'req.inv.optout': '¿No quiere correos como este? Dese de baja aquí y nunca volvemos a escribir a esta dirección:',
-  'req.inv.why': 'Le llegó porque el dueño de Holler eligió su negocio de los permisos públicos cerca de la solicitud.',
+  'req.inv.why': 'Le llegó porque un residente cerca de usted pidió {trade}.',
 
   'req.invp.meta': 'Responder a una solicitud en Holler',
   'req.invp.eyebrow': 'Responda una vez',

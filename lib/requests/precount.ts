@@ -67,3 +67,30 @@ export async function countMembersFor(db: Db, trade: string, zip: string, now: D
   if (!cache || now.getTime() - cache.at > PROFILE_TTL_MS || now.getTime() < cache.at) cache = { at: now.getTime(), profiles: await load(db, now) };
   return countFromProfiles(signal, trade, cache.profiles, now);
 }
+
+/**
+ * Round 47 review P2-3: the answer is a band, never an exact count above 1. Bands: none (0), one (1), few (2 to 5), many (more than 5).
+ * Why: a ZIP sweep for a rare trade can only learn where the answer changes. An exact count would show every step (2 to 3 to 4) and so
+ * trace each member's match circle; the band shows only the 0 to 1, 1 to 2 and 5 to 6 steps. "None" and "1" stay exact because the form
+ * must say honestly when nobody, or a single business, will see the request. The circle's centre is the member's profile ZIP point
+ * (ZIP-centroid precision, coarser than the block-level rule), and the API is limited per IP (IPv6 by /64) and site-wide per hour.
+ */
+export type CountBand = 'none' | 'one' | 'few' | 'many';
+
+export function countBand(n: number): CountBand {
+  if (n <= 0) return 'none';
+  if (n === 1) return 'one';
+  return n <= 5 ? 'few' : 'many';
+}
+
+/** The rate-limit key for an address: IPv4 as it is, IPv6 cut to its /64 (one home or one cloud host holds a whole /64). */
+export function ipBucket(ip: string): string {
+  const v = (ip ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (!v.includes(':')) return v;
+  if (/^::ffff:\d+\.\d+\.\d+\.\d+$/.test(v)) return v.slice(7);
+  const [head, tail = ''] = v.split('::');
+  const h = head ? head.split(':') : [];
+  const tl = v.includes('::') ? (tail ? tail.split(':') : []) : [];
+  const groups = v.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - tl.length)).fill('0'), ...tl] : h;
+  return `${groups.slice(0, 4).map((g) => (g || '0').replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}

@@ -7,6 +7,7 @@ import { saveFeedback } from '@/lib/feedback/service';
 import { actOnCardEnabled } from '@/lib/act/switch';
 import { loadOutcomes, markOnIt, saveOutcome } from '@/lib/act/outcome';
 import { actKindOf, bidDueDay } from '@/lib/act/next-step';
+import { requestRoutingEnabled, requestsV2Enabled } from '@/lib/requests/v2-switch';
 
 const STATUSES = ['new', 'saved', 'done', 'dismissed'] as const;
 type Status = (typeof STATUSES)[number];
@@ -39,7 +40,8 @@ export async function getRequestReplyStates(matchIds: number[]): Promise<Record<
   if (!user || ids.length === 0) return {};
   try {
     const { createAdminClient } = await import('@/lib/supabase/admin');
-    return await replyStates(createAdminClient(), user.id, ids);
+    // Round 47: with a request switch on, invite replies count toward the 5-reply cap here too. Off: exactly as before.
+    return await replyStates(createAdminClient(), user.id, ids, undefined, requestsV2Enabled() || requestRoutingEnabled() ? { invites: true } : {});
   } catch {
     return {};
   }

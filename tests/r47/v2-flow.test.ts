@@ -175,7 +175,7 @@ describe('the owner queue (unit 2)', () => {
   it('close as no match: an honest email first, then the request closes and the address is wiped', async () => {
     const { h, row } = await queued();
     const before = h.sent.length;
-    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: true });
+    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: true, message: expect.stringContaining('Email sent') });
     const mail = h.sent[before];
     expect(mail.to).toBe(RESIDENT);
     expect(mail.subject).toBe('No business found for your request on Holler');
@@ -186,7 +186,7 @@ describe('the owner queue (unit 2)', () => {
   it('close as no match changes nothing when the email cannot be sent', async () => {
     const { h, row } = await queued();
     h.setSend(() => false);
-    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: false });
+    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: false, error: expect.stringContaining('Email not sent') });
     expect(row).toMatchObject({ status: 'open', email: RESIDENT, route_state: 'queued' });
   });
 
@@ -205,12 +205,12 @@ describe('the owner queue (unit 2)', () => {
     expect(mail.text).not.toContain(RESIDENT);
     expect(mail.text).not.toContain('404-555-1212');
     expect(JSON.stringify(h.db.rows('holler_request_invites'))).not.toMatch(/peach\.test/i);
-    expect(h.db.rows('holler_request_invites')[0].email_hash).toBe(inviteEmailHash('office@peach.test'));
+    expect(h.db.rows('holler_request_invites')[0].email_hash).toBe(inviteEmailHash('office@peach.test', SECRET));
     // Same address again (any case): refused, no second email.
     expect(await inv('office@peach.test')).toMatchObject({ ok: false });
     expect(h.sent.length).toBe(before + 1);
     // Opted out: refused.
-    h.db.rows('holler_request_optouts').push({ email_hash: inviteEmailHash('no@thanks.test') });
+    h.db.rows('holler_request_optouts').push({ email_hash: inviteEmailHash('no@thanks.test', SECRET) });
     expect(await inv('no@thanks.test')).toMatchObject({ ok: false, error: expect.stringContaining('opted out') });
     expect(await inv('b@two.test')).toMatchObject({ ok: true });
     expect(await inv('c@three.test')).toMatchObject({ ok: true });
@@ -233,13 +233,13 @@ describe('the owner queue (unit 2)', () => {
     expect(view).toMatchObject({ state: 'ok', businessName: 'Peach Roofing LLC' });
     expect(JSON.stringify(view)).not.toContain(RESIDENT);
     const before = h.sent.length;
-    const r = await replyViaInvite(h.deps, { token, name: 'Peach Roofing LLC', email: 'office@peach.test', message: 'We can look at the roof Thursday morning.' }, '198.51.100.7');
+    const r = await replyViaInvite(h.deps, { token, email: 'office@peach.test', message: 'We can look at the roof Thursday morning.' }, '198.51.100.7');
     expect(r.code).toBe('sent');
     const relay = h.sent[before];
     expect(relay).toMatchObject({ to: RESIDENT, replyTo: 'office@peach.test' });
     expect(relay.subject).toBe('Peach Roofing LLC replied to your request on Holler');
     expect(JSON.stringify(h.db.rows('holler_request_invites'))).not.toContain('Thursday');
-    expect((await replyViaInvite(h.deps, { token, name: 'Peach', email: 'office@peach.test', message: 'Second try at a reply here.' }, '198.51.100.7')).code).toBe('used');
+    expect((await replyViaInvite(h.deps, { token, email: 'office@peach.test', message: 'Second try at a reply here.' }, '198.51.100.7')).code).toBe('used');
     expect(await loadInvite(h.deps.db, token, T0)).toMatchObject({ state: 'used' });
     const status = await loadStatus(h.deps.db, linkToken('status', row.id, SECRET), SECRET, T0);
     expect(status).toMatchObject({ replies: [{ name: 'Peach Roofing LLC', place: 'Decatur, GA' }] });
@@ -250,7 +250,7 @@ describe('the owner queue (unit 2)', () => {
     await inviteBusiness(h.deps, { id: row.id, email: 'office@peach.test', name: 'Peach Roofing LLC', place: '', lang: 'en', confirmed: true });
     const token = h.sent[h.sent.length - 1].text.match(/\/request\/invite\?token=([A-Za-z0-9_-]{43})/)![1];
     h.setSend(() => false);
-    expect((await replyViaInvite(h.deps, { token, name: 'Peach', email: 'office@peach.test', message: 'We can look at the roof Thursday morning.' }, '1.2.3.4')).code).toBe('send_failed');
+    expect((await replyViaInvite(h.deps, { token, email: 'office@peach.test', message: 'We can look at the roof Thursday morning.' }, '1.2.3.4')).code).toBe('send_failed');
     expect(h.db.rows('holler_request_invites')[0].replied_at).toBeNull();
   });
 

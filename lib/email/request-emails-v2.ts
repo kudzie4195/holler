@@ -60,6 +60,9 @@ export interface RequestMailBase {
   statusUrl: string;
 }
 
+/** The reply email also goes out for an invite on a request made before HOLLER_REQUESTS_V2 (no status page): statusUrl may be null. */
+type ReplyBase = Omit<RequestMailBase, 'statusUrl'> & { statusUrl: string | null };
+
 /** Matched members when the request went live: 0 changes one line. routing: HOLLER_REQUEST_ROUTING is on (Holler looks for a business). */
 export interface MatchInfo {
   matched: number | null;
@@ -128,7 +131,16 @@ export function renderPublishedV2(o: RequestMailBase & MatchInfo & { summary: st
 }
 
 export function renderReplyV2(
-  o: RequestMailBase & { businessName: string; businessPlace: string | null; message: string; closeUrl: string; reportAddress: string | null; replyRef: string },
+  o: ReplyBase & {
+    businessName: string;
+    businessPlace: string | null;
+    message: string;
+    closeUrl: string;
+    reportAddress: string | null;
+    replyRef: string;
+    /** Round 47: a business the owner invited by email (not a Holler member). The email says so. */
+    invited?: boolean;
+  },
 ): Rendered {
   const L = o.lang;
   const cleaned = cleanBusinessName(o.businessName);
@@ -146,17 +158,19 @@ export function renderReplyV2(
       h1(subject) +
       quote(paragraphs(message)) +
       `<p>${escapeHtml(t(L, 'req.mr.from', { from }))}</p>` +
+      (o.invited ? `<p style="${MUTED}">${escapeHtml(t(L, 'req.mr.invited'))}</p>` : '') +
       `<p>${escapeHtml(t(L, 'req.mr.answer'))}</p>` +
       `<p style="${MUTED}">${escapeHtml(t(L, 'req.mr.check'))}</p>` +
-      statusHtml(L, o.statusUrl) +
+      (o.statusUrl ? statusHtml(L, o.statusUrl) : '') +
       `<p style="${MUTED}">${escapeHtml(t(L, 'req.mr.close_q'))} <a href="${escapeHtml(o.closeUrl)}" style="${S.mutedLink}">${escapeHtml(t(L, 'req.mr.close_link'))}</a>. ${escapeHtml(t(L, 'req.mr.close_after'))}` +
       (report ? ` ${escapeHtml(t(L, 'req.mr.report_q'))} <a href="${escapeHtml(report)}" style="${S.mutedLink}">${escapeHtml(t(L, 'req.mr.report_link'))}</a>.` : '') +
       `</p>`,
   );
   const text =
     `${t(L, 'req.mr.request', { trade, place: where })}\n\n${subject}\n\n${noDash(message)}\n\n${t(L, 'req.mr.from', { from })}\n\n` +
+    (o.invited ? `${t(L, 'req.mr.invited')}\n\n` : '') +
     `${t(L, 'req.mr.answer')}\n\n${t(L, 'req.mr.check')}\n\n` +
-    statusText(L, o.statusUrl) +
+    (o.statusUrl ? statusText(L, o.statusUrl) : '') +
     `${t(L, 'req.mr.close_q')} ${t(L, 'req.mr.close_link')}: ${o.closeUrl}\n` +
     (report ? `${t(L, 'req.mr.report_q')} ${t(L, 'req.mr.report_text', { address: o.reportAddress, ref: o.replyRef })}\n` : '') +
     `\n${postalFooterText(L)}\n`;
@@ -202,12 +216,12 @@ export function renderInvite(o: { lang: Lang; tradeLabel: string; place: string;
       `<p>${escapeHtml(t(L, 'req.inv.p2'))}</p>` +
       button(o.replyUrl, t(L, 'req.inv.button')) +
       `<p>${escapeHtml(t(L, 'req.inv.join'))} <a href="${escapeHtml(o.joinUrl)}" style="${S.mutedLink}">${escapeHtml(o.joinUrl)}</a></p>` +
-      `<p style="${MUTED}">${escapeHtml(t(L, 'req.inv.once'))} ${escapeHtml(t(L, 'req.inv.why'))}</p>` +
+      `<p style="${MUTED}">${escapeHtml(t(L, 'req.inv.once'))} ${escapeHtml(t(L, 'req.inv.why', { trade }))}</p>` +
       `<p style="${MUTED}">${escapeHtml(t(L, 'req.inv.optout'))} <a href="${escapeHtml(o.optoutUrl)}" style="${S.mutedLink}">${escapeHtml(o.optoutUrl)}</a></p>`,
   );
   const text =
     `${t(L, 'req.inv.h', { trade })}\n\n${t(L, 'req.inv.p1', { place })}\n\n${trade} · ${place}\n${noDash(shown)}\n\n` +
-    `${t(L, 'req.inv.p2')}\n\n${o.replyUrl}\n\n${t(L, 'req.inv.join')} ${o.joinUrl}\n\n${t(L, 'req.inv.once')} ${t(L, 'req.inv.why')}\n\n` +
+    `${t(L, 'req.inv.p2')}\n\n${o.replyUrl}\n\n${t(L, 'req.inv.join')} ${o.joinUrl}\n\n${t(L, 'req.inv.once')} ${t(L, 'req.inv.why', { trade })}\n\n` +
     `${t(L, 'req.inv.optout')} ${o.optoutUrl}\n\n${postalFooterText(L)}\n`;
   return { subject, html, text };
 }
