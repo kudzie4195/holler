@@ -209,18 +209,27 @@ describe('POST /api/site-feedback', () => {
     await POST(post(JSON.stringify({ t: issueFormToken(Date.now() - 10_000), place: 'Atlanta', email: 'x@y.co' }), 'application/json'));
     expect(h.inserts[1].row).toMatchObject({ user_id: null, email: 'x@y.co' });
   });
-  it('on: the no-JavaScript form posts and comes back with ?sent=1 or ?error=<code>, Spanish to /es/feedback', async () => {
+  it('on: the no-JavaScript form posts and gets a page back: thank you, or the form again with the answers kept and a fresh token', async () => {
     on();
     const { POST } = await route();
-    const good = new URLSearchParams({ t: issueFormToken(Date.now() - 10_000), message: 'Need snow removal', lang: 'en', page: '/' });
+    const good = new URLSearchParams({ t: issueFormToken(Date.now() - 10_000), message: 'Need snow removal', lang: 'en', page: '/pricing' });
     const r1 = await POST(post(good.toString(), 'application/x-www-form-urlencoded'));
-    expect(r1.status).toBe(303);
-    expect(r1.headers.get('location')).toBe('/feedback?sent=1');
-    const r2 = await POST(post(new URLSearchParams({ t: issueFormToken(Date.now() - 10_000), lang: 'es' }).toString(), 'application/x-www-form-urlencoded'));
-    expect(r2.headers.get('location')).toBe('/es/feedback?error=empty');
+    expect(r1.status).toBe(200);
+    expect(r1.headers.get('content-type')).toContain('text/html');
+    const t1 = await r1.text();
+    expect(t1).toContain('Thank you. We read every answer.');
+    expect(t1).toContain('href="/pricing"');
+    const r2 = await POST(post(new URLSearchParams({ t: issueFormToken(Date.now() - 10_000), lang: 'es', place: '', email: 'bad<x>', message: 'x'.repeat(1001) }).toString(), 'application/x-www-form-urlencoded'));
+    expect(r2.status).toBe(400);
+    const t2 = await r2.text();
+    expect(t2).toContain('<html lang="es">');
+    expect(t2).toContain('El mensaje debe tener 1,000 caracteres o menos.');
+    expect(t2).toContain('value="bad&lt;x&gt;"');
+    expect(t2).toMatch(/name="t" value="\d{12,15}\.[0-9a-f]{32}"/);
     h.insertError = { message: 'relation "holler_feedback" does not exist' };
     const r3 = await POST(post(good.toString(), 'application/x-www-form-urlencoded'));
-    expect(r3.headers.get('location')).toBe('/feedback?error=failed');
+    expect(r3.status).toBe(503);
+    expect(await r3.text()).toContain('Something went wrong and nothing was saved.');
   });
   it('on: another site is refused, other content types too, and the limit answers 429', async () => {
     on();
@@ -268,9 +277,9 @@ describe('the owner view', () => {
     expect(await feedbackOwnerGate()).toEqual({ ok: true, userId: OWNER });
     const html = renderToStaticMarkup((await Page()) as ReactElement);
     expect(html).toContain('3 answers, 2 not handled yet');
-    expect(html).toMatch(/data-trade="pool-spa"[^>]*>.*?2<\/span>/s);
+    expect(html).toMatch(/data-trade="pool-spa"[^>]*>[\s\S]*?2<\/span>/);
     expect(html).toContain('Chimney sweep');
-    expect(html).toMatch(/data-app="iphone"[^>]*>.*?2 \(67%\)/s);
+    expect(html).toMatch(/data-app="iphone"[^>]*>[\s\S]*?2 \(67%\)/);
     expect(html).toContain('Pools please');
     expect(html.match(/Mark handled/g)).toHaveLength(2);
   });
@@ -332,34 +341,35 @@ describe('pages and the button', () => {
       expect(r.headers.get('x-middleware-rewrite')).toBeNull();
     }
   });
-  it('/feedback works without JavaScript: a POST form, the referring path, a fresh token; noindex with the en/es pair', async () => {
+  it('/feedback works without JavaScript: one complete HTML page, a POST form, the referring path, a fresh token; noindex with the en/es pair', async () => {
     on();
-    const { default: Page, generateMetadata } = await import('@/app/feedback/page');
-    const { FeedbackPageBody } = await import('@/components/feedback/feedback-page');
-    const { feedbackPageData } = await import('@/lib/site-feedback/page-data');
-    expect(generateMetadata()).toMatchObject({ robots: { index: false, follow: true }, alternates: { canonical: '/feedback', languages: { en: '/feedback', es: '/es/feedback', 'x-default': '/feedback' } } });
-    expect(Page({ searchParams: Promise.resolve({}) } as never)).toBeTruthy();
-    const d = await feedbackPageData('/feedback');
-    expect(d.page).toBe('/local/illinois/chicago-il');
-    expect(d.member).toBe(false);
-    const html = renderToStaticMarkup(createElement(FeedbackPageBody, { words: feedbackWords('en'), member: false, page: d.page, token: d.token, sent: false, error: 'empty' }));
-    expect(html).toMatch(/<form[^>]*action="\/api\/site-feedback"[^>]*>/);
-    expect(html).toMatch(/<form[^>]*method="post"/);
-    expect(html).toContain('name="t" value="');
+    const { GET } = await import('@/app/feedback/route');
+    const req = new Request('https://localholler.com/feedback', { headers: { referer: 'https://localholler.com/local/illinois/chicago-il?x=1', host: 'localholler.com' } });
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toMatch(/^<!doctype html><html lang="en">/);
+    expect(html).not.toContain('<script');
+    expect(html).toContain('<form method="post" action="/api/site-feedback">');
+    expect(html).toContain('name="page" value="/local/illinois/chicago-il"');
+    expect(html).toMatch(/name="t" value="\d{12,15}\.[0-9a-f]{32}"/);
     expect(html).toContain('name="website"');
     expect(html).toContain('name="email"');
-    expect(html).toContain('Answer at least one question first.');
     expect(html).toContain('<option value="other">Other</option>');
-    const member = renderToStaticMarkup(createElement(FeedbackPageBody, { words: feedbackWords('es'), member: true, page: '/', token: 'x', sent: true, error: null }));
-    expect(member).not.toContain('name="email"');
-    expect(member).toContain('Gracias. Leemos cada respuesta.');
+    expect(html).toContain('<meta name="robots" content="noindex, follow">');
+    expect(html).toContain('<link rel="canonical" href="/feedback">');
+    expect(html).toContain('<link rel="alternate" hreflang="es" href="/es/feedback">');
+    expect(res.headers.get('x-robots-tag')).toBe('noindex');
+    h.user = { id: OWNER };
+    const es = await (await (await import('@/app/es/feedback/route')).GET(new Request('https://localholler.com/es/feedback'))).text();
+    expect(es).toContain('<html lang="es">');
+    expect(es).toContain('Díganos qué necesita');
+    expect(es).not.toContain('name="email"');
+    expect(es).toContain('name="page" value="/es/feedback"');
   });
-  it('off: /feedback is a 404 backstop and says noindex', async () => {
-    const { default: Page, generateMetadata } = await import('@/app/feedback/page');
-    const es = await import('@/app/es/feedback/page');
-    expect(() => Page({ searchParams: Promise.resolve({}) } as never)).toThrow('NEXT_NOT_FOUND');
-    expect(() => es.default({ searchParams: Promise.resolve({}) } as never)).toThrow('NEXT_NOT_FOUND');
-    expect(generateMetadata().robots).toEqual({ index: false, follow: false });
+  it('off: /feedback and /es/feedback are a 404 backstop', async () => {
+    expect((await (await import('@/app/feedback/route')).GET(new Request('https://localholler.com/feedback'))).status).toBe(404);
+    expect((await (await import('@/app/es/feedback/route')).GET(new Request('https://localholler.com/es/feedback'))).status).toBe(404);
   });
   it('the button: a link to the form page (no JavaScript needed) plus a modal dialog; Spanish on /es; no email field in the app; none on the form page', async () => {
     const { FeedbackWidget } = await import('@/components/feedback/feedback-widget');

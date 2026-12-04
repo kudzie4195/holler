@@ -29,6 +29,7 @@ export interface FeedbackWords {
   send: string;
   sending: string;
   close: string;
+  back: string;
   thanks: string;
   errors: Record<FeedbackError, string>;
   privacy: string;
@@ -60,6 +61,7 @@ export function feedbackWords(lang: Lang): FeedbackWords {
     send: w('fb.send'),
     sending: w('fb.sending'),
     close: w('fb.close'),
+    back: w('fb.back'),
     thanks: w('fb.thanks'),
     errors: Object.fromEntries(FEEDBACK_ERRORS.map((e) => [e, w(`fb.err.${e}` as DictKey)])) as Record<FeedbackError, string>,
     privacy: w('fb.privacy'),

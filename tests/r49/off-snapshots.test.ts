@@ -1,6 +1,7 @@
 // Round 49: with HOLLER_SOURCES_SHOWCASE and HOLLER_FEEDBACK_WIDGET both off, every surface the round touches is byte for byte what it
 // was. The snapshot files under __snapshots__/off were written by this test against untouched main at e583f67 (before any round 49
-// change) and are committed as they came out. A change to any of them fails here.
+// change) and are committed as they came out (re-recorded the same way, in a scratch checkout of that commit plus this test only, once the
+// clock was fixed and the checkout folder neutralised). A change to any of them fails here.
 // Covered: /coverage and /es/coverage (map switch on), four launch-market city pages, /check and /es/check answers in three launch
 // markets, the root layout and the member app layout, /privacy, the daily health email, and the proxy's answer for /app/owner/feedback.
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
@@ -56,16 +57,24 @@ import AppLayout from '@/app/app/layout';
 const OFF = { HOLLER_SOURCES_SHOWCASE: '', HOLLER_FEEDBACK_WIDGET: '' };
 
 beforeEach(() => {
+  // A fixed clock, so "checked N hours ago" and the like read the same on every run.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-04T13:00:00.000Z'));
   for (const [k, v] of Object.entries(OFF)) vi.stubEnv(k, v);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
-/** One tag per line and React's generated ids made neutral, so a diff is readable and stable. */
-const lines = (html: string) => html.replace(/_R_[0-9A-Za-z]+_/g, '_R_').replace(/></g, '>\n<');
+/** One tag per line, React's generated ids and the checkout's own folder (the font preload URL) made neutral, so a diff is readable and stable. */
+const lines = (html: string) =>
+  html
+    .replace(/_R_[0-9A-Za-z]+_/g, '_R_')
+    .replace(/file:\/\/[^"]*?\/node_modules\//g, 'file://<checkout>/node_modules/')
+    .replace(/></g, '>\n<');
 
 type Props = { searchParams: Promise<Record<string, string>> };
 function findAsync(node: ReactNode): ReactElement<Props> | null {

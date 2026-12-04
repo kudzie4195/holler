@@ -74,6 +74,7 @@ export const ES_SHOWCASE: Record<keyof typeof EN_SHOWCASE, string> = {
   'fb.member_note': 'Usted inició sesión, así que la respuesta va al correo de su cuenta.',
   'fb.send': 'Enviar comentarios',
   'fb.sending': 'Enviando...',
+  'fb.back': 'Volver a la página donde estaba',
   'fb.close': 'Cerrar',
   'fb.thanks': 'Gracias. Leemos cada respuesta.',
   'fb.err.empty': 'Responda al menos una pregunta primero.',

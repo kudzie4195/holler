@@ -73,6 +73,7 @@ export const EN_SHOWCASE = {
   'fb.member_note': 'You are signed in, so a reply goes to your account email.',
   'fb.send': 'Send feedback',
   'fb.sending': 'Sending...',
+  'fb.back': 'Back to the page you were on',
   'fb.close': 'Close',
   'fb.thanks': 'Thank you. We read every answer.',
   'fb.err.empty': 'Answer at least one question first.',

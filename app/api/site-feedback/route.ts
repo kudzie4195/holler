@@ -1,19 +1,20 @@
 import { hit } from '@/lib/auth/ratelimit';
 import { clientIp } from '@/lib/auth/limits';
 import { originAllowed } from '@/lib/auth/origin';
-import { getProfile, getUser } from '@/lib/auth/session';
 import { siteUrl } from '@/lib/env';
-import { FEEDBACK_PATH, FEEDBACK_PATH_ES, feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
+import { feedbackPostAnswer, signedInMember } from '@/lib/site-feedback/page-route';
+import { feedbackWidgetEnabled } from '@/lib/site-feedback/switch';
 import { submitFeedback } from '@/lib/site-feedback/service';
 import { issueFormToken } from '@/lib/site-feedback/token';
+import type { FeedbackError } from '@/lib/site-feedback/model';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Round 49: the site feedback form (HOLLER_FEEDBACK_WIDGET; off, both methods answer 404 like an unknown path).
  *   GET  -> { t }: a signed form time token for the dialog (the /feedback page puts one in its own form).
  *   POST application/json (the dialog)            -> { ok: true } or { ok: false, error }.
- *   POST application/x-www-form-urlencoded (the /feedback page, no JavaScript) -> 303 to /feedback?sent=1 or ?error=<code>
- *        (/es/feedback for a Spanish form).
+ *   POST application/x-www-form-urlencoded (the /feedback page, no JavaScript) -> an HTML page: "thank you", or the form again
+ *        with the answers kept and the problem named (lib/site-feedback/page-route.ts), in the form's language.
  * Same-origin when the browser says where it came from (lib/auth/origin.ts, as POST /api/interest). A signed-in member with a Holler profile
  * is linked by user id; anyone else is signed out. The IP is used only by the rate limiter. Never returns stored data.
  */
@@ -50,11 +51,11 @@ export async function POST(req: Request) {
     fields = {};
   }
 
-  let code: string;
+  let code: 'ok' | FeedbackError;
+  let user: { id: string } | null = null;
   try {
-    const authed = await getUser();
     // As POST /api/interest: only a member with a Holler profile is a member here (Settings > Delete account removes their rows).
-    const user = authed && (await getProfile(authed.id)) ? authed : null;
+    user = await signedInMember();
     const db = createAdminClient();
     const res = await submitFeedback(
       { db: db as unknown as Parameters<typeof submitFeedback>[0]['db'], hit: (limits) => hit(limits, db) },
@@ -65,12 +66,7 @@ export async function POST(req: Request) {
     code = 'failed';
   }
 
-  if (form) {
-    const target = new URL(fields.lang === 'es' ? FEEDBACK_PATH_ES : FEEDBACK_PATH, req.url);
-    if (code === 'ok') target.searchParams.set('sent', '1');
-    else target.searchParams.set('error', code);
-    return new Response(null, { status: 303, headers: { ...HEADERS, location: target.pathname + target.search } });
-  }
+  if (form) return feedbackPostAnswer({ lang: fields.lang === 'es' ? 'es' : 'en', code, member: !!user, fields });
   if (code === 'ok') return Response.json({ ok: true }, { headers: HEADERS });
   return Response.json({ ok: false, error: code }, { status: STATUS[code] ?? 400, headers: HEADERS });
 }
