@@ -13,10 +13,16 @@ vi.mock('next/navigation', async (orig) => ({
   },
 }));
 vi.mock('server-only', () => ({}));
+const h = vi.hoisted(() => ({ known: true, states: {} as Record<string, { state: string }>, loads: 0, snapshots: 0, snapshot: null as null | { generatedAt: string; states: Record<string, { state: string; reason: string; lastRecordAt: string | null }> } }));
 vi.mock('@/lib/analytics/request', () => ({ eventContext: async () => null, trackVisitorStep: async () => {} }));
 vi.mock('@/lib/auth/ratelimit', () => ({ hit: async () => 'allowed', clientIp: () => '203.0.113.5' }));
 vi.mock('@/lib/check/load', () => ({ loadCheck: async () => ({ ok: true, items: [], checkedAt: '2026-12-04T12:00:00.000Z' }) }));
-vi.mock('@/lib/signals/source-state-snapshot', () => ({ loadSourceStateSnapshot: async () => null }));
+vi.mock('@/lib/signals/source-state-snapshot', () => ({
+  loadSourceStateSnapshot: async () => {
+    h.snapshots++;
+    return h.snapshot;
+  },
+}));
 vi.mock('@/lib/seo/data', async () => {
   const { emptyPlaceData } = await import('@/lib/seo/summarize');
   return {
@@ -35,7 +41,7 @@ vi.mock('@/lib/coverage/load', async () => {
     },
   };
 });
-const h = vi.hoisted(() => ({ known: true, states: {} as Record<string, { state: string }>, loads: 0 }));
+
 vi.mock('@/lib/showcase/load', async (orig) => {
   const real = await orig<typeof import('@/lib/showcase/load')>();
   return {
@@ -78,6 +84,8 @@ afterEach(() => {
   h.known = true;
   h.states = {};
   h.loads = 0;
+  h.snapshots = 0;
+  h.snapshot = null;
 });
 const on = () => vi.stubEnv('HOLLER_SOURCES_SHOWCASE', '1');
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
@@ -93,23 +101,35 @@ describe('the switch', () => {
 });
 
 describe('status, from the source states (never from counts)', () => {
-  const live = { id: 'x', probation: false, coverageClaim: true };
+  const live = { id: 'x', probation: false, claimed: true };
   const empty = new Set<string>();
-  it('reading only when live, claimed and healthy (delayed: running late)', () => {
-    expect(statusOf(live, { state: 'healthy' }, empty)).toEqual({ status: 'reading', late: false });
-    expect(statusOf(live, { state: 'delayed' }, empty)).toEqual({ status: 'reading', late: true });
+  it('reading only when live, claimed and healthy; delayed is "Behind schedule", never reading', () => {
+    expect(statusOf(live, { state: 'healthy' }, empty)).toBe('reading');
+    expect(statusOf(live, { state: 'delayed' }, empty)).toBe('behind');
   });
-  it('a probation source is never reading', () => {
-    for (const st of ['healthy', 'delayed']) expect(statusOf({ ...live, probation: true }, { state: st }, empty)?.status).toBe('testing');
-    expect(statusOf({ ...live, coverageClaim: false }, { state: 'healthy' }, empty)?.status).toBe('testing');
+  it('a probation or unclaimed source is never reading', () => {
+    for (const st of ['healthy', 'delayed']) expect(statusOf({ ...live, probation: true }, { state: st }, empty)).toBe('testing');
+    expect(statusOf({ ...live, claimed: false }, { state: 'healthy' }, empty)).toBe('testing');
   });
   it('degraded, unavailable or retired is paused; not set up is coming next; no state is left out', () => {
-    expect(statusOf(live, { state: 'degraded' }, empty)?.status).toBe('paused');
-    expect(statusOf(live, { state: 'unavailable' }, empty)?.status).toBe('paused');
-    expect(statusOf({ ...live, probation: true }, { state: 'degraded' }, empty)?.status).toBe('paused');
-    expect(statusOf(live, { state: 'not_set_up' }, new Set(['x']))?.status).toBe('paused');
-    expect(statusOf(live, { state: 'not_set_up' }, empty)?.status).toBe('next');
+    expect(statusOf(live, { state: 'degraded' }, empty)).toBe('paused');
+    expect(statusOf(live, { state: 'unavailable' }, empty)).toBe('paused');
+    expect(statusOf({ ...live, probation: true }, { state: 'degraded' }, empty)).toBe('paused');
+    expect(statusOf(live, { state: 'not_set_up' }, new Set(['x']))).toBe('paused');
+    expect(statusOf(live, { state: 'not_set_up' }, empty)).toBe('next');
     expect(statusOf(live, undefined, empty)).toBeNull();
+  });
+  it('a state this code does not know is never "Reading now" (review P1-1 mutant)', () => {
+    for (const st of ['weird', '', 'HEALTHY', 'ok', 'live', 'reading']) expect(statusOf(live, { state: st }, empty), st).toBeNull();
+    const s = buildShowcase({ adapters: showcaseAdapters(), places: sourcePlaces(), states: Object.fromEntries(showcaseAdapters().map((a) => [a.id, { state: 'weird' }])), retired: new Set(), records14d: null });
+    expect(Object.values(s).flat()).toEqual([]);
+  });
+  it('"claimed" is the site\'s own rule (enabledDatasets): DC 311 and, with the Carto coverage switch off, Philadelphia are not claimed', () => {
+    const by = new Map(showcaseAdapters().map((a) => [a.id, a]));
+    expect(by.get('socrata-chicago-permits')?.claimed).toBe(true);
+    expect(by.get('arcgis-dc-311')?.claimed).toBe(false);
+    expect(by.get('carto-phl-permits')?.claimed).toBe(false); // HOLLER_CARTO_COVERAGE_ENABLED is off in tests
+    expect(by.get('socrata-cook-sales')?.claimed).toBe(true); // not a city record feed: its probation flag decides (Testing)
   });
 });
 
@@ -131,7 +151,7 @@ describe('the list comes from the registry and the source places', () => {
     expect(marketSourceIds().sort()).toEqual([...ids].sort());
   });
   it('a new adapter with a place in a market appears with no other change (the r48 sources will)', () => {
-    const adapters: ShowcaseAdapter[] = [...showcaseAdapters(), { id: 'socrata-nyc-new-thing', label: 'New York City open data: building permits', kind: 'permit', probation: true, sourceUrl: 'https://data.cityofnewyork.us/d/xxxx-xxxx', coverageClaim: true }];
+    const adapters: ShowcaseAdapter[] = [...showcaseAdapters(), { id: 'socrata-nyc-new-thing', label: 'New York City open data: building permits', kind: 'permit', probation: true, sourceUrl: 'https://data.cityofnewyork.us/d/xxxx-xxxx', claimed: true }];
     const places = new Map(sourcePlaces());
     places.set('socrata-nyc-new-thing', 'new-york');
     const s = buildShowcase({ adapters, places, states: { ...allHealthy(), 'socrata-nyc-new-thing': { state: 'healthy' } }, retired: new Set(), records14d: null });
@@ -250,7 +270,9 @@ describe('pages with the switch on', () => {
     expect(t).toContain('Building permits (City of Chicago)');
     expect(t).toContain('Property sales (Cook County)');
     expect(t).toMatch(/311 requests \(City of Chicago\) public source Paused/);
-    expect(t).toMatch(/Special event permits \(City of Chicago\) public source Reading now running late/);
+    expect(t).toMatch(/Special event permits \(City of Chicago\) public source Behind schedule/);
+    expect(t).not.toMatch(/Special event permits \(City of Chicago\) public source Reading now/);
+    expect(t).toContain('Holler has not read it on schedule lately.');
     expect(t).toMatch(/Property sales \(Cook County\) public source Testing/);
     expect(t).toContain('412 new records in the last 14 days');
     expect(t).toContain('Arlington County Data API was used for this purpose, but it is not endorsed or certified by Arlington County.');
@@ -290,16 +312,23 @@ describe('pages with the switch on', () => {
     h.known = false;
     expect(await renderCity('illinois', 'chicago-il')).not.toContain('data-showcase');
   });
-  it('/check: "What we read in Chicago" under a Chicago answer, Spanish on /es/check, nothing elsewhere', async () => {
+  it('/check: "What we read in Chicago" from the snapshot /check already reads (no added query), Spanish on /es/check, nothing elsewhere', async () => {
     on();
+    h.snapshot = { generatedAt: '2026-12-04T12:00:00.000Z', states: Object.fromEntries(showcaseAdapters().map((a) => [a.id, { state: 'healthy', reason: 'ok', lastRecordAt: null }])) };
     const en = text(await renderCheck({ zip: '60608', trade: 'roofing' }));
     expect(en).toContain('What we read in Chicago');
+    expect(en).toContain('Building permits (City of Chicago)');
+    expect(en).not.toContain('new records in the last 14 days');
+    // Review P1-2: one /check render reads the shared remote-cached snapshot once (as before this round) and never the showcase loader.
+    expect(h.snapshots).toBe(1);
+    expect(h.loads).toBe(0);
     const es = text(await renderCheck({ zip: '60608', trade: 'roofing' }, 'es'));
     expect(es).toContain('Lo que leemos en la zona de Chicago');
     expect(es).not.toContain('Reading now');
-    const before = h.loads;
     expect(text(await renderCheck({ zip: '30312', trade: 'roofing' }))).not.toContain('What we read');
-    expect(h.loads).toBe(before); // nothing read outside the markets
+    expect(h.loads).toBe(0);
+    h.snapshot = null; // the snapshot could not be read: no claim
+    expect(text(await renderCheck({ zip: '60608', trade: 'roofing' }))).not.toContain('What we read');
   });
   it('off: nothing is read for it', async () => {
     vi.stubEnv('HOLLER_COVERAGE_MAP_ENABLED', '1');

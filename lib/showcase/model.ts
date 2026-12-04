@@ -13,9 +13,12 @@ import type { SourceState } from '@/lib/signals/source-state';
  *
  * STATUS, from the same source states the daily health email prints (lib/signals/source-state.ts computeSourceStates over
  * holler_source_health and holler_scan_runs), never from record counts:
- *   reading   not on probation, claimed as coverage, and healthy (or only delayed, then marked "running late").
- *   testing   on probation (samples only, never in alerts), or a live feed that adds no card yet (coverageClaim false, DC 311), and
- *             healthy or delayed.
+ *   reading   not on probation, claimed as coverage the way the rest of the site claims it (lib/signals/capabilities.ts
+ *             enabledDatasets for a city or county record feed: verified, not coverageClaim false, Carto only with
+ *             HOLLER_CARTO_COVERAGE_ENABLED), and healthy. Only "healthy" is ever "Reading now" (round 49 review P1-1).
+ *   behind    claimed and live, but delayed (no successful run for more than 2 cadences): "Behind schedule", never "Reading now".
+ *   testing   on probation (samples only, never in alerts), or live but not claimed as coverage here (DC 311, Philadelphia while the
+ *             Carto coverage switch is off), and healthy or delayed.
  *   paused    degraded or unavailable, or retired upstream (lib/signals/retired-sources.ts, while HOLLER_RETIRED_FEEDS_ENABLED is on).
  *   next      in the registry, built, but not set up: a switch or key it needs is off. Nothing else is ever called "coming next".
  * A source with no known state is left out: no state, no claim.
@@ -31,8 +34,8 @@ export function isLaunchMarket(id: string | null | undefined): id is MarketId {
 export type ShowcaseGroup = 'permit' | 'sale' | '311' | 'violation' | 'inspection' | 'business' | 'event' | 'bid' | 'other';
 export const SHOWCASE_GROUPS: readonly ShowcaseGroup[] = ['permit', 'sale', '311', 'violation', 'inspection', 'business', 'event', 'bid', 'other'];
 
-export type ShowcaseStatus = 'reading' | 'testing' | 'paused' | 'next';
-export const SHOWCASE_STATUSES: readonly ShowcaseStatus[] = ['reading', 'testing', 'paused', 'next'];
+export type ShowcaseStatus = 'reading' | 'behind' | 'testing' | 'paused' | 'next';
+export const SHOWCASE_STATUSES: readonly ShowcaseStatus[] = ['reading', 'behind', 'testing', 'paused', 'next'];
 
 export interface ShowcaseAdapter {
   id: string;
@@ -40,8 +43,11 @@ export interface ShowcaseAdapter {
   kind: string;
   probation: boolean;
   sourceUrl: string;
-  /** False for a live dataset that is stored but never claimed as coverage (it adds no card yet). */
-  coverageClaim: boolean;
+  /**
+   * Claimed as coverage the way the rest of the site claims it: a city or county record feed only while it is in
+   * lib/signals/capabilities.ts enabledDatasets(); any other adapter (sales, bids) by its own probation flag alone.
+   */
+  claimed: boolean;
 }
 
 export interface ShowcaseStateEntry {
@@ -65,8 +71,6 @@ export interface ShowcaseSource {
   market: MarketId;
   group: ShowcaseGroup;
   status: ShowcaseStatus;
-  /** Reading now but delayed. */
-  late: boolean;
   /** "<Place> open data: <type>" parts, or null (the label is shown as it is). */
   parts: { place: string; typeKey: DictKey } | null;
   label: string;
@@ -105,23 +109,24 @@ export function groupOf(a: Pick<ShowcaseAdapter, 'id' | 'kind'>, typeKey: DictKe
 }
 
 export function statusOf(
-  a: Pick<ShowcaseAdapter, 'id' | 'probation' | 'coverageClaim'>,
+  a: Pick<ShowcaseAdapter, 'id' | 'probation' | 'claimed'>,
   st: ShowcaseStateEntry | undefined,
   retired: ReadonlySet<string>,
-): { status: ShowcaseStatus; late: boolean } | null {
-  if (retired.has(a.id)) return { status: 'paused', late: false };
+): ShowcaseStatus | null {
+  if (retired.has(a.id)) return 'paused';
   if (!st) return null;
   switch (st.state) {
     case 'not_set_up':
-      return { status: 'next', late: false };
+      return 'next';
     case 'degraded':
     case 'unavailable':
-      return { status: 'paused', late: false };
-    case 'healthy':
+      return 'paused';
     case 'delayed':
-      if (a.probation || !a.coverageClaim) return { status: 'testing', late: false };
-      return { status: 'reading', late: st.state === 'delayed' };
+      return a.probation || !a.claimed ? 'testing' : 'behind';
+    case 'healthy':
+      return a.probation || !a.claimed ? 'testing' : 'reading';
     default:
+      // A state this code does not know is never a claim.
       return null;
   }
 }
@@ -135,20 +140,19 @@ export function buildShowcase(input: ShowcaseInputs): Record<MarketId, ShowcaseS
     seen.add(a.id);
     const market = input.places.get(a.id);
     if (!isLaunchMarket(market)) continue;
-    const s = statusOf(a, input.states[a.id], input.retired);
-    if (!s) continue;
+    const status = statusOf(a, input.states[a.id], input.retired);
+    if (!status) continue;
     const parts = sourceLabelParts(a.id);
     const rec = input.records14d?.[a.id];
     out[market].push({
       id: a.id,
       market,
       group: groupOf(a, parts?.typeKey ?? null),
-      status: s.status,
-      late: s.late,
+      status,
       parts,
       label: a.label,
       url: a.sourceUrl,
-      records14d: s.status === 'reading' && typeof rec === 'number' && Number.isFinite(rec) ? rec : null,
+      records14d: status === 'reading' && typeof rec === 'number' && Number.isFinite(rec) ? rec : null,
     });
   }
   for (const m of LAUNCH_MARKETS) {

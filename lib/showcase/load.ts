@@ -1,7 +1,6 @@
 import { cacheLife } from 'next/cache';
 import { sourcePlaces } from '@/lib/admin/metros';
-import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
-import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
+import { enabledDatasets, localDatasetIds } from '@/lib/signals/capabilities';
 import { readSourceHealth } from '@/lib/signals/health';
 import { ALL_ADAPTERS } from '@/lib/signals/registry';
 import { RETIRED_SOURCES, retiredFeedsEnabled } from '@/lib/signals/retired-sources';
@@ -21,19 +20,27 @@ import { buildShowcase, isLaunchMarket, type MarketId, type ShowcaseAdapter, typ
 export const RECORD_WINDOW_DAYS = 14;
 const DAY_MS = 86_400_000;
 
-/** Every registered adapter, as the showcase needs it. */
+/**
+ * Every registered adapter, as the showcase needs it. "Claimed" is the site's own rule (review P2-2): a city or county record feed counts
+ * only while it is in enabledDatasets() (verified, not coverageClaim false, Carto only with HOLLER_CARTO_COVERAGE_ENABLED), exactly what
+ * /check, the city pages and /coverage claim; any other adapter (property sales, bids) by its probation flag alone.
+ */
 export function showcaseAdapters(): ShowcaseAdapter[] {
-  const unclaimed = new Set(
-    [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => (d as { coverageClaim?: false }).coverageClaim === false).map((d) => d.id),
-  );
+  const local = localDatasetIds();
+  const enabled = new Set(enabledDatasets().map((d) => d.id));
   return ALL_ADAPTERS.map((a) => ({
     id: a.id,
     label: a.label,
     kind: a.kind,
     probation: !!a.probation,
     sourceUrl: a.sourceUrl,
-    coverageClaim: !unclaimed.has(a.id),
+    claimed: !local.has(a.id) || enabled.has(a.id),
   }));
+}
+
+/** Probation sources retired upstream right now (HOLLER_RETIRED_FEEDS_ENABLED). Code only, no read. */
+export function retiredNow(): string[] {
+  return retiredFeedsEnabled() ? ALL_ADAPTERS.filter((a) => a.probation && RETIRED_SOURCES[a.id]).map((a) => a.id) : [];
 }
 
 /** Source id to market for the launch-market sources only. */
@@ -54,7 +61,6 @@ export interface ShowcaseData {
 /** The reads, against any client (tests pass a fake). */
 export async function readShowcaseData(db: Db, now: Date): Promise<Omit<ShowcaseData, 'asOf'>> {
   const ids = new Set(marketSourceIds());
-  const retiredOn = retiredFeedsEnabled();
   const listed = ALL_ADAPTERS.filter((a) => ids.has(a.id));
   const adapters = (
     await withProbationSetup(db, listed.map((a) => ({ id: a.id, kind: a.kind, cadenceMinutes: a.cadenceMinutes, missingEnv: missingEnvFor(a), probation: !!a.probation })))
@@ -86,10 +92,14 @@ export async function readShowcaseData(db: Db, now: Date): Promise<Omit<Showcase
   return {
     states: Object.fromEntries(results.map((r) => [r.id, { state: r.state }])),
     records14d,
-    retired: retiredOn ? listed.filter((a) => a.probation && RETIRED_SOURCES[a.id]).map((a) => a.id) : [],
+    retired: retiredNow().filter((id) => ids.has(id)),
   };
 }
 
+/**
+ * For the prerendered pages only (the city pages and /coverage: ISR, about one read per page per hour). /check never calls this: it uses
+ * showcaseFromSnapshot (review P1-2), because a plain 'use cache' is per instance and /check renders per request.
+ */
 export async function loadShowcaseData(): Promise<ShowcaseData> {
   'use cache';
   const now = new Date();
@@ -101,6 +111,16 @@ export async function loadShowcaseData(): Promise<ShowcaseData> {
     cacheLife({ stale: 60, revalidate: 60, expire: 300 });
     return { states: null, records14d: null, retired: [], asOf: now.toISOString() };
   }
+}
+
+/**
+ * /check (review P1-2): the showcase from the source-state snapshot /check already loads (lib/signals/source-state-snapshot.ts, shared
+ * remote cache, the same state rules), so the block adds no database query to a /check render. No 14 day counts there (the snapshot
+ * carries none); the city pages and /coverage, which are prerendered, show them. Null when the snapshot could not be read.
+ */
+export function showcaseFromSnapshot(snapshot: { generatedAt: string; states: Record<string, { state: string }> } | null | undefined): ShowcaseData | null {
+  if (!snapshot) return null;
+  return { states: snapshot.states, records14d: null, retired: retiredNow(), asOf: snapshot.generatedAt };
 }
 
 /** The listed sources of every launch market from loaded data. */

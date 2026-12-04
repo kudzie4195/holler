@@ -58,7 +58,6 @@ export interface ShowcaseRow {
   name: string;
   status: ShowcaseStatus;
   statusLabel: string;
-  late: string | null;
   href: string | null;
   records: string | null;
 }
@@ -122,7 +121,6 @@ export function marketView(market: MarketId, sources: readonly ShowcaseSource[],
         name: plainName(s, lang),
         status: s.status,
         statusLabel: t(lang, `show.status.${s.status}` as DictKey),
-        late: s.late ? t(lang, 'show.late') : null,
         href: safeHref(s.url),
         records: s.records14d === null ? null : s.records14d === 1 ? t(lang, 'show.records_one') : t(lang, 'show.records_many', { n: nf(s.records14d) }),
       })),

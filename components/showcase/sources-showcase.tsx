@@ -10,6 +10,7 @@ import type { MarketView } from '@/lib/showcase/view';
 
 const BADGE: Record<ShowcaseStatus, string> = {
   reading: 'border-ink text-ink',
+  behind: 'border-line-strong text-ink',
   testing: 'border-line-strong text-ink',
   paused: 'border-line-strong text-muted',
   next: 'border-dashed border-line-strong text-muted',
@@ -40,10 +41,7 @@ function Rows({ rows, sourceWord }: { rows: MarketView['groups'][number]['rows']
             ) : null}
             {r.records ? <span className="block text-sm text-muted">{r.records}</span> : null}
           </span>
-          <span className="flex items-baseline gap-2">
-            <Badge status={r.status} label={r.statusLabel} />
-            {r.late ? <span className="text-xs text-muted">{r.late}</span> : null}
-          </span>
+          <Badge status={r.status} label={r.statusLabel} />
         </li>
       ))}
     </Ledger>
