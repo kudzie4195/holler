@@ -58,9 +58,10 @@ const ROWS: Record<string, Record<string, unknown>> = {
     FOLDERTYPE: 'RB', FOLDERYEAR: '26', FOLDERSEQUENCE: '104233', ISSUEDATE: ISSUED, WORKDESC: 'Roof replacement, tear off and reroof', SUBDESC: 'Residential Roofing',
     STATUSDESC: 'Issued', FOLDERNAME: '1200 W ABRAM ST', ConstructionValuationDeclared: 18500, NameofBusiness: 'Lone Star Roofing LLC',
   },
+  // Round 46: the layer's 2026-12-04 schema (PermitNumber, PermitIssuedDate, CategoryDescription*, ContractorName, EstimatedValue).
   'arcgis-miamidade-permits': {
-    ID: 'BP2026-000123', ISSUDATE: ISSUED, DESC1: 'REROOF SHINGLE', APPTYPE: 'REPAIR', TYPE: 'BLDG', PROPUSE: 'SINGLE FAMILY', BPSTATUS: 'ISSUED',
-    ADDRESS: '1450 NW 7 ST', CONTRNAME: 'SUNSHINE ROOFING INC', ESTVALUE: '$24,000',
+    PermitNumber: 'BP2026-000123', PermitIssuedDate: ISSUED, ApplicationTypeDescription: 'REPAIR', CategoryDescription1: 'REROOF SHINGLE', CategoryDescription2: 'SINGLE FAMILY',
+    PropertyAddress: '1450 NW 7 ST', ContractorName: 'SUNSHINE ROOFING INC', EstimatedValue: '$24,000',
   },
   'arcgis-miamidade-violations': { CASE_NUM: 'CC2026-000001', CASE_DATE: ISSUED, PROBLEM_DESC: 'OVERGROWN LOT', STAT_DESC: 'OPEN', ADDRESS: '1450 NW 7 ST', CONF_FLAG: 'N' },
   'arcgis-miamidade-building-violations': { CASE_NUM: 'BV2026-000001', OPEN_DATE: ISSUED, CASE_TYPE: 'ROOF IN DISREPAIR', PROP_ADDR: '2200 SW 8 ST' },
@@ -69,7 +70,7 @@ const ROWS: Record<string, Record<string, unknown>> = {
     ADDRESS: '200 W WASHINGTON ST',
   },
   'arcgis-tempe-permits': {
-    PermitNum: 'BP261234', IssuedDate: ISSUED, Description: 'Replace water heater', PermitClass: 'Residential', PermitType: 'Plumbing', PermitTypeDesc: 'Plumbing',
+    PermitNum: 'BP261234', IssuedDateDtm: ISSUED, Description: 'Replace water heater', PermitClass: 'Residential', PermitType: 'Plumbing', PermitTypeDesc: 'Plumbing',
     WorkClass: 'Alteration', StatusCurrent: 'Issued', OriginalAddress1: '31 E 5TH ST', OriginalZip: '85281', Latitude: 33.4255, Longitude: -111.9400,
     ContractorCompanyName: 'Valley Plumbing LLC', EstProjectCost: 1800,
   },
@@ -357,8 +358,9 @@ describe('Dallas permits (e7gq-4sah): issued_date is TEXT (MM/DD/YY)', () => {
   it('the query never compares issued_date: it filters and orders on the system column :updated_at', () => {
     const q = buildSocrataQuery(dallas, NOW);
     expect(q.get('$where')).toBe(":updated_at > '2026-11-15T12:00:00'");
-    // Round 37: Dallas reads up to six pages, so the order carries the id as a tiebreak (the shared multi-page rule), still never issued_date.
-    expect(q.get('$order')).toBe(':updated_at DESC, permit_number');
+    // Round 46: Dallas reads ONE page again, ordered by :updated_at alone (its six pages with the id tiebreak sorted the oldest permits
+    // first, because a reload gives every row the same :updated_at). Still never issued_date.
+    expect(q.get('$order')).toBe(':updated_at DESC');
     expect(`${q.get('$where')} ${q.get('$order')}`).not.toMatch(/issued_date/);
   });
 
@@ -532,7 +534,7 @@ describe('privacy: person-like values in the contractor and business-name fields
   const PERSONS = ['Maria Lopez', 'JOHN A SMITH', 'Smith, John'];
   const cases: Array<[string, string]> = [
     ['arcgis-arlington-permits', 'NameofBusiness'],
-    ['arcgis-miamidade-permits', 'CONTRNAME'],
+    ['arcgis-miamidade-permits', 'ContractorName'],
     ['arcgis-tempe-permits', 'ContractorCompanyName'],
   ];
   it.each(cases)('%s (%s): a person is never a contact, a company is kept', async (id, field) => {
@@ -618,10 +620,10 @@ describe('GET /api/admin/coverage-probe', () => {
 
   it('a layer without the date column: mismatch named, no rows requested', async () => {
     const ds = arc('arcgis-tempe-permits');
-    const { fetch: doFetch, urls } = portal({ [ds.id]: { fields: fieldsOf(ds, ['IssuedDate']) } });
+    const { fetch: doFetch, urls } = portal({ [ds.id]: { fields: fieldsOf(ds, ['IssuedDateDtm']) } });
     const out = await runCoverageProbe(ds.id, doFetch, NOW);
-    expect(out).toMatchObject({ schema: 'mismatch', schemaProblem: 'expected IssuedDate' });
-    expect(out.missingExpected).toContain('IssuedDate');
+    expect(out).toMatchObject({ schema: 'mismatch', schemaProblem: 'expected IssuedDateDtm' });
+    expect(out.missingExpected).toContain('IssuedDateDtm');
     expect(urls.some((u) => u.includes('/query?'))).toBe(false);
   });
 
@@ -815,7 +817,8 @@ describe('review P2-D: Dallas rows that are all older than the window', () => {
     const f = new FakeDb({ holler_profiles: PROFILES });
     const r = await runScan({ now: NOW, adapters: [adapterOf('socrata-dallas-permits')], fetchImpl: doFetch }, asDb(f));
     expect(r.sources[0].status).toBe('error');
-    expect(r.sources[0].error).toContain('socrata-dallas-permits: no rows in the last 30 days: newest is 2018-03-15 (3000 rows read)');
+    // Round 46: one page again (500 rows).
+    expect(r.sources[0].error).toContain('socrata-dallas-permits: no rows in the last 30 days: newest is 2018-03-15 (500 rows read)');
     expect(r.sources[0].logs.join(' ')).not.toMatch(/0 matched a trade/);
     expect(f.tables.holler_source_samples ?? []).toEqual([]);
     const h = f.tables.holler_source_health.find((x) => x.source === 'socrata-dallas-permits')!;
@@ -852,18 +855,18 @@ describe('review P2-F: a full page is reported (row cap), never silent', () => {
     }
   });
 
-  it('Dallas: a full run of six pages (3000 rows, round 37) is noted too', async () => {
+  it('Dallas: a full page (one page of 500 again since round 46) is noted too', async () => {
     const rows = Array.from({ length: 500 }, (_, i) => ({ ...DALLAS_ROW, permit_number: `N-${i}` }));
     const { fetch: doFetch } = portal({}, rows);
     const f = new FakeDb({ holler_profiles: PROFILES });
     const r = await runScan({ now: NOW, adapters: [adapterOf('socrata-dallas-permits')], fetchImpl: doFetch }, asDb(f));
-    expect(r.sources[0].note).toMatch(/row cap reached: 3000 rows read \(limit 3000\)/);
+    expect(r.sources[0].note).toMatch(/row cap reached: 500 rows read \(limit 500\)/);
   });
 
   it('the probe counts the window against the row cap; the sources report shows the note', async () => {
     const { fetch: doFetch } = portal({ 'arcgis-tempe-permits': { count: 1200 } }, [DALLAS_ROW], 1500);
     expect(await runCoverageProbe('arcgis-tempe-permits', doFetch, NOW)).toMatchObject({ windowCount: 1200, rowCap: 500, rowCapNote: 'row cap reached: 1200 rows in the window, 700 would not be read per run' });
-    expect(await runCoverageProbe('socrata-dallas-permits', doFetch, NOW)).toMatchObject({ windowCount: 1500, rowCap: 3000 });
+    expect(await runCoverageProbe('socrata-dallas-permits', doFetch, NOW)).toMatchObject({ windowCount: 1500, rowCap: 500 }); // round 46: one page
     const rows = probationOverview(
       [{ id: 'arcgis-tempe-permits', probation: true }],
       [{ source: 'arcgis-tempe-permits', last_run_at: NOW.toISOString(), last_success_at: NOW.toISOString(), last_error: null, last_record_at: NOW.toISOString() }],

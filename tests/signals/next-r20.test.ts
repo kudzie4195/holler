@@ -204,12 +204,12 @@ describe('Texas sales-tax outlets and TABC applications: companies only, never a
   const tx = sd('socrata-txsales-dallas-business');
   const row = (o: Record<string, string>) => ({
     taxpayer_number: '32012345678', outlet_number: '00001', outlet_permit_issue_date: '2026-11-18T00:00:00.000', outlet_naics_code: '722511',
-    taxpayer_organizational_type: 'Texas Limited Liability Company', outlet_name: 'DESERT GRILL LLC', outlet_address: '1840 ELM ST', outlet_city: 'DALLAS', outlet_zip_code: '75201',
+    taxpayer_organization_type: 'Texas Limited Liability Company', outlet_name: 'DESERT GRILL LLC', outlet_address: '1840 ELM ST', outlet_city: 'DALLAS', outlet_zip_code: '75201',
     taxpayer_name: 'Zelda Quixmore', taxpayer_address: '9 SECRET LN', ...o,
   });
 
   it('a sole proprietor, an unknown organisation type or a home-office NAICS is dropped before anything is built', () => {
-    const items = parseSocrata([row({ taxpayer_organizational_type: 'Sole Owner' }), row({ outlet_number: '2', taxpayer_organizational_type: '' }), row({ outlet_number: '3', outlet_naics_code: '541110' })], tx);
+    const items = parseSocrata([row({ taxpayer_organization_type: 'Sole Owner' }), row({ outlet_number: '2', taxpayer_organization_type: '' }), row({ outlet_number: '3', outlet_naics_code: '541110' })], tx);
     expect(items).toEqual([]);
     expect(txSalesKeep((f) => row({})[f as keyof ReturnType<typeof row>] ?? '')).toBe(true);
   });
@@ -217,7 +217,7 @@ describe('Texas sales-tax outlets and TABC applications: companies only, never a
   it('a company storefront: NAICS sector title, premises address, issue date, hashed id; taxpayer name and address never stored or requested', () => {
     const [s] = parseSocrata([row({})], tx);
     expect(s.title).toBe('New business license in Dallas: Food service and lodging');
-    expect(s.summary).toBe('Food service and lodging | 1840 ELM ST');
+    expect(s.summary).toBe('Food service and lodging | 1800 block of ELM ST'); // round 46: block level
     expect(s.occurredAt.slice(0, 10)).toBe('2026-11-18');
     expect(s.categories).toEqual(expect.arrayContaining(['signs-printing', 'security', 'janitorial-commercial', 'pest-control']));
     expect(s.externalId).toBe(hashedId('32012345678:00001'));
@@ -244,17 +244,24 @@ describe('Texas sales-tax outlets and TABC applications: companies only, never a
     expect(s.summary).toBe('Retail');
   });
 
-  it('TABC: company form only, on-premise alcohol is a food premises, the owner never stored', () => {
+  // Round 46: the dataset lost ownership_type and received_date; the keep rule is the business name rule on trade_name, the date submission_date.
+  it('TABC: a business trade name only (a person-like name is dropped), on-premise alcohol is a food premises, the owner never stored', () => {
     const t = sd('socrata-tabc-houston-business');
-    const r = (o: Record<string, string>) => ({ application_id: 'A1', received_date: '2026-11-19T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'BAYOU GRILL LLC', address: '400 MAIN ST', city: 'HOUSTON', zip: '77002', county: 'HARRIS', ownership_type: 'Corporation', owner: 'Marisol Vantreek', ...o });
-    const items = parseSocrata([r({}), r({ application_id: 'A2', ownership_type: 'Individual' }), r({ application_id: 'A3', license_type: 'Package Store Permit' })], t);
+    // Round 46 review P1-1: the proposed (licensed) location only, at block level; the applicant block is never read.
+    const r = (o: Record<string, string>) => ({ application_id: 'A1', submission_date: '2026-11-19T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'BAYOU GRILL LLC', proposed_loc_line_1: '400 MAIN ST', proposed_city: 'HOUSTON', proposed_zip: '77002', proposed_county: 'HARRIS', address: '9 QUIET LN', city: 'KATY', zip: '77494', county: 'FORT BEND', owner: 'Marisol Vantreek', ...o });
+    const items = parseSocrata([r({}), r({ application_id: 'A2', trade_name: 'Marisol Vantreek' }), r({ application_id: 'A3', license_type: 'Package Store Permit' }), r({ application_id: 'A4', trade_name: '' })], t);
     expect(items.map((s) => s.externalId)).toEqual(['A1', 'A3']);
     expect(items[0].categories).toContain('pest-control');
     expect(items[1].categories).not.toContain('pest-control');
-    expect(items[0].summary).toBe('Mixed Beverage Permit | 400 MAIN ST');
+    expect(items[0].summary).toBe('Mixed Beverage Permit | 400 block of MAIN ST');
+    expect(hay(items)).not.toMatch(/QUIET LN|KATY|77494/);
     expect(hay(items)).not.toMatch(PERSON);
     expect(socrataSelectColumns(t)).not.toContain('owner');
-    expect(tabcKeep((f) => (f === 'ownership_type' ? 'Marisol Vantreek' : ''))).toBe(false);
+    expect(tabcKeep((f) => (f === 'trade_name' ? 'Marisol Vantreek' : ''))).toBe(false);
+    expect(tabcKeep((f) => (f === 'trade_name' ? 'BAYOU GRILL LLC' : ''))).toBe(true);
+    expect(tabcKeep(() => '')).toBe(false);
+    expect(socrataSelectColumns(t)).not.toContain('ownership_type');
+    expect(socrataSelectColumns(t)).toContain('submission_date');
   });
 });
 
@@ -310,7 +317,8 @@ describe('certificates of occupancy (LA, New York, DC): address, date, building 
 
   it('LA: a CO row is a permit at the certificate-of-occupancy stage with the occupancy trades; the free-text description is never printed', () => {
     const la = sd('socrata-la-occupancy-permits');
-    const [s] = parseSocrata([{ cofo_number: 'CO-1', cofo_issue_date: '2026-11-16T00:00:00.000', permit_type: 'Bldg-New', permit_sub_type: 'Apartment', work_description: 'NEW 5-UNIT APARTMENT FOR ZELDA QUIXMORE', address: '1234 W SUNSET BLVD', zip_code: '90026', latitude: '34.07', longitude: '-118.25', contractor_business_name: 'PACIFIC BUILDERS INC' }], la);
+    // Round 46 columns: address_start + street_name, latitude_longitude, contractors_business_name.
+    const [s] = parseSocrata([{ cofo_number: 'CO-1', cofo_issue_date: '2026-11-16T00:00:00.000', permit_type: 'Bldg-New', permit_sub_type: 'Apartment', work_description: 'NEW 5-UNIT APARTMENT FOR ZELDA QUIXMORE', address_start: '1234', street_name: 'W SUNSET BLVD', zip_code: '90026', latitude_longitude: { latitude: '34.07', longitude: '-118.25' } as unknown as string, contractors_business_name: 'PACIFIC BUILDERS INC' }], la);
     expect(s.title).toBe('Certificate of occupancy in Los Angeles: Apartment');
     expect(s.permitStage).toBe('certificate_of_occupancy');
     expect(s.categories).toEqual(expect.arrayContaining([...OCCUPANCY_TRADES]));
@@ -569,12 +577,12 @@ describe('review fix P1-1 / P1-2: the Socrata NEXT sources send their allow-list
     const out = sel ? rows.map((r) => Object.fromEntries(sel.split(',').filter((c) => c in r).map((c) => [c, r[c]]))) : rows;
     return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  const TX = { taxpayer_number: '32087654321', outlet_number: '00001', outlet_name: 'DESERT GRILL LLC', outlet_address: '1200 MAIN ST', outlet_city: 'DALLAS', outlet_zip_code: '75201', outlet_county_code: '057', outlet_naics_code: '722511', outlet_permit_issue_date: '2026-11-20T00:00:00.000', taxpayer_organizational_type: 'CL', taxpayer_name: 'ZELDA QUIXMORE', taxpayer_address: '9 PRIVATE LN' };
-  const TABC = { application_id: 'A1', received_date: '2026-11-20T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'DESERT GRILL LLC', address: '1200 MAIN ST', city: 'DALLAS', zip: '75201', county: 'DALLAS', ownership_type: 'Limited Liability Company', owner: 'ZELDA QUIXMORE' };
+  const TX = { taxpayer_number: '32087654321', outlet_number: '00001', outlet_name: 'DESERT GRILL LLC', outlet_address: '1200 MAIN ST', outlet_city: 'DALLAS', outlet_zip_code: '75201', outlet_county_code: '057', outlet_naics_code: '722511', outlet_permit_issue_date: '2026-11-20T00:00:00.000', taxpayer_organization_type: 'CL', taxpayer_name: 'ZELDA QUIXMORE', taxpayer_address: '9 PRIVATE LN' };
+  const TABC = { application_id: 'A1', submission_date: '2026-11-20T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'DESERT GRILL LLC', address: '1200 MAIN ST', city: 'DALLAS', zip: '75201', county: 'DALLAS', owner: 'ZELDA QUIXMORE' };
 
   it.each([
-    ['socrata-txsales-dallas-business', TX, 'taxpayer_organizational_type'],
-    ['socrata-tabc-dallas-business', TABC, 'ownership_type'],
+    ['socrata-txsales-dallas-business', TX, 'taxpayer_organization_type'],
+    ['socrata-tabc-dallas-business', TABC, 'trade_name'],
   ] as const)('%s: a row passes the keep rule through the real adapter (the keep column is requested)', async (id, row, keepCol) => {
     for (const promoted of [false, true]) {
       const d = { ...sd(id), ...(promoted ? { schemaUnverified: undefined, probation: undefined } : {}) } as SocrataDataset;
@@ -605,7 +613,7 @@ describe('review fix P1-1 / P1-2: the Socrata NEXT sources send their allow-list
 
   it('a keep-rule drop is said as such, not as a schema problem', async () => {
     const urls: string[] = [];
-    const x = ctx(honour([{ ...TX, taxpayer_organizational_type: 'IS' }], urls));
+    const x = ctx(honour([{ ...TX, taxpayer_organization_type: 'IS' }], urls));
     expect(await buildSocrataAdapter(sd('socrata-txsales-dallas-business')).fetch(x.c)).toEqual([]);
     expect(x.logs.join('\n')).toMatch(/all dropped by the keep rule/);
     expect(x.logs.join('\n')).not.toMatch(/schema mismatch/);
@@ -627,21 +635,21 @@ describe('review fix P1-1 / P1-2: the Socrata NEXT sources send their allow-list
 
 describe('review fix P2-2: storefront classes only, an address only for a commercial-premises class, home words print nothing', () => {
   const tx = sd('socrata-txsales-dallas-business');
-  const row = (o: Record<string, string>) => ({ taxpayer_number: '32012345678', outlet_number: o.n ?? '1', outlet_permit_issue_date: '2026-11-18T00:00:00.000', outlet_naics_code: '722511', taxpayer_organizational_type: 'CL', outlet_name: 'DESERT GRILL LLC', outlet_address: '1840 ELM ST', outlet_city: 'DALLAS', outlet_zip_code: '75201', ...o });
+  const row = (o: Record<string, string>) => ({ taxpayer_number: '32012345678', outlet_number: o.n ?? '1', outlet_permit_issue_date: '2026-11-18T00:00:00.000', outlet_naics_code: '722511', taxpayer_organization_type: 'CL', outlet_name: 'DESERT GRILL LLC', outlet_address: '1840 ELM ST', outlet_city: 'DALLAS', outlet_zip_code: '75201', ...o });
   it('online, direct-selling, mobile food, caterers, pet care and other personal services are not kept', () => {
     for (const n of ['454110', '454390', '722330', '722320', '812910', '812990', '811490', '812199']) expect(isStorefrontNaics(n), n).toBe(false);
     expect(parseSocrata([row({ outlet_naics_code: '454110', outlet_address: '4521 GASTON AVE APT 214' })], tx)).toEqual([]);
   });
   it('home words in the name, or a unit in the address, print no address even for a restaurant class', () => {
     const items = parseSocrata([row({ n: '1', outlet_name: 'HOME BASED BAKERY LLC' }), row({ n: '2', outlet_name: 'COTTAGE CRAFTS LLC' }), row({ n: '3', outlet_address: '4521 GASTON AVE APT 214' }), row({ n: '4' })], tx);
-    expect(items.map((s) => s.summary)).toEqual(['Food service and lodging', 'Food service and lodging', 'Food service and lodging', 'Food service and lodging | 1840 ELM ST']);
+    expect(items.map((s) => s.summary)).toEqual(['Food service and lodging', 'Food service and lodging', 'Food service and lodging', 'Food service and lodging | 1800 block of ELM ST']); // round 46: block level
   });
 });
 
 describe('review fix P2-3: residential certificates print their block only, a home occupation nothing; DC keeps its quadrant', () => {
   it('LA: one or two family is block only with no private site; an apartment keeps its address', () => {
     const la = sd('socrata-la-occupancy-permits');
-    const r = (id: string, sub: string, addr: string) => ({ cofo_number: id, cofo_issue_date: '2026-11-16T00:00:00.000', permit_type: 'Bldg-New', permit_sub_type: sub, address: addr, zip_code: '90026', latitude: '34.07', longitude: '-118.25', contractor_business_name: 'PACIFIC BUILDERS INC' });
+    const r = (id: string, sub: string, addr: string) => ({ cofo_number: id, cofo_issue_date: '2026-11-16T00:00:00.000', permit_type: 'Bldg-New', permit_sub_type: sub, address_start: addr.split(' ')[0], street_name: addr.split(' ').slice(1).join(' '), zip_code: '90026', latitude_longitude: '(34.07, -118.25)', contractors_business_name: 'PACIFIC BUILDERS INC' });
     const [h, a] = parseSocrata([r('C1', '1 or 2 Family Dwelling', '1522 N ALVARADO ST'), r('C2', 'Apartment', '800 S FIGUEROA ST')], la);
     expect(h.summary).toMatch(/\| 1500 block of N ALVARADO ST$/);
     expect(h.contacts?.some((c) => c.role === 'site')).toBeFalsy();

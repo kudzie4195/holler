@@ -309,7 +309,7 @@ describe('7. metros and the label exemption', () => {
 });
 
 describe('9. the coverage feeds\' real-shaped company strings under the merged round 18 name rules (measured, nothing loosened)', () => {
-  it('contractor columns (Miami-Dade CONTRNAME, Tempe ContractorCompanyName, Dallas run-together contractor) and Arlington NameofBusiness (role business)', async () => {
+  it('contractor columns (Miami-Dade ContractorName, Tempe ContractorCompanyName, Dallas run-together contractor) and Arlington NameofBusiness (role business)', async () => {
     const { parseArcgisReport } = await import('@/lib/signals/adapters/arcgis');
     const { parseSocrataReport } = await import('@/lib/signals/adapters/socrata');
     const arc = (id: string) => ARCGIS_DATASETS.find((d) => d.id === id)!;
@@ -317,8 +317,9 @@ describe('9. the coverage feeds\' real-shaped company strings under the merged r
     const ISSUED = Date.parse('2026-11-20T15:00:00Z');
     const named = (id: string, attrs: Record<string, unknown>, geometry: { x: number; y: number }) =>
       (parseArcgisReport({ features: [{ attributes: attrs, geometry }] }, arc(id)).items[0]?.contacts ?? []).filter((c) => c.role !== 'site').map((c) => `${c.role}:${c.name}`);
-    const miami = (name: string) => named('arcgis-miamidade-permits', { ID: 'BP1', ISSUDATE: ISSUED, DESC1: 'REROOF SHINGLE', APPTYPE: 'REPAIR', TYPE: 'BLDG', PROPUSE: 'SINGLE FAMILY', BPSTATUS: 'ISSUED', ADDRESS: '1450 NW 7 ST', CONTRNAME: name, ESTVALUE: '$24,000', CONF_FLAG: 'N' }, { x: -80.21, y: 25.78 });
-    const tempe = (name: string) => named('arcgis-tempe-permits', { PermitNum: 'BP1', IssuedDate: ISSUED, Description: 'Replace water heater', PermitClass: 'Residential', PermitType: 'Plumbing', PermitTypeDesc: 'Plumbing', WorkClass: 'Alteration', StatusCurrent: 'Issued', OriginalAddress1: '31 E 5TH ST', OriginalZip: '85281', Latitude: 33.4255, Longitude: -111.94, ContractorCompanyName: name, EstProjectCost: 1800 }, { x: -111.94, y: 33.4255 });
+    // Round 46: the Miami-Dade and Tempe layers' 2026-12-04 schemas (ContractorName, PermitNumber, PermitIssuedDate; IssuedDateDtm).
+    const miami = (name: string) => named('arcgis-miamidade-permits', { PermitNumber: 'BP1', PermitIssuedDate: ISSUED, ApplicationTypeDescription: 'REPAIR', CategoryDescription1: 'REROOF SHINGLE', PropertyAddress: '1450 NW 7 ST', ContractorName: name, EstimatedValue: '$24,000' }, { x: -80.21, y: 25.78 });
+    const tempe = (name: string) => named('arcgis-tempe-permits', { PermitNum: 'BP1', IssuedDateDtm: ISSUED, Description: 'Replace water heater', PermitClass: 'Residential', PermitType: 'Plumbing', PermitTypeDesc: 'Plumbing', WorkClass: 'Alteration', StatusCurrent: 'Issued', OriginalAddress1: '31 E 5TH ST', OriginalZip: '85281', Latitude: 33.4255, Longitude: -111.94, ContractorCompanyName: name, EstProjectCost: 1800 }, { x: -111.94, y: 33.4255 });
     const arlington = (name: string) => named('arcgis-arlington-permits', { FOLDERTYPE: 'RB', FOLDERYEAR: '26', FOLDERSEQUENCE: '1', ISSUEDATE: ISSUED, WORKDESC: 'Roof replacement', SUBDESC: 'Residential Roofing', STATUSDESC: 'Issued', FOLDERNAME: '1200 W ABRAM ST', ConstructionValuationDeclared: 18500, NameofBusiness: name }, { x: -97.12, y: 32.73 });
     const dal = (contractor: string) => (parseSocrataReport([{ permit_number: 'D1', issued_date: '11/16/26', permit_type: 'Residential Alteration Permit', work_description: 'Re-roof', land_use: 'SINGLE FAMILY', street_address: '1500 MARILLA ST', zip_code: '75201', value: '$12,000', contractor }], dallas, { now: NOW }).items[0]?.contacts ?? []).filter((c) => c.role !== 'site').map((c) => `${c.role}:${c.name}`);
 

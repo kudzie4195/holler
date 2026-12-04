@@ -2,6 +2,7 @@ import type { ContactSpec } from '@/lib/contacts/extract';
 import type { ArcgisDataset } from './arcgis-datasets';
 import type { SocrataDataset } from './socrata-datasets';
 import { isCompanyForm, isPremisesNaics, isStorefrontNaics } from './next-filters';
+import { cleanBusinessName } from '@/lib/contacts/trade-name';
 
 /**
  * ROUND 20 NEXT: new-business feeds (Texas Comptroller sales-tax outlets, TABC pending liquor applications, Miami-Dade business tax, Phoenix
@@ -51,10 +52,16 @@ const DFW_COUNTIES = ['057', '043', '061', '220']; // Dallas, Collin, Denton, Ta
 const HOU_COUNTIES = ['101', '079', '020']; // Harris, Fort Bend (Sugar Land), Brazoria (Pearland)
 const countyIn = (field: string, codes: string[]) => `${field} in (${[...codes, ...codes.map((c) => String(Number(c)))].map((c) => `'${c}'`).join(',')})`;
 
-const TX_SALES_COLUMNS = '[A] outlet_name, outlet_address, outlet_city, outlet_zip_code, outlet_county_code, outlet_naics_code, outlet_permit_issue_date, taxpayer_number, outlet_number, taxpayer_organizational_type (Socrata names of the column titles read on the Comptroller page [O])';
+const TX_SALES_COLUMNS = '[O, 2026-12-04 scan] outlet_name, outlet_address, outlet_city, outlet_zip_code, outlet_county_code, outlet_naics_code, outlet_permit_issue_date, taxpayer_number, outlet_number, taxpayer_organization_type (the portal refused taxpayer_organizational_type and listed its 19 columns; every column read here is in that list)';
+
+/**
+ * The Comptroller's organisation-type column. Round 46: renamed from the guessed taxpayer_organizational_type; the portal's own column list
+ * (quoted in the 2026-12-04 health email) has taxpayer_organization_type.
+ */
+export const TX_SALES_ORG_TYPE = 'taxpayer_organization_type';
 
 /** A Texas sales-tax outlet is kept only for a company form and a storefront NAICS sector (fail closed on blank or unknown). */
-export const txSalesKeep = (get: (f: string) => string) => isCompanyForm(get('taxpayer_organizational_type')) && isStorefrontNaics(get('outlet_naics_code'));
+export const txSalesKeep = (get: (f: string) => string) => isCompanyForm(get(TX_SALES_ORG_TYPE)) && isStorefrontNaics(get('outlet_naics_code'));
 
 /** The outlet as a business: its name through the licence name rule; its address only next to a name that passed. Never the taxpayer. */
 export const TX_SALES_PREMISES: ContactSpec = {
@@ -63,7 +70,8 @@ export const TX_SALES_PREMISES: ContactSpec = {
   fieldStatus: 'assumed',
   assumedFields: ['outlet_name', 'outlet_address', 'outlet_city', 'outlet_zip_code'],
   orgs: [{ role: 'business', nameFields: ['outlet_name'], storefront: true }],
-  site: { addressFields: ['outlet_address'], cityField: 'outlet_city', zipField: 'outlet_zip_code', onlyWithOrganisation: true },
+  // Round 46: the outlet is stored and printed at BLOCK level ("1800 block of ELM ST"): only building permits keep an exact address.
+  site: { addressFields: ['outlet_address'], cityField: 'outlet_city', zipField: 'outlet_zip_code', onlyWithOrganisation: true, blockLevel: true },
 };
 
 function txSales(id: string, city: string, near: { lat: number; lon: number }, counties: string[]): SocrataDataset {
@@ -74,7 +82,7 @@ function txSales(id: string, city: string, near: { lat: number; lon: number }, c
     titleFields: [], textFields: ['outlet_naics_code'], summaryFields: [], naicsField: 'outlet_naics_code', naicsText: true,
     // Review fixes: the keep columns are requested (P1-1); the allow-list stays after promotion (P1-2); the premises address is printed
     // only for a commercial-premises NAICS class (P2-2).
-    keepRow: txSalesKeep, keepFields: ['taxpayer_organizational_type', 'outlet_naics_code'], selectOnly: true,
+    keepRow: txSalesKeep, keepFields: [TX_SALES_ORG_TYPE, 'outlet_naics_code'], selectOnly: true,
     premises: TX_SALES_PREMISES, premisesWhen: (get) => isPremisesNaics(get('outlet_naics_code')), contacts: TX_SALES_PREMISES,
     extraWhere: countyIn('outlet_county_code', counties),
     lookbackOverride: 7, maxPages: 3, windowForwardDays: 0, cadenceMinutes: 720,
@@ -85,43 +93,72 @@ function txSales(id: string, city: string, near: { lat: number; lon: number }, c
 
 // ---- TABC "Pending Original New License Applications" (mxm5-tdpj), the backup -----------------------------------------------------
 
-/** TABC: company form only (ownership type, [A]); fail closed. */
-export const tabcKeep = (get: (f: string) => string) => isCompanyForm(get('ownership_type'));
+/**
+ * The ONE business name rule TABC uses, for the keep rule and for the stored name alike (round 46 review P2-4): the extraction calls
+ * cleanBusinessName with { ownerNames: [], storefront: true } (extract.ts, OrgSpec.storefront, no ownerNameFields), and so does tabcKeep.
+ */
+export const TABC_NAME_RULE = { ownerNames: [] as string[], storefront: true } as const;
+
+/**
+ * TABC keep rule. Round 46: the dataset no longer has ownership_type (2026-12-04 health email: the portal refused it and listed its 26
+ * columns), so the company-form test is gone with it. A row is now kept only when its TRADE NAME passes the business name rule
+ * (lib/contacts/trade-name.ts cleanBusinessName: a legal form, or a business name with no person-name word, possessive or initial, and no
+ * home-based activity). Fails closed: a blank or person-like trade name drops the row before anything is built. The owner column is
+ * still never requested.
+ */
+export const tabcKeep = (get: (f: string) => string) => cleanBusinessName(get('trade_name'), TABC_NAME_RULE) !== null;
 
 export const TABC_PREMISES: ContactSpec = {
   verifiedUrl: 'https://catalog.data.gov/dataset/pending-original-new-primary-and-subordinate-license-applications',
   checkedOn: CHECKED,
   fieldStatus: 'assumed',
-  assumedFields: ['trade_name', 'address', 'city', 'zip'],
-  orgs: [{ role: 'business', nameFields: ['trade_name'], storefront: true }],
-  site: { addressFields: ['address'], cityField: 'city', zipField: 'zip', onlyWithOrganisation: true },
+  // Round 46 review P1-1: the dataset has two address blocks. `address`, `address_2`, `city`, `state`, `zip`, `country` and `county` sit next
+  // to `owner` and `phone`: the APPLICANT's contact block (it may be an owner's home). The `proposed_*` block is the location being licensed.
+  // Only the proposed block is ever read (site, ZIP placement and the county filter), and only proposed_loc_line_1 (line 2 is a suite or
+  // unit). The site is stored at BLOCK level. address, address_2, city, zip, county, phone and owner are never requested.
+  assumedFields: ['proposed_loc_line_1', 'proposed_city', 'proposed_zip'],
+  orgs: [{ role: 'business', nameFields: ['trade_name'], storefront: TABC_NAME_RULE.storefront }],
+  site: { addressFields: ['proposed_loc_line_1'], cityField: 'proposed_city', zipField: 'proposed_zip', onlyWithOrganisation: true, blockLevel: true },
 };
+
+/** Round 46 review P1-1: the applicant's own contact columns. Never in a TABC request, a keep rule, a site or a filter. */
+export const TABC_APPLICANT_COLUMNS = ['address', 'address_2', 'city', 'state', 'zip', 'country', 'county', 'phone', 'owner'] as const;
 
 function tabc(id: string, city: string, near: { lat: number; lon: number }, counties: string[]): SocrataDataset {
   return {
     id, city, state: 'TX', tz: 'America/Chicago', domain: 'data.texas.gov', datasetId: 'mxm5-tdpj', label: 'Texas open data: pending liquor license applications',
-    kind: 'civic', subtype: 'business', idField: 'application_id', dateField: 'received_date', zipField: 'zip', zipCentroid: { near, maxMi: 30 },
+    // Round 46: received_date and ownership_type are gone (2026-12-04 column list). The date is submission_date (application_submission_date
+    // is the other candidate); its type was not read, so a wrong one shows as a schema mismatch or a quiet note, never as stored rows.
+    // Review P2-2: if submission_date turns out to be text, the window compares strings and matches nothing: dateTypeUnconfirmed makes a
+    // quiet run say "date column type unconfirmed" instead of blaming an unreadable newest record.
+    kind: 'civic', subtype: 'business', idField: 'application_id', dateField: 'submission_date', dateTypeUnconfirmed: true, zipField: 'proposed_zip', zipCentroid: { near, maxMi: 30 },
     titleFields: [], textFields: ['license_type'], summaryFields: ['license_type'],
-    keepRow: tabcKeep, keepFields: ['ownership_type'], selectOnly: true, premises: TABC_PREMISES, contacts: TABC_PREMISES,
+    keepRow: tabcKeep, keepFields: ['trade_name'], selectOnly: true, premises: TABC_PREMISES, contacts: TABC_PREMISES,
     // On-premise alcohol (a bar or restaurant) is a food premises: pest control too. Package stores and distributors are not.
     extraRules: [{ re: /mixed beverage|on.?premise|food and beverage|restaurant|brewpub|wine and malt beverage retailer|beer retailer/i, add: ['pest-control'], unless: /package|off.?premise|distributor|wholesal|manufactur|carrier/i }],
-    extraWhere: `upper(county) in (${counties.map((c) => `'${c}'`).join(',')})`,
+    extraWhere: `upper(proposed_county) in (${counties.map((c) => `'${c}'`).join(',')})`,
     lookbackOverride: 14, windowForwardDays: 0, cadenceMinutes: 720,
     verified: true, probation: true, schemaUnverified: true, verifiedUrl: D('data.texas.gov', 'mxm5-tdpj'), fieldSource: 'assumed',
-    note: 'ON PROBATION (round 20 NEXT, backup for the sales-tax outlets). TABC "Pending Original New Primary and Subordinate License Applications": received or in review, "current through midnight of the previous day", renewals excluded; catalogue modified 2026-10-26 [3P]. EVERY column name is ASSUMED [A]: application_id, received_date, license_type, trade_name, address, city, zip, county, ownership_type. The owner column is never requested; an application whose ownership type is not a company form is dropped before storage (keepRow, fail closed).',
+    note: 'ON PROBATION (round 20 NEXT, backup for the sales-tax outlets). TABC "Pending Original New Primary and Subordinate License Applications": received or in review, "current through midnight of the previous day", renewals excluded; catalogue modified 2026-10-26 [3P]. Round 46: column names checked against the portal\'s own list (2026-12-04 health email) [O]: application_id, submission_date, license_type, trade_name, proposed_loc_line_1, proposed_city, proposed_zip, proposed_county all exist; received_date and ownership_type do not. Only the proposed (licensed) location is read, at block level; the applicant block (address, address_2, city, zip, county, phone, owner) is never requested; an application whose trade name does not pass the business name rule is dropped before storage (keepRow, fail closed).',
   };
 }
 
 // ---- Certificates of occupancy (Socrata) -----------------------------------------------------------------------------------------------
 
+/** Round 46: the LA certificate's site address is the house number plus the street name (the old single `address` column is gone). */
+export const LA_CO_ADDRESS_FIELDS = ['address_start', 'street_name'];
+
 const LA_CO_CONTACTS: ContactSpec = {
-  verifiedUrl: 'https://www.firecrawl.dev/alexandria/agents/providers/data-lacity-org',
-  checkedOn: CHECKED,
+  verifiedUrl: D('data.lacity.org', '3f9m-afei'),
+  checkedOn: '2026-12-04',
   fieldStatus: 'assumed',
-  assumedFields: ['contractor_business_name', 'address', 'zip_code'],
-  site: { addressFields: ['address'], zipField: 'zip_code' },
+  // contractors_business_name, address_start and street_name are in the portal's own list (2026-12-04) [O]; zip_code was past the part
+  // of the list the email quotes ("and 13 more") [A].
+  assumedFields: ['zip_code'],
+  site: { addressFields: LA_CO_ADDRESS_FIELDS, zipField: 'zip_code' },
   // The contractor licence number is NOT read (a licence can belong to a sole proprietor; tests/contacts/permit-sources.test.ts).
-  orgs: [{ role: 'contractor', nameFields: ['contractor_business_name'] }],
+  // applicant_first_name, applicant_last_name, applicant_business_name and principal_* are never named.
+  orgs: [{ role: 'contractor', nameFields: ['contractors_business_name'] }],
 };
 
 // 2026-12-01: site columns checked against the live column list (api/views/pkdm-hqz6.json): the ZIP column is zip_code (postcode does not exist).
@@ -139,13 +176,16 @@ export const NEXT_SOCRATA_DATASETS: SocrataDataset[] = [
   tabc('socrata-tabc-houston-business', 'Houston', HOU_CENTRE, ['HARRIS', 'FORT BEND', 'BRAZORIA']),
   {
     id: 'socrata-la-occupancy-permits', city: 'Los Angeles', state: 'CA', tz: 'America/Los_Angeles', domain: 'data.lacity.org', datasetId: '3f9m-afei', label: 'Los Angeles open data: certificates of occupancy',
-    kind: 'permit', subtype: 'permit', idField: 'cofo_number', dateField: 'cofo_issue_date', latField: 'latitude', lonField: 'longitude',
+    // Round 46 (2026-12-04 column list): address -> address_start + street_name, latitude/longitude -> latitude_longitude (read as a point
+    // object or as "lat, lon" text, whichever the portal sends), contractor_business_name -> contractors_business_name. cofo_issue_date is
+    // still there. work_description and zip_code were past the quoted part of the list [A]: a wrong one is a schema mismatch.
+    kind: 'permit', subtype: 'permit', idField: 'cofo_number', dateField: 'cofo_issue_date', locationField: 'latitude_longitude', latLonTextField: 'latitude_longitude',
     occupancy: { typeFields: ['permit_sub_type', 'permit_type'] }, selectOnly: true,
     titleFields: ['permit_sub_type', 'permit_type'], textFields: ['permit_type', 'permit_sub_type', 'work_description'], freeTextFields: ['work_description'],
-    summaryFields: ['permit_sub_type'], addressFields: ['address'], zipField: 'zip_code', strictAddress: true, contacts: LA_CO_CONTACTS,
+    summaryFields: ['permit_sub_type'], addressFields: LA_CO_ADDRESS_FIELDS, zipField: 'zip_code', strictAddress: true, contacts: LA_CO_CONTACTS,
     lookbackOverride: 14, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 720,
     verified: true, probation: true, schemaUnverified: true, verifiedUrl: D('data.lacity.org', '3f9m-afei'), fieldSource: 'assumed',
-    note: 'ON PROBATION (round 20 NEXT). LADBS "Building and Safety Certificate of Occupancy", modified 2026-11-16 [3P]; LADBS loads new certificates weekly on Mondays [3P]. Columns per a third-party dictionary [3P] (permit_number, cofo_number, address, ZIP, lat/lon, permit type/class, description, valuation, housing units, issued and completed dates, contractor company and licence); the Socrata spellings used here are [A]. 14 day window: weekly loads. work_description is classified but never printed. Each row is a certificate of occupancy: stage certificate_of_occupancy, occupancy trades.',
+    note: 'ON PROBATION (round 20 NEXT; columns remapped 2026-12-04 from the portal\'s own list, unproven until a run stores samples). LADBS "Building and Safety Certificate of Occupancy", modified 2026-11-16 [3P]; LADBS loads new certificates weekly on Mondays [3P]. Columns per a third-party dictionary [3P] (permit_number, cofo_number, address, ZIP, lat/lon, permit type/class, description, valuation, housing units, issued and completed dates, contractor company and licence); the Socrata spellings used here are [A]. 14 day window: weekly loads. work_description is classified but never printed. Each row is a certificate of occupancy: stage certificate_of_occupancy, occupancy trades.',
   },
   {
     id: 'socrata-nyc-occupancy-permits', city: 'New York City', state: 'NY', tz: 'America/New_York', domain: 'data.cityofnewyork.us', datasetId: 'pkdm-hqz6', label: 'New York City open data: certificates of occupancy',
@@ -211,6 +251,10 @@ export const NEXT_ARCGIS_DATASETS: ArcgisDataset[] = [
     premises: PHOENIX_LIQUOR_SPEC, contacts: PHOENIX_LIQUOR_SPEC, lookbackOverride: 30,
     windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: M(PHOENIX_LIQUOR_RESTAURANTS), checkedOn: CHECKED, fieldSource: 'assumed',
+    // Round 46: RETIRED while HOLLER_RETIRED_FEEDS_ENABLED is on (lib/signals/retired-sources.ts). The layer's real fields (2026-12-04):
+    // LICENSE_SERIES, LICENSE_STATUS, LICENSE_TYPE, STATE_LICENSE, ACCOUNT_ID, AGENT_NAME, BUSINESS_ADDRESS, BUSINESS_NAME, COUNCIL_DISTRICT,
+    // JURISDICTION, OBJECTID, SHAPE, X_COORDINATE, Y_COORDINATE, ZIP_CODE. No date column, so no window and no record date. AGENT_NAME is a
+    // person and must never be read.
     note: 'ON PROBATION (round 20 NEXT). City of Phoenix LIQUOR_RACMap MapServer: 14 layers, one per licence series, "all liquor license applicants and licensees grouped by license series number", updates hourly [O, service description]. The layer index of series 12 (restaurant) and EVERY field name here are ASSUMED [A]: LICENSE_NUMBER, ISSUE_DATE, LICENSE_TYPE, SERIES, BUSINESS_NAME, ADDRESS, ZIP. 30 day window: an issued restaurant licence is a slow trickle. Licensee and agent columns are never named.',
   },
   {

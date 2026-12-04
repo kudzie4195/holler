@@ -11,7 +11,7 @@ import { businessTagFixEnabled, businessTradesForText, hasBusinessTypeList, trus
 import { isTriggerStage, permitStageOf, STAGE_STATUS_FRAGMENTS } from '@/lib/signals/stage';
 import { haversineMi, lookupZip } from '@/lib/geo';
 import { actualNamesPhrase, readJsonBody, schemaMismatchLog, schemaProblem, UNVERIFIED_REQUEST_TIMEOUT_MS } from '@/lib/signals/schema-check';
-import { PROBATION_NOTE_PREFIX } from '@/lib/signals/probation-note';
+import { notePrefixFor } from '@/lib/signals/probation-note';
 import { keptNote, NEWEST_MIN_LEFT_MS, quietNote } from '@/lib/signals/newest-record';
 import { cleanAddress } from '@/lib/contacts/sanitize';
 import { nycBlockAddress, nycBuildingAddress, nameBeforeStreet } from './nyc-address';
@@ -825,10 +825,15 @@ export async function runStageQuery(ds: SocrataDataset, doFetch: typeof fetch, h
  * Round 37: the newest date in a dataset (one row, one column), 'none' when it holds no row, null when it could not be read. Only after a
  * probation dataset's own query returned no rows (newest-record.ts). Never throws.
  */
-export async function newestSocrataRecord(ds: SocrataDataset, doFetch: typeof fetch, headers: Record<string, string>): Promise<string | null | 'none'> {
+export async function newestSocrataRecord(ds: SocrataDataset, doFetch: typeof fetch, headers: Record<string, string>, now: Date = new Date()): Promise<string | null | 'none'> {
   try {
     const col = ds.queryDateField ?? ds.dateField;
     const p = new URLSearchParams({ $select: col, $order: `${col} DESC`, $limit: '1' });
+    // Round 46: a bounded read (newestProbeDays) sorts only the last N days, so a very large dataset answers inside the 4 s.
+    if (ds.newestProbeDays && ds.newestProbeDays > 0) {
+      const from = new Date(now.getTime() - ds.newestProbeDays * 86_400_000);
+      p.set('$where', `${col} > '${col.startsWith(':') ? from.toISOString().slice(0, 19) : toFloatingLocal(from, ds.tz)}'`);
+    }
     const res = await doFetch(`https://${ds.domain}/resource/${ds.datasetId}.json?${p.toString()}`, { headers, signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
     const rows = (await res.json()) as unknown;
@@ -919,7 +924,7 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
             // read. So a further page starts only while at least PAGE_START_LEFT_MS of PAGING_BUDGET_MS is left, and each request is cut to
             // what is left. Said as a row cap when it stops early, never silently.
             if (ds.schemaUnverified && PAGING_BUDGET_MS - (Date.now() - startedMs) < PAGE_START_LEFT_MS) {
-              ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}, stopped at the time budget); older rows in the window were not read`);
+              ctx.log(`${notePrefixFor(ds.probation)} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}, stopped at the time budget); older rows in the window were not read`);
               break;
             }
             query.set('$offset', String(page * LIMIT));
@@ -932,7 +937,7 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           } catch (e) {
             // Round 37 review: a LATER page that times out (or cannot be made) keeps the pages already read and says so; only page 0 is a failure.
             if (page === 0) throw e;
-            ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}, page ${page + 1} ${e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timed out' : 'could not be read'}); older rows in the window were not read`);
+            ctx.log(`${notePrefixFor(ds.probation)} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}, page ${page + 1} ${e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timed out' : 'could not be read'}); older rows in the window were not read`);
             break;
           }
           if (!res.ok) {
@@ -969,10 +974,10 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           body.push(...part);
           if (part.length < LIMIT) break;
           // Review P2-F: the last page allowed was full: older rows in the window were not read.
-          if (ds.schemaUnverified && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
+          if (ds.schemaUnverified && page === pages(ds) - 1) ctx.log(`${notePrefixFor(ds.probation)} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
           // Round 45: the live heat-only HPD source says so too (a cold snap can fill both pages), as the same run note, which its adapter
-          // keeps on its scan_runs row (Adapter.keepsRunNote; run.ts).
-          else if (ds.hpdHeatOnly && page === pages(ds) - 1) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
+          // keeps on its scan_runs row (Adapter.keepsRunNote; run.ts). Round 46: live, it is labelled "run note:", not "probation note:".
+          else if (ds.hpdHeatOnly && page === pages(ds) - 1) ctx.log(`${notePrefixFor(ds.probation)} row cap reached: ${body.length} rows read (limit ${LIMIT * pages(ds)}); older rows in the window were not read`);
         }
         const report = parseSocrataReport(body, ds, { now: ctx.now ?? new Date() });
         if (report.rows > 0 && report.items.length === 0) {
@@ -993,13 +998,17 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           }
         } else if (ds.probation && body.length === 0 && Date.now() - startedMs < 12_000 - NEWEST_MIN_LEFT_MS - 3000) {
           // Round 37: no row at all in the window. One tiny read of the newest date tells a quiet window from a feed that stopped.
-          const newest = await newestSocrataRecord(ds, ctx.fetch, headers);
+          const newest = await newestSocrataRecord(ds, ctx.fetch, headers, ctx.now ?? new Date());
           // Round 45: a filtered dataset also counts the window WITHOUT its filter (one count(*) row), so "the filter matched nothing" is said.
           const unfiltered = ds.windowCountWhy && Date.now() - startedMs < 12_000 - 3000 - 4500 ? await countSocrataWindow(ds, ctx.fetch, headers, ctx.now ?? new Date()) : null;
           if (unfiltered && unfiltered > 0) {
             const day = typeof newest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(newest) ? `; the newest record in the dataset is ${newest.slice(0, 10)}` : '';
             ctx.log(keptNote(ds.id, `no rows in the last ${lookbackDays(ds)} days pass the filter: the window holds ${unfiltered} rows and ${ds.windowCountWhy}${day}`));
-          } else ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', newest));
+          } else if (ds.dateTypeUnconfirmed && typeof newest === 'string' && newest !== 'none' && !/^\d{4}-\d{2}-\d{2}/.test(newest)) {
+            // Round 46 (review P2-2): a date column whose type was never read and whose newest value was READ and is not a date: most likely
+            // a text column, so the window compared strings. Said as such; no value is printed. A failed read (null) keeps the usual note.
+            ctx.log(keptNote(ds.id, `no rows in the last ${lookbackDays(ds)} days; date column type unconfirmed (${ds.queryDateField ?? ds.dateField} may be text, so the date window matches nothing)`));
+          } else ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', newest, ds.newestProbeDays));
         }
         if (ctx.stageTracking && ds.stageQuery) {
           const extra = await fetchStageRows(ds, ctx, headers);

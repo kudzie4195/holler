@@ -37,7 +37,9 @@ export function premisesAddressOf(
   if (!found.some((c) => c.role === 'business' && c.name)) return '';
   const site = found.find((c) => c.role === 'site' && typeof c.address === 'string' && c.address.trim());
   const kept = site?.address?.trim() ?? '';
-  return kept && kept.toUpperCase() === rawAddress.toUpperCase() ? kept : '';
+  // Round 46: a block-level premises (SiteSpec.blockLevel) prints the block of the raw address, never the house number.
+  const want = spec.site.blockLevel ? blockOfAddress(rawAddress) : rawAddress;
+  return kept && want && kept.toUpperCase() === want.toUpperCase() ? kept : '';
 }
 
 /** The trades a certificate of occupancy is a heads-up for (proposed labels: cleaning, moving, security, landscaping). */

@@ -5,7 +5,7 @@
 
 import { EMAIL_STYLE, cardClose, wrapOpen, WRAP_CLOSE } from './theme';
 import { isStageNote } from '../signals/stage';
-import { isProbationNote } from '../signals/probation-note';
+import { isRunNote } from '../signals/probation-note';
 import { agePhrase, STATE_LABEL, type SourceStateSummary } from '../signals/source-state';
 import { firecrawlLines, type FirecrawlHealth } from '../firecrawl/health';
 import { trialCheckLine, type TrialDbCheck } from '../auth/trial-check';
@@ -20,6 +20,13 @@ export interface HealthAdapter {
   cadenceMinutes: number;
   /** Env keys the adapter needs that are not set. Such a source is "not configured", never "broken". */
   missingEnv?: string[];
+  /**
+   * Round 46 (lib/signals/retired-sources.ts, set by the route only while HOLLER_RETIRED_FEEDS_ENABLED is on): the upstream is gone. The
+   * source is listed as retired with this reason, never judged by its runs.
+   */
+  retired?: string | null;
+  /** Round 46 (same switch): the source is quiet for this recorded reason. Its "no new rows" line is a Watch line that says why. */
+  knownQuiet?: string | null;
 }
 
 /** One holler_scan_runs row. */
@@ -96,6 +103,8 @@ export interface HealthReport {
    * an "On probation" block and the 24 hour "new" total says how many of its rows were samples, not records.
    */
   probation?: ProbationHealthBlock | null;
+  /** Round 46: id to recorded quiet reason (HealthAdapter.knownQuiet), so the "never returned a row" line can say why. Empty when off. */
+  knownQuiet?: Record<string, string>;
 }
 
 const MIN = 60_000;
@@ -177,12 +186,19 @@ export function planHealth(input: {
   const problemLines: { sev: number; line: string }[] = [];
   const watch: string[] = [];
   const notConfigured: string[] = [];
+  const knownQuiet: Record<string, string> = {};
   const problemSources = new Set<string>();
   let newestRun = NaN;
   const totals = { runs: 0, fetched: 0, inserted: 0 };
 
   for (const a of input.adapters) {
     const base = { id: a.id, label: a.label, kind: a.kind, cadenceMinutes: a.cadenceMinutes };
+    if (a.knownQuiet) knownQuiet[a.id] = a.knownQuiet;
+    if (a.retired) {
+      notConfigured.push(`${a.id}: retired upstream, not fetched (${oneLine(a.retired, 240)})`);
+      sources.push({ ...base, status: 'not_configured', lastRunAt: null, lastError: null, runs24h: 0, fetched24h: 0, inserted24h: 0, problems: [] });
+      continue;
+    }
     if (a.missingEnv && a.missingEnv.length > 0) {
       notConfigured.push(`${a.id}: needs ${a.missingEnv.join(', ')}`);
       sources.push({ ...base, status: 'not_configured', lastRunAt: null, lastError: null, runs24h: 0, fetched24h: 0, inserted24h: 0, problems: [] });
@@ -204,7 +220,7 @@ export function planHealth(input: {
     // A stage-query note ("stage query: ...") is the optional second query failing or being refused. The source itself ran fine, so it is
     // one watch line for the source, never an error.
     // A probation note ("probation note: row cap reached ...", round 19 coverage) is a watch line the same way.
-    const stageNote = last && (isStageNote(last.r.error) || isProbationNote(last.r.error)) ? oneLine(last.r.error as string) : null;
+    const stageNote = last && (isStageNote(last.r.error) || isRunNote(last.r.error)) ? oneLine(last.r.error as string) : null;
     const lastError = last?.r.error && !stageNote ? oneLine(last.r.error) : null;
     if (stageNote) watch.push(`${a.id}: ${stageNote}`);
 
@@ -229,7 +245,10 @@ export function planHealth(input: {
       // `inserted` (new rows), not `fetched`: fetched counts every row inside the dataset's lookback window (7 to 30 days), so a portal that
       // stopped publishing still "fetches" the same old rows for that long and would be flagged only after the window drains plus 3 days.
       const inserted72 = in72.reduce((n, x) => n + (x.r.inserted ?? 0), 0);
-      if (coversWindow && in72.length > 0 && inserted72 === 0 && !MAY_BE_EMPTY_FOR_DAYS.has(a.kind)) {
+      if (coversWindow && in72.length > 0 && inserted72 === 0 && !MAY_BE_EMPTY_FOR_DAYS.has(a.kind) && a.knownQuiet) {
+        // Round 46: quiet for a recorded reason (retired-sources.ts KNOWN_QUIET_SOURCES): said once, as a Watch line, with the reason.
+        watch.push(`${a.id}: no new rows for ${ZERO_ROW_DAYS} days, a recorded reason: ${oneLine(a.knownQuiet, 240)}`);
+      } else if (coversWindow && in72.length > 0 && inserted72 === 0 && !MAY_BE_EMPTY_FOR_DAYS.has(a.kind)) {
         problems.push('zero_rows_3d');
         problemLines.push({ sev: 3, line: `${a.id}: no new rows for ${ZERO_ROW_DAYS} days running` });
       } else if (in24.length > 0 && fetched24 === 0) {
@@ -283,6 +302,7 @@ export function planHealth(input: {
     totals24h: totals,
     counts: input.counts,
     sources,
+    ...(Object.keys(knownQuiet).length ? { knownQuiet } : {}),
   };
 }
 
@@ -470,8 +490,15 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
     }
     if (attention.length > maxLines) lines.push(moreLine(attention.slice(maxLines).map((x) => x.id)));
     // Healthy by the rules (it runs and does not fail) but has never returned a row in its history: worth a look, not an alarm.
-    if (states.quiet.length > 0) {
-      lines.push(`Running but never returned a row in the history we hold (check the source is still right): ${states.quiet.map((q) => q.id).join(', ')}`);
+    // Round 46: a source whose quiet has a recorded reason (HOLLER_RETIRED_FEEDS_ENABLED) is named apart, with the reason.
+    const why = report.knownQuiet ?? {};
+    const unknown = states.quiet.filter((q) => !why[q.id]);
+    const known = states.quiet.filter((q) => why[q.id]);
+    if (unknown.length > 0) {
+      lines.push(`Running but never returned a row in the history we hold (check the source is still right): ${unknown.map((q) => q.id).join(', ')}`);
+    }
+    if (known.length > 0) {
+      lines.push(`Running but never returned a row, for a recorded reason: ${known.map((q) => `${q.id} (${oneLine(why[q.id], 200)})`).join('; ')}`);
     }
     blocks.push({ title: 'Source states', lines });
     if (states.behind > 0 && report.problemCount === 0) {

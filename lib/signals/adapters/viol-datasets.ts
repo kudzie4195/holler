@@ -108,6 +108,12 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
     titleFields: ['novdescription'], textFields: ['novdescription'], freeTextFields: ['novdescription'], summaryFields: ['currentstatus'], extraRules: HPD_EXTRA_RULES, hpdOrders: true, keepFields: ['class'],
     addressFields: ['housenumber', 'streetname'], zipField: 'zip', strictAddress: true, addressRule: 'nyc',
     extraWhere: "violationstatus = 'Open' AND class IN ('B','C')",
+    // Round 46: the quiet-run read of the newest date sorted the whole dataset (millions of rows) and never answered inside 4 s, so every
+    // quiet run said "the newest record in the dataset could not be read". It now sorts the last 30 days only. Why runs are quiet at all:
+    // novissueddate is a day (midnight New York) and HPD loads a day's orders the next afternoon, so from about 04:00 New York the 48 hour
+    // window holds no loaded day until the next load (samples 2026-12-01 to 12-03: every stored day was read by the 21:15 UTC run). The
+    // window is not widened: one loaded day already fills the 6 page cap.
+    newestProbeDays: 30,
     lookbackOverride: 2, maxPages: 6, windowForwardDays: 0, cadenceMinutes: 360, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: D(NYC, 'wvxf-dwi5'), fieldSource: 'assumed',
     note: 'ON PROBATION (round 20 VIOL). HPD Housing Maintenance Code Violations, "updated daily", last modified 2026-11-17 [O]. Columns from HPD\'s own data dictionary [O]; their SODA spelling (lower case, no spaces) and latitude/longitude are [A]. Classes B (hazardous) and C (immediately hazardous) only: class A includes paperwork orders ("FILE ANNUAL BEDBUG REPORT") and I is informational. NOVDescription is the order number\'s fixed text plus a location tail ("AT NORTH WALL IN THE BATHROOM LOCATED AT APT 2A"): classified, never printed. Apartment and Story are never requested. About 7,000 B and C violations a week [A]: 2 day window, 6 pages; a full last page is reported as "row cap reached".',
@@ -150,6 +156,10 @@ export const VIOL_SOCRATA_DATASETS: SocrataDataset[] = [
     // inside the 30 day window: every row there has a corrected date. Same filter (plus a future correct-by date), and a quiet run now
     // counts the window once and says so. Expected to stay at 0 rows until the county publishes uncorrected violations.
     extraWhereAt: montgomeryUncorrectedWhere, windowCountWhy: 'every one has a corrected date (already corrected)',
+    // Round 46 decision: corrected violations stay out. A corrected row is work already done (or a "No Violations Observed" visit closed the
+    // same day), so it is no opening for any trade, and as background it would only say a fixed problem once existed. The source makes no
+    // coverage claim (probation: no feed list, /check, map or count names it). It keeps running (2 cheap reads a day) so the first
+    // uncorrected violation the county publishes is stored; its quiet reason is recorded in lib/signals/retired-sources.ts KNOWN_QUIET_SOURCES.
     lookbackOverride: 30, maxPages: 2, windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: D(MONTGOMERY, 'k9nj-z35d'), fieldSource: 'sourced',
     note: 'ON PROBATION (round 20 VIOL; columns repaired 2026-12-01). Montgomery County MD "Housing Code Violations", rowsUpdatedAt 2026-11-15 [O]. EVERY column read here was checked on 2026-12-01 against the live column list (api/views/k9nj-z35d.json, 32 columns) [O]: violation_id (number), inspection_date (calendar_date; was the guessed date_inspected, which the portal refused), corrected (calendar_date; the old date_corrected does not exist), item, condition, street_address, zip_code, latitude, longitude. There is no violation_category column (dropped from the summary). unit_number and location_description are never requested; the dataset has no owner or person-name column [O]. A violation appears once per linked service request (same violation_id): duplicates collapse on the external id. Some rows carry latitude/longitude "0": those are read as no coordinates (the county anchor places them). Uncorrected violations only (round 45: montgomeryUncorrectedWhere; every row of the 30 day window has had a corrected date since 2026-12-01, so 0 rows are expected until the county publishes uncorrected ones, and a quiet run says how many rows the window holds): a "No Violations Observed" visit is marked corrected the same day. 30 day window: the county portal lags about two weeks (socrata-montgomery-permits). schemaUnverified stays true on purpose: it keeps the $select allow-list, the 8 s request timeout and the paging budget a probation run needs.',
@@ -165,6 +175,9 @@ export const VIOL_ARCGIS_DATASETS: ArcgisDataset[] = [
     addressFields: ['ADDRESS'], zipField: 'ZIP', strictAddress: true,
     windowForwardDays: 0, lookbackOverride: 14, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
     verifiedUrl: M(PHOENIX_NSD_LAYER), checkedOn: CHECKED, fieldSource: 'assumed',
+    // Round 46: RETIRED while HOLLER_RETIRED_FEEDS_ENABLED is on (lib/signals/retired-sources.ts). The layer's real fields, read by the scan
+    // on 2026-12-04: CSM_CASENO, CSM_ADDRESS, CSM_STATUS, ESRI_OID, NOTES, PRC_COUN_DIST, TOTAL_INSP. No date column, so no window and no
+    // record date: a remap to CSM_CASENO would read every open case as new on every run. NOTES (staff free text) must never be read.
     note: 'ON PROBATION (round 20 VIOL, scorecard priority). City of Phoenix Neighborhood Services "NSD Property Maintenance", MapServer layer 0: "complaints made on properties in the City of Phoenix", subject to the phoenixopendata.com Terms of Use [O: item info]. The layer\'s FIELD LIST WAS NOT READABLE here: EVERY column name is [A] (CASE_NUMBER, OPEN_DATE, CASE_TYPE, VIOLATION_TYPE, VIOLATION_DESC, CASE_STATUS, ADDRESS, ZIP). The adapter reads the layer\'s own field list first: a missing id or date column is "schema mismatch: expected CASE_NUMBER, OPEN_DATE" with no data query, and the probe lists the real column names, so one probe gives the fix. Owner, complainant and inspector columns are never named. The same cases are published as a CSV on phoenixopendata.com ("Property Maintenance Data") [O]. Freshness and volume not known [A]: 14 day window.',
   },
   {

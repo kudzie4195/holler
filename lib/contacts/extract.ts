@@ -6,6 +6,7 @@ import { hasLegalSuffix, HOME_BASED_RE, HOME_PRONE_RE } from './trade-name';
 import { blockSiteAddress, cleanAddressPart, isBlockForm, sanitizeContacts } from './sanitize';
 import type { ContactInput } from './types';
 import { firstMoney } from '@/lib/signals/permit-value';
+import { blockOfAddress } from '@/lib/signals/site-311';
 
 /**
  * Contact extraction from one open-data row, driven by a per-dataset ContactSpec. Every column named in a spec was read from the
@@ -25,6 +26,12 @@ export interface SiteSpec {
    * run under a person's name gives neither a name nor its home address.
    */
   onlyWithOrganisation?: boolean;
+  /**
+   * Round 46: the site is stored at BLOCK level only ("1800 block of ELM ST", lib/signals/site-311.ts blockOfAddress): never a house
+   * number, nothing at all for an address with a unit. For business premises (TABC, Texas sales tax): only building permits keep an exact
+   * address.
+   */
+  blockLevel?: boolean;
 }
 
 /**
@@ -330,7 +337,9 @@ export function extractContacts(
     const out = [...orgs];
     const s = spec.site;
     if (s && !ownerOnly && (!s.onlyWithOrganisation || orgs.some((c) => c.role === 'business'))) {
-      const address = join(read, s.addressFields, true);
+      const joined = join(read, s.addressFields, true);
+      // Round 46: a block-level site keeps the block or nothing.
+      const address = joined && s.blockLevel ? blockOfAddress(joined) : joined;
       if (address) {
         out.push({
           role: 'site',
