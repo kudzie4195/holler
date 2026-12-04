@@ -36,7 +36,8 @@ function coversControl(btn: HTMLElement): boolean {
   ];
   for (const [x, y] of pts) {
     for (const el of document.elementsFromPoint(x, y)) {
-      if (el === btn || btn.contains(el)) continue;
+      // The button itself, and the open feedback dialog (it sits above everything while open), say nothing about the page under it.
+      if (el === btn || btn.contains(el) || el.closest('dialog')) continue;
       if (el.closest(INTERACTIVE)) return true;
       break;
     }
