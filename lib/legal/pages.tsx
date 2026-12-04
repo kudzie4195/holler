@@ -18,6 +18,24 @@ import { env } from '@/lib/env';
 export const LEGAL_UPDATED = 'November 23, 2026';
 /** "Last updated" date printed on /terms. */
 export const TERMS_UPDATED = 'November 23, 2026';
+/**
+ * Round 50: the date of the "Copying, scraping and republishing" section on /terms (shown only while HOLLER_HARDENING_ENABLED is on).
+ * /terms then prints the later of this and TERMS_UPDATED (termsUpdatedWithClause), so bumping either keeps the page right.
+ */
+export const TERMS_COPYING_CLAUSE_DATE = 'December 4, 2026';
+
+/** The later of two "Month D, YYYY" dates, as written. An unreadable date loses to a readable one. */
+export function laterDate(a: string, b: string): string {
+  const ta = Date.parse(`${a} 12:00 UTC`);
+  const tb = Date.parse(`${b} 12:00 UTC`);
+  if (Number.isNaN(tb)) return a;
+  if (Number.isNaN(ta)) return b;
+  return tb > ta ? b : a;
+}
+
+export function termsUpdatedWithClause(): string {
+  return laterDate(TERMS_UPDATED, TERMS_COPYING_CLAUSE_DATE);
+}
 
 /** "Last updated" date printed on /privacy. */
 export const PRIVACY_UPDATED = 'November 23, 2026';

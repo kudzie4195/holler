@@ -1,7 +1,9 @@
 import { LIMITS, rateKey, type Limit } from '@/lib/auth/limits';
-import { skipLimitForSearchBot, type DnsDeps } from '@/lib/hardening/bots';
+import { maybeRefreshInBackground, verifiedCrawler } from '@/lib/hardening/crawlers';
 import { ipBucket } from '@/lib/hardening/ip';
-import { hardeningEnabled } from '@/lib/hardening/switch';
+import { recordWouldLimit } from '@/lib/hardening/log-mode';
+import { isSignedInMember, type HeaderReader, type MemberDeps } from '@/lib/hardening/member';
+import { hardeningMode } from '@/lib/hardening/switch';
 
 /** Results views per IP per window. A person comparing a few ZIPs and trades stays far below it. */
 export const CHECK_MAX_VIEWS = 15;
@@ -23,19 +25,28 @@ export type CheckGate = 'allowed' | 'limited' | 'unavailable';
 export async function gateCheck(
   ip: string,
   hitFn: (limits: Limit[]) => Promise<'allowed' | 'limited' | 'error'>,
-  // Round 50 (HOLLER_HARDENING_ENABLED): the caller's User-Agent, so a verified Googlebot or Bingbot is never limited.
-  opts: { userAgent?: string | null; dns?: DnsDeps } = {},
+  // Round 50 (HOLLER_HARDENING_ENABLED): the request's headers, for the crawler and member checks. Unused with the switch off.
+  opts: { headers?: HeaderReader | null; member?: MemberDeps } = {},
 ): Promise<CheckGate> {
   try {
-    // Round 50 (HOLLER_HARDENING_ENABLED): IPv6 counted by /64, an hourly limit beside the per-minute one, and verified search crawlers
-    // skip both. Off, the one per-minute limit on the raw address, exactly as before.
-    if (hardeningEnabled()) {
-      if (await skipLimitForSearchBot(ip, opts.userAgent, opts.dns)) return 'allowed';
-      const bucket = ipBucket(ip);
-      const r = await hitFn([checkIpLimit(bucket), LIMITS.checkIpHour(bucket)]);
+    const mode = hardeningMode();
+    // Off: the one per-minute limit on the raw address, exactly as before.
+    if (mode === 'off') {
+      const r = await hitFn([checkIpLimit(ip)]);
       return r === 'allowed' ? 'allowed' : r === 'limited' ? 'limited' : 'unavailable';
     }
-    const r = await hitFn([checkIpLimit(ip)]);
+    maybeRefreshInBackground();
+    const exempt = async () => !!verifiedCrawler(ip, opts.headers?.get('user-agent')) || (!!opts.headers && (await isSignedInMember(opts.headers, opts.member)));
+    const bucket = ipBucket(ip);
+    if (mode === 'log') {
+      // Log: the limit that runs today stays exactly as it is; the hourly per-/64 limit is counted on the side and never limits.
+      const r = await hitFn([checkIpLimit(ip)]);
+      if (!(await exempt()) && (await hitFn([LIMITS.checkIpHour(bucket)])) === 'limited') await recordWouldLimit(hitFn, 'check', bucket);
+      return r === 'allowed' ? 'allowed' : r === 'limited' ? 'limited' : 'unavailable';
+    }
+    // On: verified crawlers and signed-in members are never limited; everyone else per /64, 15 a minute and 120 an hour.
+    if (await exempt()) return 'allowed';
+    const r = await hitFn([checkIpLimit(bucket), LIMITS.checkIpHour(bucket)]);
     return r === 'allowed' ? 'allowed' : r === 'limited' ? 'limited' : 'unavailable';
   } catch {
     return 'unavailable';

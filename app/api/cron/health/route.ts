@@ -16,6 +16,8 @@ import { probationHealthBlock, probationHealthSplitEnabled } from '@/lib/signals
 import { checkLogEnabled } from '@/lib/check/log-switch';
 import { knownQuietReason, retiredFeedsEnabled, retiredReason } from '@/lib/signals/retired-sources';
 import { loadCheckLogReport } from '@/lib/check/log-report';
+import { hardeningMode } from '@/lib/hardening/switch';
+import { hardeningHealthLines } from '@/lib/hardening/health';
 
 export const maxDuration = 60;
 
@@ -212,6 +214,8 @@ export async function GET(req: Request) {
   const heldPermits = await loadHeldPermitReport(admin, now);
   // At the front: the email shows the first 10 Watch lines.
   report.watch.unshift(...heldPermits.lines);
+  // Round 50 (HOLLER_HARDENING_ENABLED log or on): crawler list freshness and the over-limit counts, first. Off: nothing is read or added.
+  if (hardeningMode() !== 'off') report.watch.unshift(...(await hardeningHealthLines(admin, hardeningMode())));
 
   let email: { status: 'not_sent_dry' | 'no_recipient' | 'sent' | 'skipped' | 'failed'; to?: string; detail?: string };
   if (dry) email = { status: 'not_sent_dry' };

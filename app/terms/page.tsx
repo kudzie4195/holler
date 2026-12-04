@@ -2,12 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DocPage, DocSection } from '@/components/doc-page';
 import { COMPANY } from '@/lib/legal/company';
-import { TERMS_UPDATED, Support, supportAddress } from '@/lib/legal/pages';
+import { TERMS_UPDATED, Support, supportAddress, termsUpdatedWithClause } from '@/lib/legal/pages';
 import { PUBLIC_PRICES } from '@/lib/plan/public-prices';
 import { hardeningEnabled } from '@/lib/hardening/switch';
-
-/** Round 50: the date the no-copying clause was added; shown only while HOLLER_HARDENING_ENABLED is on. */
-const TERMS_UPDATED_R50 = 'December 4, 2026';
 
 export const metadata: Metadata = {
   title: 'Terms',
@@ -22,7 +19,7 @@ export default function TermsPage() {
     <DocPage
       title="Terms"
       intro="This is the agreement between you and the company that runs Holler. It is written to be read. Using Holler means you accept it."
-      updated={hardeningEnabled() ? TERMS_UPDATED_R50 : TERMS_UPDATED}
+      updated={hardeningEnabled() ? termsUpdatedWithClause() : TERMS_UPDATED}
     >
       <DocSection title="Who we are">
         <p>
@@ -313,6 +310,10 @@ export default function TermsPage() {
               Do not get around our limits, for example by spreading requests over many addresses, and do not use an account to pull
               data into another service.
             </li>
+            <li>
+              Members may copy, print or save individual records for their own business, for example a note about a job, a list for
+              the day or a door hanger. That is normal use, not bulk copying.
+            </li>
           </ul>
           <p>
             Our pages carry hidden markers so we can recognize copies. If we find Holler&apos;s pages or data copied, we may block
@@ -329,8 +330,9 @@ export default function TermsPage() {
             <p>
               No copie, no vuelva a publicar y no venda en grandes cantidades las páginas, los registros, las cifras o las listas de
               Holler, ni en un sitio web, ni en una aplicación, ni en un conjunto de datos. Cambiar las palabras no lo permite. No
-              intente saltarse nuestros límites, por ejemplo repartiendo pedidos entre muchas direcciones, y no use una cuenta para
-              pasar datos a otro servicio.
+              intente saltarse nuestros límites, por ejemplo repartiendo solicitudes entre muchas direcciones, y no use una cuenta para
+              pasar datos a otro servicio. Los miembros pueden copiar, imprimir o guardar registros sueltos para su propio negocio, por
+              ejemplo una nota sobre un trabajo, una lista para el día o un aviso para la puerta. Eso es uso normal, no copia masiva.
             </p>
             <p>
               Nuestras páginas llevan marcas ocultas para reconocer copias. Si encontramos copiadas las páginas o los datos de Holler,

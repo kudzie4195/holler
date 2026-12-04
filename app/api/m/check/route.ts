@@ -42,7 +42,7 @@ export async function GET(req: Request) {
   const scope = deriveScope(place);
   if (!scope.covered) return ok(req, METHODS, { ...base, mode: 'uncovered', groups: [], checkedAt: new Date(now).toISOString() });
 
-  const gate = await gateCheck(clientIp(req), hit, { userAgent: req.headers.get('user-agent') });
+  const gate = await gateCheck(clientIp(req), hit, { headers: req.headers });
   if (gate === 'limited') {
     const res = ok(req, METHODS, { ...base, mode: 'limited', groups: [], checkedAt: new Date(now).toISOString() });
     // Round 50 (HOLLER_HARDENING_ENABLED): the same body the app already shows as "try again in a minute", plus Retry-After.

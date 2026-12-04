@@ -1,0 +1,68 @@
+{
+  "note": "Round 50 bundled copy of the crawler IP lists the vendors publish as JSON (lib/hardening/crawlers.ts CRAWLER_LISTS). Used whenever a live copy is missing or older than 48 hours. Regenerate with: npm run crawler-ranges:refresh. Entries marked seed are NOT the vendor file: the round 50 build machine could not reach the vendor hosts (egress proxy answered 403), so they hold only long-published blocks owned by the vendor, until the refresh script replaces them.",
+  "lists": {
+    "googlebot": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": [
+        "66.249.64.0/19",
+        "2001:4860:4801::/48"
+      ]
+    },
+    "google-special-crawlers": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": []
+    },
+    "google-user-triggered-fetchers": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": []
+    },
+    "google-user-triggered-fetchers-google": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": []
+    },
+    "bingbot": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": [
+        "157.55.39.0/24",
+        "207.46.13.0/24",
+        "40.77.167.0/24"
+      ]
+    },
+    "applebot": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": [
+        "17.0.0.0/8"
+      ]
+    },
+    "duckduckbot": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": []
+    },
+    "oai-searchbot": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": []
+    },
+    "chatgpt-user": {
+      "seed": true,
+      "creationTime": null,
+      "fetchedAt": null,
+      "prefixes": []
+    }
+  }
+}
