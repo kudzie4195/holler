@@ -23,3 +23,6 @@ export const NYC_CONTRACTS_DS = {
   pageUrl: 'https://www.checkbooknyc.com/',
   probation: true as const,
 };
+
+/** Both contract feeds (approx-location.ts words their place like a city bid's). */
+export const CONTRACT_ENDING_SOURCE_IDS: readonly string[] = [CHICAGO_CONTRACTS_DS.id, NYC_CONTRACTS_DS.id];

@@ -11,5 +11,6 @@ export const FAIRFAX_ERROR_TEXT = {
   too_big: 'The file is too big (more than 900,000 characters). Export one week at a time.',
   too_many_rows: `The file has more than ${FAIRFAX_MAX_ROWS} rows. Export one week at a time.`,
   not_csv: 'This does not look like a CSV export: it needs a header row and at least one row of permits.',
+  bad_quotes: 'The quotes in this file are broken (a quoted cell never closes, or text follows a closing quote), so its rows cannot be read safely. Export the file again.',
   missing_columns: 'This is not the expected Fairfax permit export. These columns are missing:',
 } as const;

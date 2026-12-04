@@ -111,9 +111,12 @@ export function contractRecords(rows: readonly ContractRow[], ds: { id: string; 
       state: ds.state,
       categories: trades.categories,
       severity: 1,
-      occurredAt: `${r.start ?? r.end}T12:00:00.000Z`,
+      // Review P2: the card's date is the day Holler read the contract (the end date is a future date, kept in expiresAt and data.endsOn);
+      // a contract with no start date is kept like any other.
+      occurredAt: now.toISOString(),
       expiresAt: `${r.end}T23:59:59.000Z`,
-      data: { subtype: 'contract-ending', endsOn: r.end, approxLocation: true, ...(vendor ? { vendor } : {}) },
+      // Review P2: the city is the buyer, not a job site: matched with the reach of a city bid (data.loc 'approx', approx-location.ts).
+      data: { subtype: 'contract-ending', endsOn: r.end, ...(r.start ? { startedOn: r.start } : {}), loc: 'approx', approxLocation: true, ...(vendor ? { vendor } : {}) },
     });
   }
   return { items: [...out.values()], shapeOk };
@@ -131,6 +134,25 @@ export function buildChicagoContractsQuery(now: Date): URLSearchParams {
   p.set('$where', `end_date >= '${w.from}T00:00:00' AND end_date <= '${w.to}T23:59:59'`);
   p.set('$order', 'end_date ASC, purchase_order_contract_number');
   p.set('$limit', String(CHI_LIMIT));
+  return p;
+}
+
+const CONTRACT_NO_RE = /^[\w.-]{1,40}$/;
+const REVISION_BATCH = 100;
+
+/**
+ * Review P2: the window query finds contracts with SOME revision ending in the window; a later revision may have moved the end date out
+ * of it. This second query reads EVERY revision of those contracts, so the highest revision is picked first and the window applied after
+ * (contractRecords). Null when no id is safe to put in SoQL.
+ */
+export function buildChicagoRevisionsQuery(ids: readonly string[]): URLSearchParams | null {
+  const safe = [...new Set(ids)].filter((id) => CONTRACT_NO_RE.test(id));
+  if (!safe.length) return null;
+  const p = new URLSearchParams();
+  p.set('$select', CHICAGO_CONTRACT_COLUMNS.join(','));
+  p.set('$where', `purchase_order_contract_number in (${safe.map((id) => `'${id}'`).join(',')})`);
+  p.set('$order', 'purchase_order_contract_number, revision_number');
+  p.set('$limit', '5000');
   return p;
 }
 
@@ -180,12 +202,27 @@ function buildChicagoAdapter(): Adapter {
           ctx.log(`error: ${ds.id}: ${read.problem} (HTTP ${res.status})`);
           return [];
         }
-        const rows = chicagoRows(read.body);
-        if (!rows) {
+        if (!Array.isArray(read.body)) {
           ctx.log(`error: ${ds.id} returned no row list, shape may have changed`);
           return [];
         }
-        if ((read.body as unknown[]).length >= CHI_LIMIT) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${CHI_LIMIT} rows read; later end dates in the window were not read`);
+        if (read.body.length >= CHI_LIMIT) ctx.log(`${PROBATION_NOTE_PREFIX} row cap reached: ${CHI_LIMIT} rows read; later end dates in the window were not read`);
+        // Review P2: every revision of each contract found, so the highest revision decides the end date before the window is applied.
+        const ids = [...new Set(read.body.map((r) => s((r as Record<string, unknown> | null)?.purchase_order_contract_number)).filter(Boolean))];
+        const all: unknown[] = [];
+        for (let i = 0; i < ids.length; i += REVISION_BATCH) {
+          const q = buildChicagoRevisionsQuery(ids.slice(i, i + REVISION_BATCH));
+          if (!q) continue;
+          const rr = await ctx.fetch(`${ds.endpoint}?${q.toString()}`, { headers: { Accept: 'application/json', 'User-Agent': HOLLER_UA }, signal: AbortSignal.timeout(UNVERIFIED_REQUEST_TIMEOUT_MS) });
+          const rb = rr.ok ? await readJsonBody(rr) : null;
+          if (!rb || !rb.ok || !Array.isArray(rb.body)) {
+            // Without every revision an end date could be stale: nothing is kept this run.
+            ctx.log(`error: ${ds.id}: the revisions of the contracts found could not be read (${rr.ok ? 'not a row list' : `HTTP ${rr.status}`}); nothing kept this run`);
+            return [];
+          }
+          all.push(...rb.body);
+        }
+        const rows = chicagoRows(all.length ? all : read.body) ?? [];
         const report = contractRecords(rows, { ...ds, recordUrl: (id) => `${ds.endpoint}?purchase_order_contract_number=${encodeURIComponent(id)}` }, now);
         if (rows.length > 0 && report.shapeOk === 0) ctx.log(schemaMismatchLog(ds.id, 'expected purchase_order_contract_number and end_date', read.body as unknown[]));
         else if (rows.length > 0 && report.items.length === 0) ctx.log(`${PROBATION_NOTE_PREFIX} ${ds.id}: ${rows.length} contracts end in the window, none is a service contract for a Holler trade`);

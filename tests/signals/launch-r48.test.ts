@@ -13,7 +13,7 @@ import {
 import { PG_MOMENTUM_BASE, pgSocrataDisabled, resolvePgMomentum, buildPgMomentumAdapter } from '@/lib/signals/adapters/pgcounty-momentum';
 import { resetArcgisFieldCache } from '@/lib/signals/adapters/arcgis';
 import { ARLINGTONVA_MORE } from '@/lib/signals/adapters/odata-arlingtonva-more-config';
-import { arlingtonSaleClass, parseSales, parseStopWork, findEndpoint, adapters as arlMore } from '@/lib/signals/adapters/odata-arlingtonva-more';
+import { ARLINGTON_PORTAL, arlingtonSaleClass, parseSales, parseStopWork, findEndpoint, resetArlingtonPathCache, adapters as arlMore } from '@/lib/signals/adapters/odata-arlingtonva-more';
 import { sourceAttribution } from '@/lib/signals/source-attribution';
 import { DC_SALES, dcClassOf } from '@/lib/signals/adapters/sales-datasets';
 import { parseSaleRows } from '@/lib/signals/adapters/sales';
@@ -83,7 +83,7 @@ describe('round 48: every new source is registered, on probation, behind its own
   it('the owner overview names where each one is promoted', () => {
     const rows = probationOverview(ALL_ADAPTERS, [], () => null).filter((r) => R48_NEW_SWITCHED_OFF.includes(r.id));
     expect(rows).toHaveLength(R48_NEW_SWITCHED_OFF.length);
-    for (const r of rows) expect(r.promote, r.id).toMatch(/lib\/signals\/(adapters\/)?[\w-]+\.ts/);
+    for (const r of rows) expect(r.promote, r.id).toMatch(r.id === 'socrata-nyc-boiler-defects' ? /^do not promote: volume count only/ : /lib\/signals\/(adapters\/)?[\w-]+\.ts/);
     expect(rows.find((r) => r.id === 'socrata-nyc-facade-filings')!.promote).toContain('r48-socrata-datasets.ts');
   });
 
@@ -127,8 +127,10 @@ describe('NYC DOB NOW facades, boilers and elevators', () => {
     expect(r.items.map((i) => i.externalId)).toEqual(['TR6-1', 'TR6-3']);
     expect(r.keptOut).toBe(1);
     const [a, b] = r.items;
-    expect(a.title).toBe(`Code violation in New York City: ${R48_FIXED_TITLES.facadeUnsafe}`);
-    expect(b.title).toBe(`Code violation in New York City: ${R48_FIXED_TITLES.facadeSwarmp}`);
+    expect(a.title).toBe('Façade inspection in New York City: unsafe');
+    expect(b.title).toBe('Façade inspection in New York City: repairs needed');
+    expect(localizeTitle(b.title, 'es', NYC_FACADES.id)).toBe('Inspección de fachada en New York City: se necesitan reparaciones');
+    expect(R48_FIXED_TITLES.facadeUnsafe).toBe('unsafe');
     expect([...a.categories].sort()).toEqual([...FACADE_TRADES].sort());
     expect(a.severity).toBe(2);
     expect(a.summary ?? '').toMatch(/2300 block of BROADWAY/i);
@@ -149,7 +151,8 @@ describe('NYC DOB NOW facades, boilers and elevators', () => {
     const r = parseSocrataReport(rows, NYC_BOILERS);
     expect(r.items.map((i) => i.externalId)).toEqual(['B1', 'B3']);
     expect(r.items[0].categories.sort()).toEqual(['hvac', 'plumbing']);
-    expect(r.items[0].title).toBe(`Code violation in New York City: ${R48_FIXED_TITLES.boilerDefect}`);
+    expect(r.items[0].title).toBe('Boiler inspection in New York City: defects found');
+    expect(localizeTitle(r.items[0].title, 'es', NYC_BOILERS.id)).toBe('Inspección de caldera en New York City: se encontraron defectos');
     expect(r.items[0].lat).toBeCloseTo(40.678, 2); // Brooklyn (BIN 3...)
     expect(r.items[1].lat).toBeCloseTo(40.58, 2); // Staten Island (BIN 5...)
     expect(JSON.stringify(r.items)).not.toMatch(/Personname|Zyxwvut|3012345/);
@@ -180,11 +183,20 @@ describe('NY State SLA pending licences', () => {
     expect(it0.title).toBe(`New business in New York City: ${R48_FIXED_TITLES.slaPending}`);
     expect(it0.categories).toEqual(expect.arrayContaining(['signs-printing', 'janitorial-commercial', 'pest-control', 'hvac', 'security']));
     expect(`${it0.title} ${it0.summary}`).not.toMatch(/BAYOU|COURT ST|Personname/);
-    expect(it0.contacts?.every((c) => c.role !== 'site')).toBe(true);
     expect(JSON.stringify(it0.contacts ?? [])).not.toContain('Personname');
+    expect(JSON.stringify(it0)).not.toContain('123 COURT ST');
     expect(CONTACT_SPECS['socrata-nys-sla-pending']).toBe(NYS_SLA_PENDING.contacts);
     expect(socrataSelectColumns(NYS_SLA_PENDING)).not.toContain('principal_name');
     expect(buildSocrataQuery(NYS_SLA_PENDING, NOW).get('$where')).toContain("upper(county) in ('NEW YORK','KINGS','QUEENS','BRONX','RICHMOND')");
+  });
+
+  it('names the DBA when the row has one, through the business name rule; the premises name only when there is no DBA', () => {
+    const one = (dba: string, prem: string) => parseSocrataReport([row({ dba, premises_name: prem })], NYS_SLA_PENDING, { businessTagFix: false }).items[0].contacts ?? [];
+    expect(one('BAYOU GRILL LLC', 'ACME HOSPITALITY CORP')).toEqual([expect.objectContaining({ role: 'business', name: 'BAYOU GRILL LLC' })]);
+    // A DBA that fails the name rule gives no name: never the legal entity behind it.
+    expect(one('BAYOU GRILL', 'BAYOU GRILL LLC')).toEqual([]);
+    expect(one('', 'BAYOU GRILL LLC')).toEqual([expect.objectContaining({ role: 'business', name: 'BAYOU GRILL LLC' })]);
+    for (const c of [...one('BAYOU GRILL LLC', 'X'), ...one('', 'BAYOU GRILL LLC')]) expect(c.role).not.toBe('site');
   });
 
   it('a premises name that is a person is never kept as the business', () => {
@@ -265,19 +277,57 @@ describe("Prince George's County Momentum layer", () => {
 // ---- Arlington VA ------------------------------------------------------------------------------------------------------------------
 
 describe('Arlington County VA stop work notices and sales', () => {
-  it('tries the API paths in order and uses the first that answers with rows', async () => {
-    const urls: string[] = [];
-    const doFetch = (async (u: string) => {
+  /** A fetch that answers per path: 'hang' never answers (until the request is aborted), a number waits that many ms first. */
+  function pathFetch(plan: Record<string, 'hang' | 404 | number>, urls: string[] = []) {
+    return (async (u: string, init?: RequestInit) => {
       urls.push(String(u));
-      return String(u).includes('/api/Permit/StopWorkOrder?') ? new Response('', { status: 404 }) : json({ value: [{ noticeNbr: 'SW-1', issuedDate: '2026-12-01T00:00:00' }] });
+      const path = new URL(String(u)).pathname;
+      const step = plan[path] ?? 404;
+      if (step === 404) return new Response('', { status: 404 });
+      return new Promise<Response>((resolve, reject) => {
+        const sig = init?.signal;
+        const fail = () => reject(Object.assign(new Error('aborted'), { name: 'TimeoutError' }));
+        if (sig?.aborted) return fail();
+        sig?.addEventListener('abort', fail);
+        if (step !== 'hang') setTimeout(() => resolve(json({ value: [{ noticeNbr: 'SW-1', issuedDate: '2026-12-01T00:00:00' }] })), step);
+      });
     }) as unknown as typeof fetch;
+  }
+
+  it('probes every path at once; a slow but correct later path wins, and is remembered', async () => {
+    resetArlingtonPathCache();
+    const urls: string[] = [];
+    const doFetch = pathFetch({ '/api/Permit/StopWorkOrder': 'hang', '/api/Permit/StopWorkOrderUnsafeBuildingNotice': 404, '/api/CodeEnforcement/StopWorkOrder': 120 }, urls);
     const { c } = ctx(doFetch);
-    const found = await findEndpoint(c, ARLINGTONVA_MORE.stopWork);
-    expect('base' in found && found.base).toBe('https://datahub-v2.arlingtonva.us/api/Permit/StopWorkOrderUnsafeBuildingNotice');
-    expect(urls).toHaveLength(2);
+    const t0 = Date.now();
+    const found = await findEndpoint(c, ARLINGTONVA_MORE.stopWork, 400);
+    expect(Date.now() - t0).toBeLessThan(1500);
+    expect('base' in found && found.base).toBe('https://datahub-v2.arlingtonva.us/api/CodeEnforcement/StopWorkOrder');
+    expect(urls).toHaveLength(3);
+    const again: string[] = [];
+    const found2 = await findEndpoint(ctx(pathFetch({ '/api/CodeEnforcement/StopWorkOrder': 1 }, again)).c, ARLINGTONVA_MORE.stopWork, 400);
+    expect('base' in found2 && found2.base).toContain('/api/CodeEnforcement/StopWorkOrder');
+    expect(again).toHaveLength(1);
+    resetArlingtonPathCache();
+  });
+
+  it('the first path in candidate order wins when two answer', async () => {
+    resetArlingtonPathCache();
+    const found = await findEndpoint(ctx(pathFetch({ '/api/Permit/StopWorkOrder': 150, '/api/CodeEnforcement/StopWorkOrder': 1 })).c, ARLINGTONVA_MORE.stopWork, 400);
+    expect('base' in found && found.base).toBe('https://datahub-v2.arlingtonva.us/api/Permit/StopWorkOrder');
+    resetArlingtonPathCache();
+  });
+
+  it('a hanging host still says which paths were tried, inside the probe time', async () => {
+    resetArlingtonPathCache();
+    const t0 = Date.now();
+    const found = await findEndpoint(ctx(pathFetch({ '/api/Permit/StopWorkOrder': 'hang', '/api/Permit/StopWorkOrderUnsafeBuildingNotice': 'hang', '/api/CodeEnforcement/StopWorkOrder': 'hang' })).c, ARLINGTONVA_MORE.stopWork, 300);
+    expect(Date.now() - t0).toBeLessThan(1500);
+    expect('tried' in found && found.tried).toEqual(['/api/Permit/StopWorkOrder (timeout)', '/api/Permit/StopWorkOrderUnsafeBuildingNotice (timeout)', '/api/CodeEnforcement/StopWorkOrder (timeout)']);
   });
 
   it('no path answering is a schema mismatch that lists the paths tried', async () => {
+    resetArlingtonPathCache();
     const doFetch = (async () => new Response('', { status: 404 })) as unknown as typeof fetch;
     const { c, logs } = ctx(doFetch);
     expect(await arlMore[0].fetch(c)).toEqual([]);
@@ -289,7 +339,9 @@ describe('Arlington County VA stop work notices and sales', () => {
       { noticeNbr: 'SW-1', issuedDate: '2026-12-01T00:00:00', noticeTypeName: 'Unsafe Building', streetAddressText: '2100 N Glebe Rd', propertyOwnerName: PERSON, latitudeCrd: 38.89123, longitudeCrd: -77.11789 },
       { noticeNbr: 'SW-2', issuedDate: '2026-12-02T00:00:00', noticeTypeName: 'Stop Work Order', streetAddressText: '55 S Fillmore St' },
     ];
-    const r = parseStopWork(rows, 'https://datahub-v2.arlingtonva.us/api/Permit/StopWorkOrder', 'noticeNbr');
+    const r = parseStopWork(rows);
+    // Review P2: never a link to the raw API answer (it can carry owner columns): the county portal.
+    for (const it of r.items) expect(it.url).toBe(ARLINGTON_PORTAL);
     expect(r.items.map((i) => i.title)).toEqual(['Code violation in Arlington County: unsafe building notice', 'Code violation in Arlington County: stop work order']);
     expect(r.items[0].summary).toBe('2100 block of N Glebe Rd');
     expect(r.items[0].lat).toBe(38.891);
@@ -303,7 +355,9 @@ describe('Arlington County VA stop work notices and sales', () => {
       { salesHistoryKey: '902', saleDate: '2026-11-20T00:00:00', saleAmt: 10, propertyClassTypeDsc: 'Single Family Detached', propertyStreetAddressText: '1 Main St' },
       { salesHistoryKey: '903', saleDate: '2026-11-21T00:00:00', saleAmt: 500000, propertyClassTypeDsc: 'Vacant Land', propertyStreetAddressText: '2 Main St' },
     ];
-    const r = parseSales(rows, 'https://datahub-v2.arlingtonva.us/api/RealEstate/SalesHistory', 'salesHistoryKey');
+    const r = parseSales(rows);
+    expect(r.items[0]?.url).toBe(ARLINGTON_PORTAL);
+    for (const a of arlMore) expect(a.sourceUrl, a.id).toBe(ARLINGTON_PORTAL);
     expect(r.items).toHaveLength(1);
     expect(r.dropped).toBe(2);
     expect(r.items[0].title).toBe('Home sold in Arlington County, VA');
@@ -466,9 +520,9 @@ describe('Fairfax weekly CSV upload', () => {
 // ---- Copy ---------------------------------------------------------------------------------------------------------------------------
 
 describe('round 48 copy: EN and ES twins, no em-dash, no banned words', () => {
-  const KEYS = Object.keys(en).filter((k) => /^(?:srcl\.type\.(?:facades|boilers|elevators|stop_work|contracts_ending)|srcl\.fixed\.(?:contracts-nyc-ending|upload-fairfax-permits)|title\.contract_ending|tfix\.(?:unsafe_facade|facade_repairs|boiler_defects|elevator_defects|sla_pending|stop_work|unsafe_building)|sum\.contract_|brief\.(?:why|known|unknown|next)\.contract-ending|email\.what\.contract_ending)/.test(k));
+  const KEYS = Object.keys(en).filter((k) => /^(?:srcl\.type\.(?:facades|boilers|elevators|stop_work|contracts_ending)|srcl\.fixed\.(?:contracts-nyc-ending|upload-fairfax-permits)|title\.contract_ending|tfix\.(?:insp_unsafe|insp_repairs|insp_defects|sla_pending|stop_work|unsafe_building)|title\.insp_(?:facade|boiler|elevator)|approx\.contract|sum\.contract_|brief\.(?:why|known|unknown|next)\.contract-ending|email\.what\.contract_ending)/.test(k));
   it('every new key has both languages, and none says a banned word', () => {
-    expect(KEYS.length).toBe(23);
+    expect(KEYS.length).toBe(26);
     for (const k of KEYS) {
       const e = (en as Record<string, string>)[k];
       const s = (es as Record<string, string>)[k];

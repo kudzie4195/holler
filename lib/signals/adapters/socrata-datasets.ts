@@ -283,6 +283,11 @@ export interface SocrataDataset {
    */
   fixedTitleText?: (get: (field: string) => string) => string | null;
   /**
+   * Round 48 review: the whole title from the fixed words (fixedTitleText) and the city, for a record that is not a code violation (a NYC
+   * facade, boiler or elevator inspection filing: "Façade inspection in New York City: repairs needed"). title-i18n.ts says it in Spanish.
+   */
+  titleOf?: (fixed: string, city: string) => string;
+  /**
    * Round 19 coverage: the column names were NOT read from the portal (research tags [3P] or [A]). The adapter then reports a source
    * whose rows match none of the expected id or date columns as "schema mismatch: expected <col>" (an error the sources report shows).
    */

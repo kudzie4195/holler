@@ -35,8 +35,16 @@ import { ARLINGTONVA_MORE, ARLINGTONVA_SALES_SOURCE, ARLINGTONVA_STOPWORK_SOURCE
 
 const TOP = 500;
 const LOOKBACK_DAYS = 30;
-const PROBE_TIMEOUT_MS = 4000;
+/** Review P2: the candidate paths are probed IN PARALLEL, each within this limit, then one query: 4 s + 6 s, inside the 12 s probation cap. */
+export const PROBE_TIMEOUT_MS = 4000;
 const QUERY_TIMEOUT_MS = 6000;
+/** A path that answered is remembered for this long (per server process), so later runs send no probe. */
+const PATH_CACHE_MS = 6 * 3_600_000;
+/**
+ * Review P2: record links never open the raw API (its JSON can carry owner, buyer or seller columns Holler never reads). Every record and the
+ * source line link to the county's open data portal, with the county's attribution next to it.
+ */
+export const ARLINGTON_PORTAL = 'https://data.arlingtonva.us/';
 const CITY = 'Arlington County';
 const STATE = 'VA';
 
@@ -111,8 +119,9 @@ export function windowFilter(dateCol: string, now: Date): URLSearchParams {
   return p;
 }
 
-export function recordUrl(base: string, idCol: string, id: string): string {
-  return `${base}?${new URLSearchParams({ $filter: `${idCol} eq '${id.replace(/'/g, "''")}'` }).toString()}`;
+/** The public link of a record: the county portal (never the raw API answer, see ARLINGTON_PORTAL). */
+export function recordUrl(): string {
+  return ARLINGTON_PORTAL;
 }
 
 // ---- parsers ------------------------------------------------------------------------------------------------------------------------
@@ -121,7 +130,7 @@ export function stopWorkKind(type: string): keyof typeof STOPWORK_TITLES {
   return /unsafe/i.test(type) ? 'unsafe' : 'stopWork';
 }
 
-export function parseStopWork(rows: readonly unknown[], base: string, idCol: string): { items: SignalInput[]; shapeOk: number } {
+export function parseStopWork(rows: readonly unknown[]): { items: SignalInput[]; shapeOk: number } {
   const items: SignalInput[] = [];
   let shapeOk = 0;
   const seen = new Set<string>();
@@ -144,7 +153,7 @@ export function parseStopWork(rows: readonly unknown[], base: string, idCol: str
       kind: 'civic',
       title: `Code violation in ${CITY}: ${STOPWORK_TITLES[kind]}`,
       summary: block || null,
-      url: recordUrl(base, idCol, id),
+      url: recordUrl(),
       lat: lat !== null && lon !== null ? lat : null,
       lon: lat !== null && lon !== null ? lon : null,
       city: CITY,
@@ -170,7 +179,7 @@ export function arlingtonSaleClass(text: string): SaleClass | null {
   return null;
 }
 
-export function parseSales(rows: readonly unknown[], base: string, idCol: string): { items: SignalInput[]; shapeOk: number; dropped: number } {
+export function parseSales(rows: readonly unknown[]): { items: SignalInput[]; shapeOk: number; dropped: number } {
   const items: SignalInput[] = [];
   let shapeOk = 0;
   let dropped = 0;
@@ -200,7 +209,7 @@ export function parseSales(rows: readonly unknown[], base: string, idCol: string
       kind: 'civic',
       title: saleTitle(cls, CITY, STATE),
       summary: saleSummary(cls, priceBand(price), block),
-      url: recordUrl(base, idCol, id),
+      url: recordUrl(),
       lat: lat !== null && lon !== null ? lat : null,
       lon: lat !== null && lon !== null ? lon : null,
       city: CITY,
@@ -225,24 +234,44 @@ async function getRows(ctx: AdapterContext, url: string, timeoutMs: number): Pro
   return rows ? { ok: true, rows } : { ok: false, why: 'no row list' };
 }
 
-/** The first path that answers with a row list, and one row of it (its column names decide the query). */
-export async function findEndpoint(ctx: AdapterContext, spec: ArlMoreSpec): Promise<{ base: string; first: unknown | null } | { tried: string[] }> {
-  const tried: string[] = [];
-  for (const path of spec.paths) {
-    const base = `https://datahub-v2.arlingtonva.us${path}`;
-    try {
-      const got = await getRows(ctx, `${base}?$top=1`, PROBE_TIMEOUT_MS);
-      if (got.ok) return { base, first: got.rows[0] ?? null };
-      tried.push(`${path} (${got.why})`);
-    } catch (e) {
-      tried.push(`${path} (${e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'failed'})`);
-    }
-  }
-  return { tried };
+const pathCache = new Map<string, { base: string; at: number }>();
+/** Tests: forget the remembered paths. */
+export function resetArlingtonPathCache(): void {
+  pathCache.clear();
 }
 
-function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)[keyof typeof R48_FLAGS], parse: (rows: readonly unknown[], base: string, idCol: string) => { items: SignalInput[]; shapeOk: number; dropped?: number }): Adapter {
-  const home = `https://datahub-v2.arlingtonva.us${spec.paths[0]}`;
+/**
+ * The first path (in candidate order) that answers with a row list, and one row of it (its column names decide the query). Review P2: all
+ * candidates are probed at once, each within `timeoutMs`, so a slow but correct path can still win and a hanging host costs one probe
+ * time, not three; every path that did not answer is listed with why ("HTTP 404", "timeout"). A path that answered is remembered.
+ */
+export async function findEndpoint(ctx: AdapterContext, spec: ArlMoreSpec, timeoutMs = PROBE_TIMEOUT_MS): Promise<{ base: string; first: unknown | null } | { tried: string[] }> {
+  const now = (ctx.now ?? new Date()).getTime();
+  const hit = pathCache.get(spec.id);
+  const paths = hit && now - hit.at < PATH_CACHE_MS ? [hit.base.replace('https://datahub-v2.arlingtonva.us', '')] : [...spec.paths];
+  type Probe = { path: string; ok: true; base: string; first: unknown } | { path: string; ok: false; why: string };
+  const results: Probe[] = await Promise.all(
+    paths.map(async (path): Promise<Probe> => {
+      const base = `https://datahub-v2.arlingtonva.us${path}`;
+      try {
+        const got = await getRows(ctx, `${base}?$top=1`, timeoutMs);
+        return got.ok ? { path, ok: true, base, first: got.rows[0] ?? null } : { path, ok: false, why: got.why };
+      } catch (e) {
+        return { path, ok: false, why: e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'failed' };
+      }
+    }),
+  );
+  const win = results.find((r): r is Extract<Probe, { ok: true }> => r.ok);
+  if (win) {
+    pathCache.set(spec.id, { base: win.base, at: now });
+    return { base: win.base, first: win.first };
+  }
+  pathCache.delete(spec.id);
+  return { tried: results.map((r) => `${r.path} (${r.ok ? 'no rows' : r.why})`) };
+}
+
+function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)[keyof typeof R48_FLAGS], parse: (rows: readonly unknown[]) => { items: SignalInput[]; shapeOk: number; dropped?: number }): Adapter {
+  const api = `https://datahub-v2.arlingtonva.us${spec.paths[0]}`;
   return {
     id: spec.id,
     label,
@@ -250,8 +279,8 @@ function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)
     cadenceMinutes: 720,
     probation: true,
     access: 'open-data-api',
-    apiEndpoint: home,
-    sourceUrl: home,
+    apiEndpoint: api,
+    sourceUrl: ARLINGTON_PORTAL,
     enabled: r48Reader(flag),
     flag,
     async fetch(ctx: AdapterContext): Promise<SignalInput[]> {
@@ -283,7 +312,7 @@ function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)
           ctx.log(quietNote(spec.id, LOOKBACK_DAYS, 'dataset', toIso(pickColumns(found.first, spec)?.date, 'America/New_York')));
           return [];
         }
-        const report = parse(got.rows, found.base, idCol);
+        const report = parse(got.rows);
         if (report.items.length === 0) {
           if (report.shapeOk === 0) ctx.log(schemaMismatchLog(spec.id, `no row has a readable ${idCol} and ${dateCol}`, got.rows));
           else ctx.log(`${PROBATION_NOTE_PREFIX} ${spec.id}: ${got.rows.length} rows read, none kept (${report.shapeOk} readable${report.dropped ? `, ${report.dropped} without a price, class or block` : ''})`);

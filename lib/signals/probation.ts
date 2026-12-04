@@ -11,7 +11,7 @@ import { nycHeatLive } from './launch-switches';
 import { ARLINGTONVA_SALES_DS, ARLINGTONVA_STOPWORK_DS } from './adapters/odata-arlingtonva-more-config';
 import { PG_MOMENTUM_DS } from './adapters/pgcounty-momentum-config';
 import { CHICAGO_CONTRACTS_DS, NYC_CONTRACTS_DS } from './adapters/contracts-ending-config';
-import { R48_SOCRATA_DATASETS } from './adapters/r48-socrata-datasets';
+import { R48_SOCRATA_DATASETS, VOLUME_ONLY_SOURCES } from './adapters/r48-socrata-datasets';
 
 const PAGE_WATCH_IDS: ReadonlySet<string> = new Set(PAGE_WATCH_DATASETS.map((d) => d.id));
 
@@ -359,7 +359,9 @@ export function probationOverview(
         check,
         ...(run && isProbationNote(run.error) ? { note: run.error as string } : {}),
         ...(coverage.has(a.id) ? { probe: coverageProbePath(a.id) } : {}),
-        promote: PAGE_WATCH_IDS.has(a.id)
+        promote: VOLUME_ONLY_SOURCES[a.id]
+          ? `do not promote: ${VOLUME_ONLY_SOURCES[a.id]}`
+          : PAGE_WATCH_IDS.has(a.id)
           ? `remove probation: true and schemaUnverified: true from its entry in ${file}, move its label from lib/signals/proposed-labels.ts to lib/signals/lead-rules.ts SOURCE_DEFAULTS (or a due-date rule), then deploy; members see it only while HOLLER_BIDS_ENABLED is on`
           : `remove probation: true${coverage.has(a.id) ? ' and schemaUnverified: true' : ''} from its entry in ${file}${coverage.has(a.id) ? ` and add its SOURCE_DEFAULTS label in lib/signals/lead-rules.ts${viol.has(a.id) ? ' (proposed in lib/signals/proposed-labels.ts)' : ''}` : ''}, then deploy`,
       };

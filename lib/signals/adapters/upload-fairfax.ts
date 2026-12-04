@@ -1,7 +1,7 @@
 import type { Adapter, AdapterContext, SignalInput } from '@/lib/signals/types';
 import { R48_FLAGS, r48Reader } from '@/lib/signals/r48-switches';
 import { PROBATION_NOTE_PREFIX } from '@/lib/signals/probation-note';
-import { FAIRFAX_PORTAL, FAIRFAX_SOURCE } from '@/lib/signals/fairfax-upload';
+import { FAIRFAX_MAX_ROWS, FAIRFAX_PORTAL, FAIRFAX_SOURCE } from '@/lib/signals/fairfax-upload';
 
 /**
  * Round 48: the source of the owner's weekly Fairfax County permit CSV (lib/signals/fairfax-upload.ts, page /app/owner/fairfax). Nothing is
@@ -13,28 +13,39 @@ import { FAIRFAX_PORTAL, FAIRFAX_SOURCE } from '@/lib/signals/fairfax-upload';
  */
 
 export const UPLOAD_WINDOW_DAYS = 8;
-const READ_LIMIT = 1000;
+/** Review P2: one upload may hold FAIRFAX_MAX_ROWS rows, so the read-back pages through all of them. */
+const PAGE = 1000;
+export const READ_LIMIT = FAIRFAX_MAX_ROWS;
 
 type Db = NonNullable<AdapterContext['db']>;
 
 export async function readUploadedFairfax(db: Db, now: Date): Promise<{ rows: SignalInput[]; error?: string }> {
   const since = new Date(now.getTime() - UPLOAD_WINDOW_DAYS * 86_400_000).toISOString();
-  const { data, error } = await db
-    .from('holler_source_samples')
-    .select('row')
-    .eq('source', FAIRFAX_SOURCE)
-    .gte('fetched_at', since)
-    .order('fetched_at', { ascending: false })
-    .limit(READ_LIMIT);
-  if (error) return { rows: [], error: error.message };
-  const rows = ((data ?? []) as Array<{ row: unknown }>).map((r) => r.row).filter((r): r is SignalInput => !!r && typeof r === 'object' && (r as SignalInput).source === FAIRFAX_SOURCE);
+  const rows: SignalInput[] = [];
+  for (let from = 0; from < READ_LIMIT; from += PAGE) {
+    const { data, error } = await db
+      .from('holler_source_samples')
+      .select('row')
+      .eq('source', FAIRFAX_SOURCE)
+      .gte('fetched_at', since)
+      .order('fetched_at', { ascending: false })
+      .order('external_id', { ascending: true })
+      .range(from, Math.min(from + PAGE, READ_LIMIT) - 1);
+    if (error) return { rows: [], error: error.message };
+    const page = (data ?? []) as Array<{ row: unknown }>;
+    for (const r of page) {
+      const s = r.row;
+      if (s && typeof s === 'object' && (s as SignalInput).source === FAIRFAX_SOURCE) rows.push(s as SignalInput);
+    }
+    if (page.length < PAGE) break;
+  }
   return { rows };
 }
 
 export function buildFairfaxUploadAdapter(): Adapter {
   return {
     id: FAIRFAX_SOURCE,
-    label: 'Fairfax County permit portal: weekly permit export (owner upload)',
+    label: 'Fairfax County permit portal: weekly permit export',
     kind: 'permit',
     cadenceMinutes: 1440,
     probation: true,

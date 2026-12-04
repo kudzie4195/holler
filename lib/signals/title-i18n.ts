@@ -78,10 +78,9 @@ const FIXED_KEYS: Record<string, DictKey> = {
   'food establishment': 'tfix.food_establishment',
   'your area': 'tfix.your_area',
   // Round 48
-  'unsafe facade': 'tfix.unsafe_facade',
-  'facade repairs required': 'tfix.facade_repairs',
-  'boiler defects found': 'tfix.boiler_defects',
-  'elevator defects found': 'tfix.elevator_defects',
+  unsafe: 'tfix.insp_unsafe',
+  'repairs needed': 'tfix.insp_repairs',
+  'defects found': 'tfix.insp_defects',
   'on-premises liquor license pending': 'tfix.sla_pending',
   'stop work order': 'tfix.stop_work',
   'unsafe building notice': 'tfix.unsafe_building',
@@ -300,6 +299,11 @@ function parse(title: string, lang: Lang, source: string | null | undefined): Pa
     return { key: 'title.event', vars: { city: m[1], text: fixedTextLang(rest, lang) } };
   }
 
+  // Round 48 review: NYC inspection filings (r48-socrata-datasets.ts inspectionTitle). The finding is Holler's own fixed words.
+  if ((m = /^(Façade|Boiler|Elevator) inspection in (.+?): (.*)$/.exec(title))) {
+    const key = m[1] === 'Façade' ? 'title.insp_facade' : m[1] === 'Boiler' ? 'title.insp_boiler' : 'title.insp_elevator';
+    return { key, vars: { city: m[2], text: fixedTextLang(m[3], lang) } };
+  }
   // Round 48 "Work coming": "City contract ending in Chicago: Landscaping" (contracts-ending.ts contractTitle). The trade is Holler's own label.
   if ((m = /^City contract ending in (.+?): (.*)$/.exec(title))) return { key: 'title.contract_ending', vars: { city: m[1], trade: tradeLabelFromEnglish(m[2], lang) ?? m[2] } };
 

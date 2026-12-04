@@ -253,7 +253,8 @@ describe('redo 2: the owner column of a licence row is compared, never stored, l
   });
   it('ownerNameFields appears only on licence specs (role business), as documented', () => {
     const withOwner = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.contacts?.orgs?.some((o) => o.ownerNameFields?.length));
-    expect(withOwner.map((d) => d.id).sort()).toEqual(['socrata-chicago-business', 'socrata-la-business', 'socrata-nyc-business', 'socrata-orlando-business', 'socrata-sf-business']);
+    // Round 48: the SLA pending licence compares its DBA with the premises (licensee) name the same way (business role, on probation).
+    expect(withOwner.map((d) => d.id).sort()).toEqual(['socrata-chicago-business', 'socrata-la-business', 'socrata-nyc-business', 'socrata-nys-sla-pending', 'socrata-orlando-business', 'socrata-sf-business']);
     for (const d of withOwner) for (const o of d.contacts!.orgs!) if (o.ownerNameFields?.length) expect(o.role).toBe('business');
   });
   it('NYC: an Individual licence type gives nothing', () => {

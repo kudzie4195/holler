@@ -77,12 +77,30 @@ const ELEVATOR_RULES: CategoryRule[] = [{ re: new RegExp(`\\b${R48_TOKENS.elevat
 
 /** Fixed title words (lib/signals/title-i18n.ts FIXED_KEYS has each in Spanish). */
 export const R48_FIXED_TITLES = {
-  facadeUnsafe: 'unsafe facade',
-  facadeSwarmp: 'facade repairs required',
-  boilerDefect: 'boiler defects found',
-  elevatorDefect: 'elevator defects found',
+  facadeUnsafe: 'unsafe',
+  facadeSwarmp: 'repairs needed',
+  boilerDefect: 'defects found',
+  elevatorDefect: 'defects found',
   slaPending: 'on-premises liquor license pending',
 } as const;
+
+/**
+ * Review: a facade, boiler or elevator filing is an INSPECTION report, not a code violation. Its title says so ("Façade inspection in New York
+ * City: repairs needed"); title-i18n.ts says each in Spanish.
+ */
+export const INSPECTION_NOUN = { facade: 'Façade', boiler: 'Boiler', elevator: 'Elevator' } as const;
+export const inspectionTitle = (noun: (typeof INSPECTION_NOUN)[keyof typeof INSPECTION_NOUN]) => (fixed: string, city: string) => `${noun} inspection in ${city}: ${fixed}`;
+
+/**
+ * Review P2: VOLUME COUNT ONLY, never to be promoted. The boiler rows have no street address and sit at their borough's centre, which gives
+ * a member nothing to act on and matches the wrong members at borough edges. They stay on probation to measure volume until each row's BIN
+ * is joined to a real point (NYC Building Footprints, or DOB job filings for the house number and street, then nycBlockAddress).
+ * tests/signals/launch-r48.test.ts fails if such a source leaves probation or gets a SOURCE_DEFAULTS label; the owner overview's promote
+ * line says "do not promote".
+ */
+export const VOLUME_ONLY_SOURCES: Readonly<Record<string, string>> = {
+  'socrata-nyc-boiler-defects': 'volume count only: rows sit at the borough centre (no address); join the BIN to a real point before any promotion',
+};
 
 export const NYC_FACADES: SocrataDataset = {
   id: 'socrata-nyc-facade-filings', city: 'New York City', state: 'NY', tz: 'America/New_York', domain: NYC, datasetId: 'xubg-57si',
@@ -97,6 +115,7 @@ export const NYC_FACADES: SocrataDataset = {
     const c = facadeClass(get('filing_status'));
     return c === 'unsafe' ? R48_FIXED_TITLES.facadeUnsafe : c === 'swarmp' ? R48_FIXED_TITLES.facadeSwarmp : null;
   },
+  titleOf: inspectionTitle(INSPECTION_NOUN.facade),
   extraRules: FACADE_RULES,
   extraWhere: "upper(filing_status) like '%UNSAFE%' OR upper(filing_status) like '%SWARMP%'",
   lookbackOverride: 30, windowForwardDays: 0, cadenceMinutes: 720,
@@ -114,13 +133,14 @@ export const NYC_BOILERS: SocrataDataset = {
   placeByField: { field: 'bin_number', places: NYC_BOROUGH_CENTERS, chars: 1 },
   textOf: (get) => (saysYes(get('defects_exist')) || saysFailed(get('report_status')) ? R48_TOKENS.boilerDefect : R48_TOKENS.other),
   fixedTitleText: (get) => (saysYes(get('defects_exist')) || saysFailed(get('report_status')) ? R48_FIXED_TITLES.boilerDefect : null),
+  titleOf: inspectionTitle(INSPECTION_NOUN.boiler),
   extraRules: BOILER_RULES,
   extraWhere: "upper(defects_exist) like 'Y%' OR upper(report_status) like '%FAIL%'",
   lookbackOverride: 30, windowForwardDays: 0, cadenceMinutes: 720,
   verified: true, probation: true, schemaUnverified: true, flag: R48_FLAGS.nycBoilers,
   verifiedUrl: D(NYC, '52dp-yji6'), fieldSource: 'assumed',
   label: 'New York City open data: boiler inspections',
-  note: 'ON PROBATION, off unless HOLLER_NYC_BOILERS_ENABLED. DOB NOW: Safety Boiler. The dataset id 52dp-yji6 is [A] (catalog.data.gov "dob-now-safety-boiler" is the listing [O]; its id could not be read here): a wrong id answers 404 and the run says so. Columns [A]: tracking_number, inspection_date, defects_exist (Yes/No), report_status, bin_number. Kept: defects found or a failed report. The applicant and owner first and last name columns are never named. No street address on these rows: placed at the borough centre from the BIN (approximate), no address printed.',
+  note: 'ON PROBATION FOR GOOD (VOLUME_ONLY_SOURCES: never promote while rows sit at the borough centre), off unless HOLLER_NYC_BOILERS_ENABLED. DOB NOW: Safety Boiler. The dataset id 52dp-yji6 is [A] (catalog.data.gov "dob-now-safety-boiler" is the listing [O]; its id could not be read here): a wrong id answers 404 and the run says so. Columns [A]: tracking_number, inspection_date, defects_exist (Yes/No), report_status, bin_number. Kept: defects found or a failed report. The applicant and owner first and last name columns are never named. No street address on these rows: placed at the borough centre from the BIN (approximate), no address printed.',
 };
 
 export const NYC_ELEVATORS: SocrataDataset = {
@@ -130,6 +150,7 @@ export const NYC_ELEVATORS: SocrataDataset = {
   placeByField: { field: 'borough', places: NYC_BOROUGH_CENTERS },
   textOf: (get) => (saysYes(get('defects_exist')) ? R48_TOKENS.elevatorDefect : R48_TOKENS.other),
   fixedTitleText: (get) => (saysYes(get('defects_exist')) ? R48_FIXED_TITLES.elevatorDefect : null),
+  titleOf: inspectionTitle(INSPECTION_NOUN.elevator),
   extraRules: ELEVATOR_RULES,
   extraWhere: "upper(defects_exist) like 'Y%'",
   lookbackOverride: 30, windowForwardDays: 0, cadenceMinutes: 720,
@@ -164,8 +185,10 @@ export const NYS_SLA_PENDING: SocrataDataset = {
   label: 'New York State open data: pending liquor license applications',
   contacts: {
     verifiedUrl: D(NYS, 'f8i8-k2gm'), checkedOn: '2026-12-04', fieldStatus: 'assumed', assumedFields: ['dba', 'premises_name'],
-    // The business only: DBA first, then the premises (licensee) name, each through the licence name rule. No site, no principal.
-    orgs: [{ role: 'business', nameFields: ['dba', 'premises_name'] }],
+    // Review P2: the DBA when the row has one (the premises, or licensee, name only when there is no DBA), through the licence name rule,
+    // with the premises name compared as the row's other name (a DBA that shares a word with a person licensee gives nothing). No site,
+    // no principal.
+    orgs: [{ role: 'business', nameFields: ['dba', 'premises_name'], firstPresentOnly: true, ownerNameFields: ['premises_name'] }],
   },
   note: 'ON PROBATION, off unless HOLLER_NYS_SLA_PENDING_ENABLED. NY State Liquor Authority, Current SLA Pending Licenses (f8i8-k2gm) [O title and id]. Columns [A]: serial_number, received_date, county, license_type, dba, premises_name, zip. Kept: the five NYC counties (SoQL and keepRow) and on-premises licence types only (a bar or restaurant about to open). No principal or person column is named; the business name goes only to the private contacts table through the licence name rule. No street address is printed or stored; the row sits at its ZIP centroid, else the borough centre (approximate).',
 };

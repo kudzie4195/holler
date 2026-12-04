@@ -1,4 +1,5 @@
 import { BID_SOURCE_IDS } from './bid-sources';
+import { CONTRACT_ENDING_SOURCE_IDS } from './adapters/contracts-ending-config';
 import { t, type Lang } from '@/lib/i18n';
 
 /**
@@ -79,6 +80,11 @@ export function approxLocationNote(s: { city?: string | null; source?: string | 
   if (s && (s.subtype === 'bid' || (typeof s.source === 'string' && BID_SOURCE_IDS.includes(s.source)))) {
     const where = typeof s.city === 'string' && s.city.trim() ? s.city.trim() : t(lang, 'approx.the_city');
     return t(lang, 'approx.bid', { where });
+  }
+  // Round 48: a city service contract (contracts-ending.ts) names the city as the buyer, not a job site.
+  if (s && typeof s.source === 'string' && CONTRACT_ENDING_SOURCE_IDS.includes(s.source)) {
+    const where = typeof s.city === 'string' && s.city.trim() ? s.city.trim() : t(lang, 'approx.the_city');
+    return t(lang, 'approx.contract', { where });
   }
   // A county-level weather alert (adapters/nws.ts places it at the county centroid): the alert covers an area, not a point.
   if (s && s.source === 'nws') return t(lang, 'approx.nws');

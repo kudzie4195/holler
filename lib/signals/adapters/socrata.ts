@@ -639,7 +639,9 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
         const sector = NAICS_SECTORS[s(row, ds.naicsField).slice(0, 2)];
         if (sector) summaryBits.push(sector);
       }
-      const title = ds.occupancy && ds.subtype === 'permit'
+      const title = ds.titleOf && fixedTitle
+        ? ds.titleOf(fixedTitle, ds.city)
+        : ds.occupancy && ds.subtype === 'permit'
         ? occupancyTitle(ds.city, occupancyTypeText(printableValues(ds, ds.occupancy.typeFields, (f) => s(row, f)).values))
         : permitClass ? permitTitleFor(ds.city, permitClass.label) : buildTitle(ds, titleBits, summaryBits, address, categories, titlePrint.withheld);
 

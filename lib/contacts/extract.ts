@@ -43,6 +43,11 @@ export interface OrgSpec {
   role: 'business' | 'contractor' | 'owner';
   /** Tried in order; the first value that passes the role's name rule is used. */
   nameFields: string[];
+  /**
+   * Round 48 review: only the FIRST name column that holds a value is judged (a DBA when the row has one, else the next column): a DBA that
+   * fails the name rule gives no name rather than falling through to the legal entity. Absent: every column is tried, as before.
+   */
+  firstPresentOnly?: boolean;
   addressFields?: string[];
   cityField?: string;
   stateField?: string;
@@ -277,6 +282,7 @@ export function extractContacts(
           name = contactNameFor(o.role, raw);
         }
         if (name) break;
+        if (o.firstPresentOnly && raw.trim()) break;
       }
       if (!name) continue;
       // Redo 1, rule 6: a licence for a home-based activity names nobody (and stores no address) unless the name has a legal form.

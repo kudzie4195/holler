@@ -5,15 +5,15 @@
  * decides only whether the source is read. No switch here changes a probation set, a label or a coverage claim, so none is inlined at build.
  *
  *   HOLLER_NYC_FACADES_ENABLED            socrata-nyc-facade-filings        NYC DOB NOW facade filings (unsafe or SWARMP)
- *   HOLLER_NYC_BOILERS_ENABLED            socrata-nyc-boiler-defects    NYC DOB NOW boiler inspections with defects
+ *   HOLLER_NYC_BOILERS_ENABLED            socrata-nyc-boiler-defects        NYC DOB NOW boiler inspections with defects (volume count only)
  *   HOLLER_NYC_ELEVATORS_ENABLED          socrata-nyc-elevator-defects      NYC DOB NOW elevator filings with defects
  *   HOLLER_NYS_SLA_PENDING_ENABLED        socrata-nys-sla-pending           NY State Liquor Authority pending on-premises licences (5 boroughs)
  *   HOLLER_PG_MOMENTUM_ENABLED            arcgis-pgcounty-momentum-permits  Prince George's County DPIE permits (Momentum layer)
  *   HOLLER_ARLINGTONVA_STOPWORK_ENABLED   odata-arlingtonva-stop-work       Arlington County VA stop work orders and unsafe building notices
  *   HOLLER_ARLINGTONVA_SALES_ENABLED      odata-arlingtonva-sales           Arlington County VA property sales
  *   HOLLER_DC_SALES_ENABLED               arcgis-dc-sales                   DC property sales (ITSPE)
- *   HOLLER_CHICAGO_CONTRACTS_ENABLED      socrata-chicago-contracts-ending  Chicago city contracts ending in 30 to 180 days
- *   HOLLER_NYC_CONTRACTS_ENABLED          socrata-nyc-contracts-ending      NYC contract awards ending in 30 to 180 days
+ *   HOLLER_CHICAGO_CONTRACTS_ENABLED      contracts-chicago-ending          Chicago city contracts ending in 30 to 180 days
+ *   HOLLER_NYC_CONTRACTS_ENABLED          contracts-nyc-ending              NYC city service contracts ending in 30 to 180 days (Checkbook NYC)
  *   HOLLER_FAIRFAX_UPLOAD_ENABLED         upload-fairfax-permits            the owner's weekly Fairfax permit CSV (owner page and its source)
  *
  * No imports: config modules read these readers without loading an adapter.

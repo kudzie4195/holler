@@ -3,6 +3,8 @@ import type { ArcgisDataset } from './arcgis-datasets';
 import { buildArcgisAdapter, fieldReadWhy, layerFields } from './arcgis';
 import { SOCRATA_DATASETS } from './socrata-datasets';
 import { R48_FLAGS, r48Reader } from '@/lib/signals/r48-switches';
+import { isBuildingPermitType } from '@/lib/signals/building-permit-type';
+import { blockAddress, strictSiteAddress } from './socrata';
 import { PG_MOMENTUM_DS, PG_MOMENTUM_LAYER, PG_MOMENTUM_SOURCE, PG_SOCRATA_SOURCE } from './pgcounty-momentum-config';
 
 /**
@@ -21,12 +23,16 @@ import { PG_MOMENTUM_DS, PG_MOMENTUM_LAYER, PG_MOMENTUM_SOURCE, PG_SOCRATA_SOURC
  * "schema mismatch" naming the columns the layer has, so the first run tells the owner the real names. Candidates are [A].
  *
  * PRIVACY: an owner, applicant or agent column is never a candidate, so never asked for. A contractor column is read as a business only
- * (the shared contact rules drop a person-like name). The layer lists building permits, so the address is exact, through the shared
- * site-address rule (strictAddress: house number and street only, else nothing).
+ * (the shared contact rules drop a person-like name). Review P2: the address is exact (through the shared site-address rule: house number
+ * and street only, else nothing) ONLY for a row whose permit type is a building permit (building-permit-type.ts, the same allow-list as the
+ * Fairfax upload); any other row (grading, use and occupancy, signs, ...) is cut to its block, and its point rounded to about 100 m, before
+ * the shared parser reads it (pgRowsToBlock). A layer with no type column keeps every row at block level.
  */
 
 export const PG_ID_CANDIDATES = ['PERMIT_NUMBER', 'PERMITNUMBER', 'PERMIT_NO', 'PERMIT_ID', 'PERMIT_CASE_ID', 'CASE_NUMBER', 'RECORD_NUMBER', 'RECORD_ID'];
 export const PG_DATE_CANDIDATES = ['ISSUE_DATE', 'ISSUED_DATE', 'ISSUEDATE', 'ISSUEDDATE', 'PERMIT_ISSUANCE_DATE', 'ISSUANCE_DATE', 'DATE_ISSUED'];
+/** The type columns the building-permit rule reads (never the free description, which can name an inspection or a use). */
+export const PG_TYPE_CANDIDATES = ['PERMIT_TYPE', 'PERMITTYPE', 'PERMIT_SUBTYPE', 'PERMIT_CATEGORY', 'WORK_TYPE', 'WORKTYPE'];
 export const PG_TEXT_CANDIDATES = ['PERMIT_TYPE', 'PERMITTYPE', 'PERMIT_SUBTYPE', 'PERMIT_CATEGORY', 'WORK_TYPE', 'WORKTYPE', 'WORK_DESCRIPTION', 'DESCRIPTION', 'CASE_NAME', 'USE_TYPE'];
 export const PG_ADDRESS_CANDIDATES = ['ADDRESS', 'FULL_ADDRESS', 'SITE_ADDRESS', 'STREET_ADDRESS', 'PROPERTY_ADDRESS'];
 export const PG_STATUS_CANDIDATES = ['STATUS', 'PERMIT_STATUS'];
@@ -40,7 +46,7 @@ export const PG_MOMENTUM_BASE: ArcgisDataset = {
   countyAnchor: PG_MOMENTUM_DS.countyAnchor,
   kind: 'permit', subtype: 'permit', idField: PG_ID_CANDIDATES[0], dateField: PG_DATE_CANDIDATES[0], dateType: 'date',
   titleFields: [PG_TEXT_CANDIDATES[0]], textFields: [PG_TEXT_CANDIDATES[0]], summaryFields: [PG_TEXT_CANDIDATES[0]], addressFields: [PG_ADDRESS_CANDIDATES[0]],
-  windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true, strictAddress: true,
+  windowForwardDays: 0, cadenceMinutes: 720, verified: true, probation: true, schemaUnverified: true,
   verifiedUrl: `${PG_MOMENTUM_LAYER}?f=json`, checkedOn: '2026-12-04', fieldSource: 'assumed',
   label: "Prince George's County open data: building permits",
   note: 'ON PROBATION, off unless HOLLER_PG_MOMENTUM_ENABLED. Columns picked at run time from the layer field list (pgcounty-momentum.ts).',
@@ -57,7 +63,7 @@ export function pickPresent(names: Iterable<string>, candidates: readonly string
  * The config for this run from the layer's field list (names and, when known, types), or the problem in words. The date column must be
  * an ArcGIS date type when the types are known.
  */
-export function resolvePgMomentum(fields: { names: ReadonlySet<string>; types?: ReadonlyMap<string, string> }): { ds: ArcgisDataset } | { problem: string } {
+export function resolvePgMomentum(fields: { names: ReadonlySet<string>; types?: ReadonlyMap<string, string> }): { ds: ArcgisDataset; typeFields: string[] } | { problem: string } {
   const names = [...fields.names];
   const id = pickPresent(names, PG_ID_CANDIDATES)[0];
   const dates = pickPresent(names, PG_DATE_CANDIDATES).filter((n) => !fields.types || /esriFieldTypeDate/.test(fields.types.get(n) ?? ''));
@@ -71,6 +77,7 @@ export function resolvePgMomentum(fields: { names: ReadonlySet<string>; types?: 
   const contractor = pickPresent(names, PG_CONTRACTOR_CANDIDATES);
   const zip = pickPresent(names, PG_ZIP_CANDIDATES)[0];
   return {
+    typeFields: pickPresent(names, PG_TYPE_CANDIDATES),
     ds: {
       ...PG_MOMENTUM_BASE,
       idField: id, dateField: date, dateType,
@@ -84,6 +91,29 @@ export function resolvePgMomentum(fields: { names: ReadonlySet<string>; types?: 
         : {}),
     },
   };
+}
+
+const round3 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
+
+/**
+ * Review P2: the query answer with every row that is NOT a building permit cut to block level (address and point) before the shared
+ * parser reads it. A building permit keeps its street address through the shared site-address rule. Pure.
+ */
+export function pgRowsToBlock(body: unknown, addressFields: readonly string[], typeFields: readonly string[]): unknown {
+  if (!body || typeof body !== 'object' || !Array.isArray((body as { features?: unknown }).features)) return body;
+  const features = (body as { features: unknown[] }).features.map((f) => {
+    if (!f || typeof f !== 'object') return f;
+    const feat = f as { attributes?: Record<string, unknown>; geometry?: { x?: unknown; y?: unknown } | null };
+    const a = { ...(feat.attributes ?? {}) };
+    const building = typeFields.length > 0 && isBuildingPermitType(typeFields.map((k) => (typeof a[k] === 'string' ? a[k] : '')).join(' / '));
+    for (const k of addressFields) {
+      const raw = typeof a[k] === 'string' ? (a[k] as string) : '';
+      a[k] = building ? strictSiteAddress(raw) : blockAddress(strictSiteAddress(raw));
+    }
+    const geometry = !building && feat.geometry && typeof feat.geometry === 'object' ? { ...feat.geometry, x: round3(feat.geometry.x), y: round3(feat.geometry.y) } : feat.geometry;
+    return { ...feat, attributes: a, ...(geometry !== undefined ? { geometry } : {}) };
+  });
+  return { ...(body as object), features };
 }
 
 /** True while the old Socrata set is switched off (never both: one permit would make two cards). */
@@ -118,7 +148,21 @@ export function buildPgMomentumAdapter(): Adapter {
           ctx.log(`error: schema mismatch: ${r.problem}; columns in the layer: ${have || 'none'} (${PG_MOMENTUM_SOURCE}: from the layer's field list; no query sent)`);
           return [];
         }
-        return await buildArcgisAdapter(r.ds).fetch(ctx);
+        // The shared ArcGIS adapter makes the requests; its main query answer passes through pgRowsToBlock first.
+        const addressFields = r.ds.addressFields ?? [];
+        const wrapped: typeof fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+          const res = await ctx.fetch(input, init);
+          const url = String(input);
+          if (!res.ok || !url.startsWith(`${PG_MOMENTUM_LAYER}/query?`)) return res;
+          let body: unknown;
+          try {
+            body = JSON.parse(await res.text());
+          } catch {
+            return new Response('', { status: res.status, headers: res.headers });
+          }
+          return new Response(JSON.stringify(pgRowsToBlock(body, addressFields, r.typeFields)), { status: res.status, headers: { 'Content-Type': 'application/json' } });
+        }) as typeof fetch;
+        return await buildArcgisAdapter(r.ds).fetch({ ...ctx, fetch: wrapped });
       } catch (e) {
         ctx.log(`error: ${PG_MOMENTUM_SOURCE}: ${e instanceof Error ? e.message : String(e)}`);
         return [];

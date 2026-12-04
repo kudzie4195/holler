@@ -141,12 +141,12 @@ export const SOURCE_META: Record<string, SourceMeta> = {
   "socrata-nyc-elevator-defects": { id: "socrata-nyc-elevator-defects", label: "New York City open data: elevator inspections", sourceUrl: "https://data.cityofnewyork.us/d/e5aq-a4j2" },
   "socrata-nys-sla-pending": { id: "socrata-nys-sla-pending", label: "New York State open data: pending liquor license applications", sourceUrl: "https://data.ny.gov/d/f8i8-k2gm" },
   "arcgis-dc-sales": { id: "arcgis-dc-sales", label: "Washington open data: property sales", sourceUrl: "https://opendata.dc.gov/datasets/integrated-tax-system-public-extract" },
-  "odata-arlingtonva-stop-work": { id: "odata-arlingtonva-stop-work", label: "Arlington County, VA open data: stop work orders and unsafe building notices", sourceUrl: "https://datahub-v2.arlingtonva.us/api/Permit/StopWorkOrder" },
-  "odata-arlingtonva-sales": { id: "odata-arlingtonva-sales", label: "Arlington County, VA open data: property sales", sourceUrl: "https://datahub-v2.arlingtonva.us/api/RealEstate/SalesHistory" },
+  "odata-arlingtonva-stop-work": { id: "odata-arlingtonva-stop-work", label: "Arlington County, VA open data: stop work orders and unsafe building notices", sourceUrl: "https://data.arlingtonva.us/" },
+  "odata-arlingtonva-sales": { id: "odata-arlingtonva-sales", label: "Arlington County, VA open data: property sales", sourceUrl: "https://data.arlingtonva.us/" },
   "arcgis-pgcounty-momentum-permits": { id: "arcgis-pgcounty-momentum-permits", label: "Prince George's County open data: building permits", sourceUrl: "https://gisdata.pgplanning.org/arcgis/rest/services/Applications/Momentum_DPIE/MapServer/0" },
   "contracts-chicago-ending": { id: "contracts-chicago-ending", label: "Chicago open data: city contracts ending soon", sourceUrl: "https://data.cityofchicago.org/d/rsxa-ify5" },
   "contracts-nyc-ending": { id: "contracts-nyc-ending", label: "Checkbook NYC: city contracts ending soon", sourceUrl: "https://www.checkbooknyc.com/" },
-  "upload-fairfax-permits": { id: "upload-fairfax-permits", label: "Fairfax County permit portal: weekly permit export (owner upload)", sourceUrl: "https://plus.fairfaxcounty.gov/CitizenAccess/" },
+  "upload-fairfax-permits": { id: "upload-fairfax-permits", label: "Fairfax County permit portal: weekly permit export", sourceUrl: "https://plus.fairfaxcounty.gov/CitizenAccess/" },
 };
 
 /** Source ids in SOURCE_META that are not adapters (Holler's own records). */

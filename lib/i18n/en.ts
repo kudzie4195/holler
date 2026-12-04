@@ -68,6 +68,7 @@ export const en = {
 
   // ---- places without a map point ----
   'approx.bid': 'Buyer in {where}. A bid names the buyer, not a job site, so no distance is shown.',
+  'approx.contract': 'City contract in {where}. A contract names the city as the buyer, not a job site, so no distance is shown.',
   'approx.the_city': 'the city',
   'approx.the_county': 'the county',
   'approx.nws': 'This alert covers a county or zone, not a point, so no distance is shown.',
@@ -945,7 +946,7 @@ export const en = {
   'srcl.type.stop_work': 'stop work orders and unsafe building notices',
   'srcl.type.contracts_ending': 'city contracts ending soon',
   'srcl.fixed.contracts-nyc-ending': 'Checkbook NYC: city contracts ending soon',
-  'srcl.fixed.upload-fairfax-permits': 'Fairfax County permit portal: weekly permit export (owner upload)',
+  'srcl.fixed.upload-fairfax-permits': 'Fairfax County permit portal: weekly permit export',
   // Round 45: the attribution the Arlington County Open Data Public Use Notice requires, word for word, next to every Arlington record.
   'srcl.attr.arlingtonva': 'Arlington County Data API was used for this purpose, but it is not endorsed or certified by Arlington County.',
   'srcl.fixed.html-houston-permits': 'City of Houston: weekly permit activity report',
@@ -1037,6 +1038,10 @@ export const en = {
   'title.violation': 'Code violation in {city}: {text}',
   // Round 48: "Work coming" (lib/signals/adapters/contracts-ending.ts contractTitle). The trade is Holler's own trade label.
   'title.contract_ending': 'City contract ending in {city}: {trade}',
+  // Round 48 review: NYC facade, boiler and elevator filings are inspection reports, not code violations (r48-socrata-datasets.ts).
+  'title.insp_facade': 'Façade inspection in {city}: {text}',
+  'title.insp_boiler': 'Boiler inspection in {city}: {text}',
+  'title.insp_elevator': 'Elevator inspection in {city}: {text}',
   // Round 20 SALES (lib/signals/adapters/sales.ts): a recorded sale. Never a name, never "new owner".
   'title.sale_home': 'Home sold in {place}',
   'title.sale_condo': 'Condo sold in {place}',
@@ -1062,10 +1067,9 @@ export const en = {
   'tfix.food_establishment': 'food establishment',
   'tfix.your_area': 'your area',
   // Round 48 fixed title words (r48-socrata-datasets.ts R48_FIXED_TITLES, odata-arlingtonva-more.ts STOPWORK_TITLES).
-  'tfix.unsafe_facade': 'unsafe facade',
-  'tfix.facade_repairs': 'facade repairs required',
-  'tfix.boiler_defects': 'boiler defects found',
-  'tfix.elevator_defects': 'elevator defects found',
+  'tfix.insp_unsafe': 'unsafe',
+  'tfix.insp_repairs': 'repairs needed',
+  'tfix.insp_defects': 'defects found',
   'tfix.sla_pending': 'on-premises liquor license pending',
   'tfix.stop_work': 'stop work order',
   'tfix.unsafe_building': 'unsafe building notice',

@@ -3,6 +3,7 @@ import type { SocrataDataset } from './adapters/socrata-datasets';
 import { blockAddress, parseSocrataReport, strictSiteAddress } from './adapters/socrata';
 import { parseCsv, CELL_MAX } from './manual-bids/csv';
 import { FAIRFAX_MAX_CHARS, FAIRFAX_MAX_ROWS } from './fairfax-upload-text';
+import { isBuildingPermitType } from './building-permit-type';
 
 /**
  * Round 48: the owner's weekly Fairfax County permit CSV (HOLLER_FAIRFAX_UPLOAD_ENABLED). Fairfax's permit map service now needs a token, so
@@ -71,16 +72,55 @@ const CONTRACTOR = { verifiedUrl: FAIRFAX_PORTAL, checkedOn: '2026-12-04', field
 export const FAIRFAX_BUILDING: SocrataDataset = { ...BASE, id: FAIRFAX_SOURCE, contacts: { ...CONTRACTOR, site: { addressFields: ['address'] } } };
 export const FAIRFAX_OTHER: SocrataDataset = { ...BASE, id: FAIRFAX_SOURCE, strictAddress: false, contacts: CONTRACTOR };
 
-/** A building permit (exact address allowed): the record type names a building trade permit and not a land, zoning or right-of-way one. */
+/**
+ * A building permit (exact address allowed). Review P1: an ALLOW-list (building-permit-type.ts): the record type must name building or trade
+ * work and nothing on the refusal list (complaint, violation, inspection, use, occupancy, lodging, health, alcohol, noise ...). Every other
+ * record type is kept at block level only.
+ */
 export function isFairfaxBuilding(recordType: string): boolean {
-  const t = recordType.toLowerCase();
-  if (/zoning|grading|land disturb|site plan|right.of.way|\brow\b|sign\b|tree|fence|rental|inspection request/.test(t)) return false;
-  return /building|residential|commercial|alteration|addition|mechanical|electrical|plumbing|\bgas\b|fire protection|demolition|roof|deck|pool/.test(t);
+  return isBuildingPermitType(recordType);
+}
+
+/** Review P2: a cell a spreadsheet would run as a formula (CSV injection) loses its leading = + - @ (and the spaces between them). */
+export function defuseCell(v: string): string {
+  return v.replace(/^[\s=+\-@]+/, '').trim();
+}
+/** A permit number that starts like a formula is refused, not changed (it would be a different permit). */
+const FORMULA_START = /^[=+\-@]/;
+
+/**
+ * Review P2: true when the file's quoting is broken, which parseCsv would read silently wrong (every later line swallowed into one cell):
+ * a quoted cell still open at the end of the file, or a closing quote followed by anything but a comma or a line end.
+ */
+export function hasBadQuotes(text: string): boolean {
+  let quoted = false;
+  let field = 0; // characters in the current field (a quote opens a field only as its first character)
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') i++;
+        else {
+          quoted = false;
+          const next = text[i + 1];
+          if (next !== undefined && next !== ',' && next !== '\n' && next !== '\r') return true;
+        }
+      }
+      continue;
+    }
+    if (c === '"' && field === 0) quoted = true;
+    else if (c === ',' || c === '\n' || c === '\r') {
+      field = 0;
+      continue;
+    }
+    field += 1;
+  }
+  return quoted;
 }
 
 export type FairfaxResult =
-  | { ok: true; items: SignalInput[]; rows: number; kept: number; duplicates: number; noTrade: number; unreadable: number; building: number }
-  | { ok: false; error: 'empty' | 'too_big' | 'too_many_rows' | 'not_csv' | 'missing_columns'; missing?: string[] };
+  | { ok: true; items: SignalInput[]; rows: number; kept: number; duplicates: number; noTrade: number; unreadable: number; building: number; /** Rows refused because the permit number starts with = + - or @. Counted in unreadable too. */ formulaIds: number }
+  | { ok: false; error: 'empty' | 'too_big' | 'too_many_rows' | 'not_csv' | 'bad_quotes' | 'missing_columns'; missing?: string[] };
 
 /** The address cell without a trailing ", CITY VA 22030" (the ZIP is kept apart when the file has no ZIP column). */
 export function splitFairfaxAddress(raw: string): { street: string; zip: string } {
@@ -92,6 +132,7 @@ export function splitFairfaxAddress(raw: string): { street: string; zip: string 
 export function parseFairfaxCsv(text: string): FairfaxResult {
   if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'empty' };
   if (text.length > FAIRFAX_MAX_CHARS) return { ok: false, error: 'too_big' };
+  if (hasBadQuotes(text.replace(/^\uFEFF/, ''))) return { ok: false, error: 'bad_quotes' };
   const table = parseCsv(text);
   if (table.length < 2 || table[0].length < 3) return { ok: false, error: 'not_csv' };
   const { cols, missing } = mapFairfaxHeader(table[0]);
@@ -101,13 +142,20 @@ export function parseFairfaxCsv(text: string): FairfaxResult {
   }
   const body = table.slice(1);
   if (body.length > FAIRFAX_MAX_ROWS) return { ok: false, error: 'too_many_rows' };
-  const cell = (r: string[], f: FairfaxField) => (cols[f] === undefined ? '' : (r[cols[f] as number] ?? '').slice(0, CELL_MAX).trim());
+  const cell = (r: string[], f: FairfaxField) => (cols[f] === undefined ? '' : defuseCell((r[cols[f] as number] ?? '').slice(0, CELL_MAX)));
   const seen = new Set<string>();
   let duplicates = 0;
   const building: Record<string, string>[] = [];
   const other: Record<string, string>[] = [];
+  let formulaIds = 0;
   for (const r of body) {
-    const id = cell(r, 'permit_number');
+    const rawId = cols.permit_number === undefined ? '' : (r[cols.permit_number] ?? '').trim();
+    if (FORMULA_START.test(rawId)) {
+      formulaIds += 1;
+      continue;
+    }
+    // Review P2: one permit, one record, whatever the case of its number ("BLD-1" and "bld-1").
+    const id = cell(r, 'permit_number').toUpperCase();
     if (id && seen.has(id)) {
       duplicates += 1;
       continue;
@@ -133,6 +181,7 @@ export function parseFairfaxCsv(text: string): FairfaxResult {
     kept: items.length,
     duplicates,
     unreadable: body.length - duplicates - readable,
+    formulaIds,
     noTrade: readable - items.length,
     building: a.items.length,
   };
