@@ -43,3 +43,14 @@ export function sourceLabelLang(sourceId: string, lang: Lang): string | null {
   if (!meta) return null;
   return lang === 'en' ? meta.label : sourceLabelFromDict(sourceId, lang);
 }
+
+/**
+ * Round 49: the two parts of an "<Place> open data: <type>" label, for the "What Holler reads here" lists (lib/showcase): the place as the
+ * label writes it and the dictionary key of the record type. Null when the label is not of that shape or its type has no key (the caller
+ * then shows the label as it is). A new source whose type is added to TYPE_KEY above is named the same way with no other change.
+ */
+export function sourceLabelParts(sourceId: string): { place: string; typeKey: DictKey } | null {
+  const meta = getSourceMeta(sourceId);
+  const m = meta ? /^(.+) open data: (.+)$/.exec(meta.label) : null;
+  return m && TYPE_KEY[m[2]] ? { place: m[1], typeKey: TYPE_KEY[m[2]] } : null;
+}

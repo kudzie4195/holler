@@ -105,6 +105,11 @@ export interface HealthReport {
   probation?: ProbationHealthBlock | null;
   /** Round 46: id to recorded quiet reason (HealthAdapter.knownQuiet), so the "never returned a row" line can say why. Empty when off. */
   knownQuiet?: Record<string, string>;
+  /**
+   * Round 49 (lib/site-feedback/service.ts loadFeedbackLine): "Feedback: N new (top missing trade: X)". Attached by the route only while
+   * HOLLER_FEEDBACK_WIDGET is on; absent otherwise, and the email is then exactly what it was. Printed last in "Last 24 hours".
+   */
+  feedbackLine?: string | null;
 }
 
 const MIN = 60_000;
@@ -531,6 +536,7 @@ export function renderHealthEmail(report: HealthReport, maxLines = 25): { subjec
       `New signups: ${n(c.newSignups24h)}`,
       `Active subscribers: ${n(c.activeSubscribers)} (in free trial: ${n(c.trialing)})`,
       `Users emailed: ${n(c.usersEmailed24h)}`,
+      ...(report.feedbackLine ? [report.feedbackLine] : []),
     ],
   });
 

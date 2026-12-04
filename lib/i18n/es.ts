@@ -5,6 +5,7 @@ import { ES_ALERTS } from './es-alerts';
 import { ES_COVERAGE } from './es-coverage';
 import { ES_ACT } from './es-act';
 import { ES_REQUESTS } from './es-requests';
+import { ES_SHOWCASE } from './es-showcase';
 
 /**
  * Latin American business Spanish: "usted", short sentences, plain words. The brand name stays "Holler". Wording rules are in
@@ -1476,4 +1477,6 @@ export const es: Record<DictKey, string> = {
   ...ES_COVERAGE,
   ...ES_ACT,
   ...ES_REQUESTS,
+  // Ronda 49: "Lo que Holler lee aquí" y el formulario de comentarios (lib/i18n/es-showcase.ts).
+  ...ES_SHOWCASE,
 };

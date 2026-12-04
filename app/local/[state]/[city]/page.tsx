@@ -25,6 +25,10 @@ import { coverageMapEnabled } from '@/lib/coverage/switch';
 import { RequestCta, withBefore } from '@/components/request-cta';
 import { lookupPlaceByName } from '@/lib/geo';
 import { requestsV2Enabled } from '@/lib/requests/v2-switch';
+import { CompactShowcase } from '@/components/showcase/showcase-blocks';
+import { loadShowcaseData } from '@/lib/showcase/load';
+import { sourcesShowcaseEnabled } from '@/lib/showcase/switch';
+import { marketAt } from '@/lib/showcase/view';
 
 // SPEC asks for `export const revalidate = 21600`. That segment option is removed when
 // cacheComponents is on (see next.config.ts), so the same 6 h lifetime is set with cacheLife in
@@ -87,6 +91,10 @@ export default async function CityPage({ params }: Props) {
   const nearby = nearbyCities(city.slug, 6);
   const { ctaHref, ctaLabel } = offer;
   const tradesNote = <p className="mt-2 text-muted">{t('en', 'city.trades.note', { city: city.name })}</p>;
+  // Round 49 (HOLLER_SOURCES_SHOWCASE): what Holler reads in this city's launch market. Off, or outside the four markets: nothing is read
+  // and nothing is rendered (a null child), so the page is what it was.
+  const market = sourcesShowcaseEnabled() ? marketAt(city.lat, city.lon, city.state) : null;
+  const showcase = market ? await loadShowcaseData() : null;
 
   const visible = SECTIONS.filter((s) => (data.sections[s.id]?.length ?? 0) > 0);
   const listItems = visible
@@ -222,6 +230,8 @@ export default async function CityPage({ params }: Props) {
             ))}
           </Ledger>
         </section>)}
+
+        {market && showcase ? <CompactShowcase market={market} lang="en" headingId="what-we-read" data={showcase} /> : null}
 
         <section aria-labelledby="faq">
           <H2 id="faq">Questions about {place}</H2>

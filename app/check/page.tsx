@@ -34,6 +34,10 @@ import { coverageNotice } from '@/lib/check/coverage-notice';
 import { CoverageMapLink } from '@/components/coverage/coverage-link';
 import { coverageMapEnabled } from '@/lib/coverage/switch';
 import { loadSourceStateSnapshot } from '@/lib/signals/source-state-snapshot';
+import { CompactShowcase } from '@/components/showcase/showcase-blocks';
+import { loadShowcaseData } from '@/lib/showcase/load';
+import { sourcesShowcaseEnabled } from '@/lib/showcase/switch';
+import { marketAt } from '@/lib/showcase/view';
 import { lookupZip, nearestCity } from '@/lib/geo';
 import { ES_PAIRS, pairAlternates } from '@/lib/i18n/seo';
 import { socialMeta } from '@/lib/seo/social';
@@ -245,10 +249,14 @@ async function Check({ searchParams }: { searchParams: PageProps<'/check'>['sear
   const ctx = await eventContext().catch(() => null);
   if (ctx) after(() => trackVisitorStep('area_check', ctx, areaCheckPath(coverageState)));
 
-  const [data, snapshot] = await Promise.all([
+  // Round 49 (HOLLER_SOURCES_SHOWCASE): "What we read in <market>" under the answer for a ZIP in a launch market. Off, or outside the
+  // four markets: nothing is read and nothing is rendered.
+  const market = sourcesShowcaseEnabled() ? marketAt(place.lat, place.lon, place.state) : null;
+  const [data, snapshot, showcase] = await Promise.all([
     loadCheck(scope.cellLat, scope.cellLon, scope.state, params.trade),
     // Source states (lib/signals/source-state.ts): when a source covering this ZIP and trade is behind, the results say so.
     loadSourceStateSnapshot().catch(() => null),
+    market ? loadShowcaseData() : Promise.resolve(null),
   ]);
   const coverage = coverageNotice({ lat: place.lat, lon: place.lon, radiusMi: CHECK_RADIUS_MI, trades: expandTradeIds([params.trade]), states: snapshot?.states, now });
   // No trim here: holler_signals_near already applied the distance test in SQL before its row limit (see lib/check/load.ts).
@@ -269,6 +277,11 @@ async function Check({ searchParams }: { searchParams: PageProps<'/check'>['sear
       </FormBand>
       {waitlist}
       <CheckResults {...common} {...gate} verdict={verdict} season={season} emailedTotal={totals?.count ?? null} mode={data.ok ? 'results' : 'unreadable'} items={member} checkedAt={data.checkedAt} coverage={coverage?.line ?? null} coverageKnown={snapshot !== null} />
+      {market && showcase ? (
+        <div className="mt-12">
+          <CompactShowcase market={market} lang={'en'} headingId="what-we-read" data={showcase} />
+        </div>
+      ) : null}
     </>
   );
 }

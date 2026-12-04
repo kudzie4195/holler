@@ -10,6 +10,7 @@ import { EN_ALERTS } from './en-alerts';
 import { EN_COVERAGE } from './en-coverage';
 import { EN_ACT } from './en-act';
 import { EN_REQUESTS } from './en-requests';
+import { EN_SHOWCASE } from './en-showcase';
 
 export const en = {
   // ---- language names (shown in the Settings picker, always in their own language) ----
@@ -1523,6 +1524,8 @@ export const en = {
   ...EN_ACT,
   // Round 47: the request portal v2 (lib/i18n/en-requests.ts).
   ...EN_REQUESTS,
+  // Round 49: "What Holler reads here" and the site feedback form (lib/i18n/en-showcase.ts).
+  ...EN_SHOWCASE,
 } as const;
 
 export type DictKey = keyof typeof en;

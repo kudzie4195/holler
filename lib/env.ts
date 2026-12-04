@@ -89,6 +89,9 @@ export const ENV_KEYS = [
   'HOLLER_REQUEST_INVITES',
   'HOLLER_OPTOUT_SECRET',
   'HOLLER_RETIRED_FEEDS_ENABLED',
+  // Round 49 (r49 block): the source showcase and the site feedback form.
+  'HOLLER_SOURCES_SHOWCASE',
+  'HOLLER_FEEDBACK_WIDGET',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -242,6 +245,11 @@ export const env: Record<EnvKey, string | undefined> = {
   // Round 46 (lib/signals/retired-sources.ts): skip the probation feeds whose upstream is gone and give quiet feeds their recorded reason
   // in the health email. Server only; read at call time.
   HOLLER_RETIRED_FEEDS_ENABLED: process.env.HOLLER_RETIRED_FEEDS_ENABLED,
+  // Round 49 (r49 block). HOLLER_SOURCES_SHOWCASE (lib/showcase/switch.ts): "What Holler reads here" on /coverage, the launch-market city
+  // pages and /check. HOLLER_FEEDBACK_WIDGET (lib/site-feedback/switch.ts): the Feedback button, /feedback, the owner view, the health line
+  // (needs migration 0048). Each off unless 1, true, on or yes. Server only; read at render (prerendered pages at the next deployment).
+  HOLLER_SOURCES_SHOWCASE: process.env.HOLLER_SOURCES_SHOWCASE,
+  HOLLER_FEEDBACK_WIDGET: process.env.HOLLER_FEEDBACK_WIDGET,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {
