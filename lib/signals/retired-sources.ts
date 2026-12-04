@@ -30,12 +30,13 @@ export interface SourceReason {
 
 export const RETIRED_SOURCES: Readonly<Record<string, SourceReason>> = {
   'arcgis-houston-311': {
-    reason: 'the layer answers ArcGIS error 404 on every run since it was first tracked (93 runs, 2026-11-23 to 2026-12-04)',
+    // Review P2-3: the reason text of a failed field read only exists since round 37 (2026-11-30), so the earlier failures carry none.
+    reason: 'failed on all 93 runs (2026-11-23 to 2026-12-04); the 32 since Nov 30 returned ArcGIS 404',
     checkedOn: '2026-12-04',
     revive: 'probe .../311/D365_SR311_PROD/MapServer?f=json; if layer 1 (SR311_OPEN) or 2 (SR311_CLOSED) answers, point HOUSTON_311 at it in coverage-datasets.ts and remove this entry',
   },
   'arcgis-phoenix-permits': {
-    reason: 'the layer answers, but its newest record is 2022-06-29 (every run since 2026-11-30): the permit points stopped in 2022',
+    reason: 'every run since 2026-11-30 that read the layer found its newest record is 2022-06-29 (2 runs got HTTP 503): the permit points stopped in 2022',
     checkedOn: '2026-12-04',
     revive: 'find a current City of Phoenix permit layer on mapportal.phoenix.gov or phoenixopendata.com and replace PHOENIX_PERMITS',
   },

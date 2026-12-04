@@ -9,7 +9,9 @@ import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
 import { buildSocrataAdapter, buildSocrataQuery, newestSocrataRecord, parseSocrata, socrataSelectColumns } from '@/lib/signals/adapters/socrata';
 import { buildArcgisQuery, parseArcgis } from '@/lib/signals/adapters/arcgis';
 import { COVERAGE_VALUE_FIELDS } from '@/lib/signals/adapters/coverage-datasets';
-import { TX_SALES_ORG_TYPE, tabcKeep, txSalesKeep } from '@/lib/signals/adapters/next-datasets';
+import { TABC_APPLICANT_COLUMNS, TABC_NAME_RULE, TX_SALES_ORG_TYPE, tabcKeep, txSalesKeep } from '@/lib/signals/adapters/next-datasets';
+import { DALLAS_ISSUED_DAYS, dallasIssuedWhere } from '@/lib/signals/adapters/socrata-datasets';
+import { cleanBusinessName } from '@/lib/contacts/trade-name';
 import { quietNote } from '@/lib/signals/newest-record';
 import { isLiveRunNote, isProbationNote, isRunNote, notePrefixFor, RUN_NOTE_PREFIX } from '@/lib/signals/probation-note';
 import { KNOWN_QUIET_SOURCES, RETIRED_ENV_KEY, RETIRED_SOURCES, knownQuietReason, retiredFeedsEnabled, retiredReason } from '@/lib/signals/retired-sources';
@@ -64,11 +66,16 @@ describe('schema drift: the requested columns are in the portal lists the email 
       const sel = socrataSelectColumns(d);
       for (const c of sel) expect(TABC_HAS, `${id} asks for ${c}`).toContain(c);
       expect(d.dateField).toBe('submission_date');
-      expect(sel).not.toContain('owner');
+      for (const c of TABC_APPLICANT_COLUMNS) expect(sel, `${id} asks for ${c}`).not.toContain(c);
       expect(sel).not.toContain('ownership_type');
       expect(sel).not.toContain('received_date');
-      expect(sel).not.toContain('phone');
-      expect(buildSocrataQuery(d, NOW).get('$where')).toMatch(/^submission_date > '/);
+      expect(sel).not.toContain('address_2');
+      expect(sel).not.toContain('proposed_loc_line_2');
+      expect(d.zipField).toBe('proposed_zip');
+      const where = buildSocrataQuery(d, NOW).get('$where')!;
+      expect(where).toMatch(/^submission_date > '/);
+      expect(where).toMatch(/upper\(proposed_county\) in \(/);
+      expect(where).not.toMatch(/(?<![A-Za-z_])(?:county|city|zip|address|owner|phone)(?![A-Za-z_0-9])/);
       expect(d.probation).toBe(true);
     }
     expect(tabcKeep((f) => (f === 'trade_name' ? 'LONE STAR CANTINA LLC' : ''))).toBe(true);
@@ -77,11 +84,86 @@ describe('schema drift: the requested columns are in the portal lists the email 
 
   it('TABC through the parser: a person trade name drops the row before anything is built; the owner is never stored', () => {
     const t = sd('socrata-tabc-dallas-business');
-    const r = (o: Record<string, string>) => ({ application_id: 'A1', submission_date: '2026-11-30T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'LONE STAR CANTINA LLC', address: '400 ELM ST', city: 'DALLAS', zip: '75201', county: 'DALLAS', owner: 'Zelda Quixmore', ...o });
+    const r = (o: Record<string, string>) => ({ application_id: 'A1', submission_date: '2026-11-30T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'LONE STAR CANTINA LLC', proposed_loc_line_1: '400 ELM ST', proposed_city: 'DALLAS', proposed_zip: '75201', proposed_county: 'DALLAS', owner: 'Zelda Quixmore', ...o });
     const items = parseSocrata([r({}), r({ application_id: 'A2', trade_name: 'Zelda Quixmore' })], t);
     expect(items.map((s) => s.externalId)).toEqual(['A1']);
     expect(items[0].occurredAt.slice(0, 10)).toBe('2026-11-30');
     expect(JSON.stringify(items)).not.toMatch(PERSON);
+  });
+
+  it('TABC (review P1-1): a mailing address that differs from the proposed one: only the proposed location is stored, at block level', () => {
+    const t = sd('socrata-tabc-dallas-business');
+    const row = {
+      application_id: 'A7', submission_date: '2026-11-30T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'LONE STAR CANTINA LLC',
+      proposed_loc_line_1: '2418 N HENDERSON AVE', proposed_loc_line_2: 'STE 110', proposed_city: 'DALLAS', proposed_zip: '75206', proposed_county: 'DALLAS',
+      address: '9 QUIET HOLLOW LN', address_2: 'APT 4', city: 'PLANO', zip: '75093', county: 'COLLIN', phone: '214-555-0142', owner: 'Zelda Quixmore',
+    };
+    const [s] = parseSocrata([row], t);
+    expect(s.summary).toBe('Mixed Beverage Permit | 2400 block of N HENDERSON AVE');
+    const site = s.contacts?.find((c) => c.role === 'site');
+    expect(site?.address).toBe('2400 block of N HENDERSON AVE');
+    expect(site?.zip).toBe('75206');
+    expect(site?.city).toBe('DALLAS');
+    const all = JSON.stringify(s);
+    for (const v of ['2418', 'STE 110', 'QUIET HOLLOW', 'APT 4', 'PLANO', '75093', 'COLLIN', '214-555-0142', 'Zelda', 'Quixmore']) expect(all, v).not.toContain(v);
+  });
+
+  it('TABC (review P1-1): the request never names a mailing column, in $select or $where', async () => {
+    for (const id of ['socrata-tabc-dallas-business', 'socrata-tabc-houston-business']) {
+      const urls: string[] = [];
+      const c: AdapterContext = { since: NOW, now: NOW, env: {}, log: () => undefined, fetch: (async (u: unknown) => (urls.push(String(u)), Response.json([]))) as typeof fetch };
+      await buildSocrataAdapter(sd(id)).fetch(c);
+      const q = new URL(urls[0]).searchParams;
+      const sel = q.get('$select')!.split(',');
+      for (const col of TABC_APPLICANT_COLUMNS) expect(sel, `${id} $select names ${col}`).not.toContain(col);
+      const where = q.get('$where')!;
+      for (const col of TABC_APPLICANT_COLUMNS) expect(new RegExp(`(?<![A-Za-z_])${col}(?![A-Za-z_0-9])`).test(where), `${id} $where names ${col}`).toBe(false);
+      expect(where).toContain('upper(proposed_county)');
+    }
+  });
+
+  it('TABC (review P2-4): the keep rule and the stored-name rule are the same rule', () => {
+    expect(TABC_NAME_RULE.storefront).toBe(true);
+    const t = sd('socrata-tabc-dallas-business');
+    for (const name of ['LONE STAR CANTINA LLC', 'Okonkwo Lounge LLC', 'Garcia Restaurant LLC', "Joe's Bar & Grill", 'TACO BELL', 'Zelda Quixmore', 'BAYOU GRILL']) {
+      const kept = tabcKeep((f) => (f === 'trade_name' ? name : ''));
+      expect(kept, name).toBe(cleanBusinessName(name, TABC_NAME_RULE) !== null);
+      const items = parseSocrata([{ application_id: 'N1', submission_date: '2026-11-30T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: name, proposed_loc_line_1: '400 ELM ST', proposed_city: 'DALLAS', proposed_zip: '75201' }], t);
+      expect(items.length, name).toBe(kept ? 1 : 0);
+      if (kept) expect(items[0].contacts?.some((c) => c.role === 'business' && c.name), `${name}: kept, so its name is stored`).toBe(true);
+    }
+  });
+
+  it('TABC (review P2-2): a quiet run whose newest value is not a date says "date column type unconfirmed"', async () => {
+    const t = sd('socrata-tabc-dallas-business');
+    expect(t.dateTypeUnconfirmed).toBe(true);
+    for (const newest of [[{ submission_date: '11/30/2026' }], 'down'] as const) {
+      const logs: string[] = [];
+      const f = (async (u: unknown) => {
+        const q = new URL(String(u)).searchParams;
+        if (q.get('$limit') === '1') return newest === 'down' ? new Response('x', { status: 500 }) : Response.json(newest);
+        return Response.json([]);
+      }) as typeof fetch;
+      await buildSocrataAdapter(t).fetch({ since: NOW, now: NOW, env: {}, log: (m) => logs.push(m), fetch: f });
+      expect(logs, JSON.stringify(newest)).toEqual(['probation note: socrata-tabc-dallas-business: no rows in the last 14 days; date column type unconfirmed (submission_date may be text, so the date window matches nothing)']);
+      expect(logs.join(' ')).not.toMatch(/could not be read|11\/30/);
+    }
+    // A real date keeps the usual note.
+    const logs: string[] = [];
+    const f = (async (u: unknown) => Response.json(new URL(String(u)).searchParams.get('$limit') === '1' ? [{ submission_date: '2026-11-30T00:00:00.000' }] : [])) as typeof fetch;
+    await buildSocrataAdapter(t).fetch({ since: NOW, now: NOW, env: {}, log: (m) => logs.push(m), fetch: f });
+    expect(logs).toEqual(['probation note: socrata-tabc-dallas-business: no rows in the last 14 days; the newest record in the dataset is 2026-11-30']);
+  });
+
+  it('Texas sales tax (review P2-5): the outlet address is stored and printed at block level only', () => {
+    const tx = sd('socrata-txsales-dallas-business');
+    const [s] = parseSocrata([{ taxpayer_number: '32012345678', outlet_number: '00001', outlet_permit_issue_date: '2026-11-30T00:00:00.000', outlet_naics_code: '722511', taxpayer_organization_type: 'CL', outlet_name: 'DESERT GRILL LLC', outlet_address: '1840 ELM ST', outlet_city: 'DALLAS', outlet_zip_code: '75201' }], tx);
+    expect(s.summary).toBe('Food service and lodging | 1800 block of ELM ST');
+    expect(s.contacts?.find((c) => c.role === 'site')?.address).toBe('1800 block of ELM ST');
+    expect(JSON.stringify(s)).not.toContain('1840');
+    const [u] = parseSocrata([{ taxpayer_number: '32012345678', outlet_number: '00002', outlet_permit_issue_date: '2026-11-30T00:00:00.000', outlet_naics_code: '722511', taxpayer_organization_type: 'CL', outlet_name: 'DESERT GRILL LLC', outlet_address: '1840 ELM ST STE 4', outlet_city: 'DALLAS', outlet_zip_code: '75201' }], tx);
+    expect(u.summary).toBe('Food service and lodging');
+    expect(u.contacts?.some((c) => c.role === 'site')).toBeFalsy();
   });
 
   it('LA certificates of occupancy: address_start + street_name, latitude_longitude, contractors_business_name; no applicant or principal column', () => {
@@ -136,18 +218,48 @@ describe('schema drift: the requested columns are in the portal lists the email 
   });
 });
 
-describe('socrata-dallas-permits: one page again (the dataset is not frozen)', () => {
-  it('no maxPages: ordered by :updated_at alone, one request of 500', async () => {
+describe('socrata-dallas-permits: newest first by design (the dataset is not frozen)', () => {
+  it('the issue-day filter: every spelling of each of the last 14 Dallas days, exact match only', () => {
+    expect(DALLAS_ISSUED_DAYS).toBe(14);
+    const w = dallasIssuedWhere(new Date('2027-01-05T15:00:00Z'));
+    const days = [...w.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    for (const v of ['01/05/27', '1/5/27', '01/05/2027', '1/5/2027', '12/31/26', '12/23/26', '12/23/2026']) expect(days, v).toContain(v);
+    expect(days).not.toContain('12/22/26'); // 14 days: Jan 5 back to Dec 23
+    expect(w.startsWith('issued_date in (')).toBe(true);
+    expect(w).not.toMatch(/issued_date\s*[<>]/);
+    // The Dallas calendar day, not UTC: 05:00 UTC on Jan 6 is still Jan 5 in Dallas.
+    expect(dallasIssuedWhere(new Date('2027-01-06T05:00:00Z'))).toContain("'01/05/27'");
+    expect(dallasIssuedWhere(new Date('2027-01-06T05:00:00Z'))).not.toContain("'01/06/27'");
+  });
+  it('the order is issue day then permit number, both descending, whatever order the portal keeps; six pages, stable', async () => {
     const d = sd('socrata-dallas-permits');
-    expect(d.maxPages).toBeUndefined();
-    expect(buildSocrataQuery(d, NOW).get('$order')).toBe(':updated_at DESC');
+    expect(d.maxPages).toBe(6);
+    const q = buildSocrataQuery(d, NOW);
+    expect(q.get('$order')).toBe('issued_date DESC, permit_number DESC');
+    expect(q.get('$where')).toContain(' AND (issued_date in (');
+    // A portal that honours $order on a shuffled table: the first page is the newest day, highest permit number first.
+    const days = ['12/04/26', '12/03/26', '12/01/26', '11/25/26', '11/21/26'];
+    const table = days.flatMap((day, i) => Array.from({ length: 150 }, (_, k) => ({ permit_number: `RES-MEC-26-${String(i * 1000 + k).padStart(6, '0')}`, issued_date: day, permit_type: 'Residential Alteration Permit', work_description: 'Re-roof', land_use: 'SINGLE FAMILY', street_address: '1500 MARILLA ST', zip_code: '75201', value: '$12,000' })));
+    table.sort(() => 0.5 - Math.random());
     const urls: string[] = [];
-    const row = (i: number) => ({ permit_number: `RES-MEC-26-${String(i).padStart(6, '0')}`, issued_date: '11/29/26', permit_type: 'Residential Alteration Permit', work_description: 'Re-roof', land_use: 'SINGLE FAMILY', street_address: '1500 MARILLA ST', zip_code: '75201', value: '$12,000' });
-    const c: AdapterContext = { since: NOW, now: NOW, env: {}, log: () => undefined, fetch: (async (u: unknown) => (urls.push(String(u)), Response.json(Array.from({ length: 500 }, (_, i) => row(i))))) as typeof fetch };
-    const items = await buildSocrataAdapter(d).fetch(c);
-    expect(urls).toHaveLength(1);
-    expect(new URL(urls[0]).searchParams.get('$offset')).toBeNull();
-    expect(items.length).toBe(500);
+    const portal = (async (u: unknown) => {
+      urls.push(String(u));
+      const p = new URL(String(u)).searchParams;
+      const allowed = new Set([...p.get('$where')!.matchAll(/'([^']+\/[^']+)'/g)].map((m) => m[1]));
+      const [k1, k2] = p.get('$order')!.split(',').map((x) => x.trim().split(' ')[0]);
+      const rows = table.filter((r) => allowed.has(r.issued_date)).sort((a, b) => (a[k1 as 'issued_date'] < b[k1 as 'issued_date'] ? 1 : a[k1 as 'issued_date'] > b[k1 as 'issued_date'] ? -1 : a[k2 as 'permit_number'] < b[k2 as 'permit_number'] ? 1 : -1));
+      const off = Number(p.get('$offset') ?? 0);
+      return Response.json(rows.slice(off, off + Number(p.get('$limit'))));
+    }) as typeof fetch;
+    const now = new Date('2026-12-04T18:00:00Z');
+    const items = await buildSocrataAdapter(d).fetch({ since: now, now, env: {}, log: () => undefined, fetch: portal });
+    expect(urls.length).toBe(2); // 750 rows: 500 + 250
+    expect(items).toHaveLength(750);
+    expect(items[0].occurredAt.slice(0, 10)).toBe('2026-12-04');
+    expect(items[0].externalId).toBe('RES-MEC-26-000149');
+    const dates = items.map((s) => s.occurredAt);
+    expect([...dates].sort().reverse()).toEqual(dates);
+    expect(new Set(items.map((s) => s.externalId)).size).toBe(750); // no row read twice
     expect(d.probation).toBe(true);
   });
 });

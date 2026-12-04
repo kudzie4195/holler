@@ -70,7 +70,8 @@ export const TX_SALES_PREMISES: ContactSpec = {
   fieldStatus: 'assumed',
   assumedFields: ['outlet_name', 'outlet_address', 'outlet_city', 'outlet_zip_code'],
   orgs: [{ role: 'business', nameFields: ['outlet_name'], storefront: true }],
-  site: { addressFields: ['outlet_address'], cityField: 'outlet_city', zipField: 'outlet_zip_code', onlyWithOrganisation: true },
+  // Round 46: the outlet is stored and printed at BLOCK level ("1800 block of ELM ST"): only building permits keep an exact address.
+  site: { addressFields: ['outlet_address'], cityField: 'outlet_city', zipField: 'outlet_zip_code', onlyWithOrganisation: true, blockLevel: true },
 };
 
 function txSales(id: string, city: string, near: { lat: number; lon: number }, counties: string[]): SocrataDataset {
@@ -93,37 +94,52 @@ function txSales(id: string, city: string, near: { lat: number; lon: number }, c
 // ---- TABC "Pending Original New License Applications" (mxm5-tdpj), the backup -----------------------------------------------------
 
 /**
+ * The ONE business name rule TABC uses, for the keep rule and for the stored name alike (round 46 review P2-4): the extraction calls
+ * cleanBusinessName with { ownerNames: [], storefront: true } (extract.ts, OrgSpec.storefront, no ownerNameFields), and so does tabcKeep.
+ */
+export const TABC_NAME_RULE = { ownerNames: [] as string[], storefront: true } as const;
+
+/**
  * TABC keep rule. Round 46: the dataset no longer has ownership_type (2026-12-04 health email: the portal refused it and listed its 26
  * columns), so the company-form test is gone with it. A row is now kept only when its TRADE NAME passes the business name rule
  * (lib/contacts/trade-name.ts cleanBusinessName: a legal form, or a business name with no person-name word, possessive or initial, and no
  * home-based activity). Fails closed: a blank or person-like trade name drops the row before anything is built. The owner column is
  * still never requested.
  */
-export const tabcKeep = (get: (f: string) => string) => cleanBusinessName(get('trade_name')) !== null;
+export const tabcKeep = (get: (f: string) => string) => cleanBusinessName(get('trade_name'), TABC_NAME_RULE) !== null;
 
 export const TABC_PREMISES: ContactSpec = {
   verifiedUrl: 'https://catalog.data.gov/dataset/pending-original-new-primary-and-subordinate-license-applications',
   checkedOn: CHECKED,
   fieldStatus: 'assumed',
-  assumedFields: ['trade_name', 'address', 'city', 'zip'],
-  orgs: [{ role: 'business', nameFields: ['trade_name'], storefront: true }],
-  site: { addressFields: ['address'], cityField: 'city', zipField: 'zip', onlyWithOrganisation: true },
+  // Round 46 review P1-1: the dataset has two address blocks. `address`, `address_2`, `city`, `state`, `zip`, `country` and `county` sit next
+  // to `owner` and `phone`: the APPLICANT's contact block (it may be an owner's home). The `proposed_*` block is the location being licensed.
+  // Only the proposed block is ever read (site, ZIP placement and the county filter), and only proposed_loc_line_1 (line 2 is a suite or
+  // unit). The site is stored at BLOCK level. address, address_2, city, zip, county, phone and owner are never requested.
+  assumedFields: ['proposed_loc_line_1', 'proposed_city', 'proposed_zip'],
+  orgs: [{ role: 'business', nameFields: ['trade_name'], storefront: TABC_NAME_RULE.storefront }],
+  site: { addressFields: ['proposed_loc_line_1'], cityField: 'proposed_city', zipField: 'proposed_zip', onlyWithOrganisation: true, blockLevel: true },
 };
+
+/** Round 46 review P1-1: the applicant's own contact columns. Never in a TABC request, a keep rule, a site or a filter. */
+export const TABC_APPLICANT_COLUMNS = ['address', 'address_2', 'city', 'state', 'zip', 'country', 'county', 'phone', 'owner'] as const;
 
 function tabc(id: string, city: string, near: { lat: number; lon: number }, counties: string[]): SocrataDataset {
   return {
     id, city, state: 'TX', tz: 'America/Chicago', domain: 'data.texas.gov', datasetId: 'mxm5-tdpj', label: 'Texas open data: pending liquor license applications',
     // Round 46: received_date and ownership_type are gone (2026-12-04 column list). The date is submission_date (application_submission_date
     // is the other candidate); its type was not read, so a wrong one shows as a schema mismatch or a quiet note, never as stored rows.
-    kind: 'civic', subtype: 'business', idField: 'application_id', dateField: 'submission_date', zipField: 'zip', zipCentroid: { near, maxMi: 30 },
+    // Review P2-2: if submission_date turns out to be text, the window compares strings and matches nothing: dateTypeUnconfirmed makes a
+    // quiet run say "date column type unconfirmed" instead of blaming an unreadable newest record.
+    kind: 'civic', subtype: 'business', idField: 'application_id', dateField: 'submission_date', dateTypeUnconfirmed: true, zipField: 'proposed_zip', zipCentroid: { near, maxMi: 30 },
     titleFields: [], textFields: ['license_type'], summaryFields: ['license_type'],
     keepRow: tabcKeep, keepFields: ['trade_name'], selectOnly: true, premises: TABC_PREMISES, contacts: TABC_PREMISES,
     // On-premise alcohol (a bar or restaurant) is a food premises: pest control too. Package stores and distributors are not.
     extraRules: [{ re: /mixed beverage|on.?premise|food and beverage|restaurant|brewpub|wine and malt beverage retailer|beer retailer/i, add: ['pest-control'], unless: /package|off.?premise|distributor|wholesal|manufactur|carrier/i }],
-    extraWhere: `upper(county) in (${counties.map((c) => `'${c}'`).join(',')})`,
+    extraWhere: `upper(proposed_county) in (${counties.map((c) => `'${c}'`).join(',')})`,
     lookbackOverride: 14, windowForwardDays: 0, cadenceMinutes: 720,
     verified: true, probation: true, schemaUnverified: true, verifiedUrl: D('data.texas.gov', 'mxm5-tdpj'), fieldSource: 'assumed',
-    note: 'ON PROBATION (round 20 NEXT, backup for the sales-tax outlets). TABC "Pending Original New Primary and Subordinate License Applications": received or in review, "current through midnight of the previous day", renewals excluded; catalogue modified 2026-10-26 [3P]. Round 46: column names checked against the portal\'s own list (2026-12-04 health email) [O]: application_id, submission_date, license_type, trade_name, address, city, zip, county all exist; received_date and ownership_type do not. The owner column is never requested; an application whose trade name does not pass the business name rule is dropped before storage (keepRow, fail closed).',
+    note: 'ON PROBATION (round 20 NEXT, backup for the sales-tax outlets). TABC "Pending Original New Primary and Subordinate License Applications": received or in review, "current through midnight of the previous day", renewals excluded; catalogue modified 2026-10-26 [3P]. Round 46: column names checked against the portal\'s own list (2026-12-04 health email) [O]: application_id, submission_date, license_type, trade_name, proposed_loc_line_1, proposed_city, proposed_zip, proposed_county all exist; received_date and ownership_type do not. Only the proposed (licensed) location is read, at block level; the applicant block (address, address_2, city, zip, county, phone, owner) is never requested; an application whose trade name does not pass the business name rule is dropped before storage (keepRow, fail closed).',
   };
 }
 

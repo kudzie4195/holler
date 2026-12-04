@@ -1028,14 +1028,14 @@ From the Dec 4 health email. Every source below is on probation (samples only) u
 | `socrata-montgomery-violations` | 76 rows, all corrected | the r45 outcome | none to the fetch; quiet reason recorded | probation, keeps running |
 | `carto-phl-sales` | newest 2026-08-11 | 23 runs, no deed after 2026-08-11 | retired (switch) | retired |
 | `socrata-nyc-hpd-violations` | newest record could not be read | the newest-date read sorted the whole dataset and timed out at 4 s | that read now looks at 30 days | probation |
-| `socrata-txsales-dallas-business`, `socrata-txsales-houston-business` | schema mismatch | column renamed | `taxpayer_organization_type` | probation |
-| `socrata-tabc-dallas-business`, `socrata-tabc-houston-business` | schema mismatch | `received_date` and `ownership_type` gone | date `submission_date`; keep rule on the trade name | probation |
+| `socrata-txsales-dallas-business`, `socrata-txsales-houston-business` | schema mismatch | column renamed | `taxpayer_organization_type`; the outlet address is now stored and printed at block level | probation |
+| `socrata-tabc-dallas-business`, `socrata-tabc-houston-business` | schema mismatch | `received_date` and `ownership_type` gone | date `submission_date`; keep rule on the trade name; only the proposed (licensed) location is read, at block level; the applicant block (`address`, `city`, `zip`, `county`, `phone`, `owner`) never | probation |
 | `socrata-la-occupancy-permits` | schema mismatch | four columns renamed | `address_start` + `street_name`, `latitude_longitude`, `contractors_business_name` | probation |
 | `arcgis-miamidade-permits` | schema mismatch | new layer schema | `PermitNumber`, `PermitIssuedDate`, `ContractorName`, `EstimatedValue` | probation |
 | `arcgis-tempe-permits` | text date | `IssuedDate` is text | `IssuedDateDtm` | probation |
 | `arcgis-phoenix-violations`, `arcgis-phoenix-liquor-business` | schema mismatch | the new layers have no date column | retired (switch) | retired |
-| `socrata-dallas-permits` | newest 2020 | NOT frozen: round 37's six pages sorted the oldest permits first | back to one page | probation |
-| `arcgis-houston-311` | 404 | 404 on all 93 runs since tracking began | retired (switch) | retired |
+| `socrata-dallas-permits` | newest 2020 | NOT frozen: round 37's six pages sorted the oldest permits first | only the last 14 issue days (exact text match), newest first by issue day then permit number | probation |
+| `arcgis-houston-311` | 404 | failed on all 93 runs since tracking began; the 32 since Nov 30 (when the reason started being recorded) returned ArcGIS 404 | retired (switch) | retired |
 | `arcgis-phoenix-permits` | 503 | the layer's newest record is 2022-06-29 | retired (switch) | retired |
 | `arcgis-arlington-permits` | 8 s field list timeout | 1 of 47 runs | none | transient |
 | `bids-rockdale` (live) | check timeout | 4 of 12 daily runs | none (a longer check would eat the extraction's time inside the 36 s budget) | intermittent |

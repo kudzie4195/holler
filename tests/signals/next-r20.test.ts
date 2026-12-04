@@ -217,7 +217,7 @@ describe('Texas sales-tax outlets and TABC applications: companies only, never a
   it('a company storefront: NAICS sector title, premises address, issue date, hashed id; taxpayer name and address never stored or requested', () => {
     const [s] = parseSocrata([row({})], tx);
     expect(s.title).toBe('New business license in Dallas: Food service and lodging');
-    expect(s.summary).toBe('Food service and lodging | 1840 ELM ST');
+    expect(s.summary).toBe('Food service and lodging | 1800 block of ELM ST'); // round 46: block level
     expect(s.occurredAt.slice(0, 10)).toBe('2026-11-18');
     expect(s.categories).toEqual(expect.arrayContaining(['signs-printing', 'security', 'janitorial-commercial', 'pest-control']));
     expect(s.externalId).toBe(hashedId('32012345678:00001'));
@@ -247,12 +247,14 @@ describe('Texas sales-tax outlets and TABC applications: companies only, never a
   // Round 46: the dataset lost ownership_type and received_date; the keep rule is the business name rule on trade_name, the date submission_date.
   it('TABC: a business trade name only (a person-like name is dropped), on-premise alcohol is a food premises, the owner never stored', () => {
     const t = sd('socrata-tabc-houston-business');
-    const r = (o: Record<string, string>) => ({ application_id: 'A1', submission_date: '2026-11-19T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'BAYOU GRILL LLC', address: '400 MAIN ST', city: 'HOUSTON', zip: '77002', county: 'HARRIS', owner: 'Marisol Vantreek', ...o });
+    // Round 46 review P1-1: the proposed (licensed) location only, at block level; the applicant block is never read.
+    const r = (o: Record<string, string>) => ({ application_id: 'A1', submission_date: '2026-11-19T00:00:00.000', license_type: 'Mixed Beverage Permit', trade_name: 'BAYOU GRILL LLC', proposed_loc_line_1: '400 MAIN ST', proposed_city: 'HOUSTON', proposed_zip: '77002', proposed_county: 'HARRIS', address: '9 QUIET LN', city: 'KATY', zip: '77494', county: 'FORT BEND', owner: 'Marisol Vantreek', ...o });
     const items = parseSocrata([r({}), r({ application_id: 'A2', trade_name: 'Marisol Vantreek' }), r({ application_id: 'A3', license_type: 'Package Store Permit' }), r({ application_id: 'A4', trade_name: '' })], t);
     expect(items.map((s) => s.externalId)).toEqual(['A1', 'A3']);
     expect(items[0].categories).toContain('pest-control');
     expect(items[1].categories).not.toContain('pest-control');
-    expect(items[0].summary).toBe('Mixed Beverage Permit | 400 MAIN ST');
+    expect(items[0].summary).toBe('Mixed Beverage Permit | 400 block of MAIN ST');
+    expect(hay(items)).not.toMatch(/QUIET LN|KATY|77494/);
     expect(hay(items)).not.toMatch(PERSON);
     expect(socrataSelectColumns(t)).not.toContain('owner');
     expect(tabcKeep((f) => (f === 'trade_name' ? 'Marisol Vantreek' : ''))).toBe(false);
@@ -640,7 +642,7 @@ describe('review fix P2-2: storefront classes only, an address only for a commer
   });
   it('home words in the name, or a unit in the address, print no address even for a restaurant class', () => {
     const items = parseSocrata([row({ n: '1', outlet_name: 'HOME BASED BAKERY LLC' }), row({ n: '2', outlet_name: 'COTTAGE CRAFTS LLC' }), row({ n: '3', outlet_address: '4521 GASTON AVE APT 214' }), row({ n: '4' })], tx);
-    expect(items.map((s) => s.summary)).toEqual(['Food service and lodging', 'Food service and lodging', 'Food service and lodging', 'Food service and lodging | 1840 ELM ST']);
+    expect(items.map((s) => s.summary)).toEqual(['Food service and lodging', 'Food service and lodging', 'Food service and lodging', 'Food service and lodging | 1800 block of ELM ST']); // round 46: block level
   });
 });
 

@@ -146,10 +146,11 @@ describe('Socrata: a 400 on the column list reads the dataset own column list on
 
   it('socrata-tabc-dallas-business: the missing columns, then the dataset columns, before the parenthesis that names the source', async () => {
     const ds = { ...dataset('socrata-tabc-dallas-business'), dateField: 'received_date' }; // the 2026-11-29 config (round 46: submission_date)
-    const p = portal(['application_id', 'received', 'license_type', 'trade_name', 'address', 'city', 'zip', 'county', 'ownership_type']);
+    // Round 46: the proposed-location columns the config now reads are listed too, so received_date is the one missing column again.
+    const p = portal(['application_id', 'received', 'license_type', 'trade_name', 'address', 'city', 'zip', 'county', 'ownership_type', 'proposed_loc_line_1', 'proposed_city', 'proposed_zip', 'proposed_county']);
     expect(await buildSocrataAdapter(ds).fetch(p.c)).toEqual([]);
     expect(p.logs).toHaveLength(1);
-    expect(p.logs[0]).toBe('error: schema mismatch: the portal refused the column list; expected received_date; the dataset now has: received, address, application_id, city, county, license_type, ownership_type, trade_name, zip (socrata-tabc-dallas-business: HTTP 400; No such column: received_date)');
+    expect(p.logs[0]).toBe('error: schema mismatch: the portal refused the column list; expected received_date; the dataset now has: received, address, application_id, city, county, license_type, ownership_type, proposed_city, proposed_county, proposed_loc_line_1, proposed_zip, trade_name, zip (socrata-tabc-dallas-business: HTTP 400; No such column: received_date)');
     expect(p.calls.filter((u) => u.includes('/api/views/'))).toEqual(['https://data.texas.gov/api/views/mxm5-tdpj.json']);
   });
 

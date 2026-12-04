@@ -38,9 +38,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-// Round 46: socrata-dallas-permits itself is back to ONE page (its six pages sorted the oldest permits first: tests/signals/feed-health-r46.test.ts).
-// The paging machinery it proved stays, tested on the same dataset with maxPages 6 set here.
-const DALLAS_PAGED = () => ({ ...socrata('socrata-dallas-permits'), maxPages: 6 });
+// Round 46: socrata-dallas-permits now orders by issue day and permit number over an exact issue-day filter (tests/signals/feed-health-r46.test.ts).
+// The shared paging rule it proved in round 37 (date DESC, id tiebreak) stays, tested on the same dataset without that order and filter.
+const DALLAS_PAGED = () => ({ ...socrata('socrata-dallas-permits'), maxPages: 6, orderBy: undefined, extraWhereAt: undefined });
 describe('row cap: a six-page Socrata probation dataset (Dallas shape) reads up to six pages and stops on a short page', () => {
   function dallasPortal(total: number) {
     const offsets: number[] = [];
