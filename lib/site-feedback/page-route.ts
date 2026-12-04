@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { getProfile, getUser } from '@/lib/auth/session';
 import { siteUrl } from '@/lib/env';
 import type { Lang } from '@/lib/i18n';
@@ -37,6 +38,9 @@ export function fromPath(req: Request, self: string): string {
 }
 
 export async function feedbackFormPage(req: Request, lang: Lang): Promise<Response> {
+  // Per request, never prerendered: the time token and the visitor's session belong to this request (a prerendered GET would serve one
+  // build-time token, or the build's switch, to everyone).
+  await connection();
   if (!feedbackWidgetEnabled()) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
   const words = feedbackWords(lang);
   const self = lang === 'es' ? FEEDBACK_PATH_ES : FEEDBACK_PATH;

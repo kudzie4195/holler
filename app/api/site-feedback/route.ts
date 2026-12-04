@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { hit } from '@/lib/auth/ratelimit';
 import { clientIp } from '@/lib/auth/limits';
 import { originAllowed } from '@/lib/auth/origin';
@@ -27,6 +28,7 @@ function notFound(): Response {
 const STATUS: Record<string, number> = { empty: 400, email: 400, message: 400, fast: 400, limited: 429, failed: 503 };
 
 export async function GET() {
+  await connection(); // per request: a fresh token, and the switch read now, never at build
   if (!feedbackWidgetEnabled()) return notFound();
   return Response.json({ t: issueFormToken(Date.now()) }, { headers: HEADERS });
 }
