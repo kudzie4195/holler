@@ -6,6 +6,7 @@ import { requestsEnabled } from './enabled';
 import { sendRequestEmail } from './mailer';
 import type { RequestDeps } from './service';
 import { isRequestTrade } from './trades';
+import { requestInvitesEnabled, requestRoutingEnabled, requestsV2Enabled } from './v2-switch';
 
 /** Production wiring for lib/requests/service.ts. Throws the admin client's "not configured" error when Supabase is not set up. */
 export function requestDeps(): RequestDeps {
@@ -19,5 +20,10 @@ export function requestDeps(): RequestDeps {
     adminEmail: env.ADMIN_EMAIL?.trim() || env.SUPPORT_EMAIL?.trim() || null,
     isTrade: (id) => isRequestTrade(id),
     enabled: requestsEnabled(),
+    // Round 47: read at call time. Off (the default): the service never touches a round 47 column.
+    v2: requestsV2Enabled(),
+    routing: requestRoutingEnabled(),
+    invites: requestInvitesEnabled(),
+    optoutSecret: env.HOLLER_OPTOUT_SECRET?.trim() || undefined,
   };
 }

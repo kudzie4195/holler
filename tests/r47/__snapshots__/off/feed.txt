@@ -1,0 +1,162 @@
+<div>
+<h1 class="text-5xl text-ink">Your matches</h1>
+<p class="mt-2 text-muted">Sample Roofing Co, within <span class="font-mono tabular-nums">25</span> mi of Marietta, GA. <a class="font-medium text-brand-text underline" href="/local/georgia/marietta-ga">See what&#x27;s happening in Marietta, GA</a>
+</p>
+<p class="mt-1">
+<a class="inline-flex min-h-11 items-center text-sm font-medium text-brand-text underline md:min-h-9" href="/app/lists">Address lists: where to hang and flyer this week</a>
+</p>
+<div class="mt-6 flex flex-col gap-4 empty:hidden">
+</div>
+<div class="mt-6">
+<div>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div role="group" aria-label="Filter matches" class="flex flex-wrap gap-2">
+<button type="button" aria-pressed="true" class="inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-sm font-medium transition-colors border-brand bg-brand text-on-brand hover:bg-brand-raised">All<span class="font-mono text-xs tabular-nums opacity-80">2</span>
+</button>
+<button type="button" aria-pressed="false" class="inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-sm font-medium transition-colors border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand">People asking<span class="font-mono text-xs tabular-nums opacity-80">1</span>
+</button>
+<button type="button" aria-pressed="false" class="inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-sm font-medium transition-colors border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand">Public records<span class="font-mono text-xs tabular-nums opacity-80">1</span>
+</button>
+</div>
+</div>
+<p role="alert" class="mt-3 text-sm font-medium text-danger empty:hidden">
+</p>
+<ul class="mt-6 flex flex-col gap-4">
+<li id="card-7002" class="scroll-mt-24">
+<article class="rounded-card border border-line bg-surface p-5 md:p-6 ">
+<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+<span class="inline-flex items-center rounded-chip px-2 py-0.5 font-mono text-xs font-medium uppercase leading-5 tracking-[0.02em] bg-kind-ask-bg text-kind-ask-fg">Someone asking</span>
+<time dateTime="2026-11-30T15:00:00.000Z" class="font-mono text-xs tabular-nums">21 hr ago</time>
+<span aria-hidden="true">·</span>
+<span class="font-mono text-xs tabular-nums">under 1 mi away</span>
+</div>
+<div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+<span data-testid="opportunity-chip" class="inline-flex items-center rounded-control border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide border-brand bg-brand text-on-brand">Act now</span>
+<span data-testid="deadline-line" class="text-sm font-medium text-ink">No deadline published</span>
+</div>
+<h2 class="h-plain mt-2 text-lg leading-snug text-ink">Service request in Marietta: Roofing</h2>
+<div data-testid="brief" class="mt-3 border-t border-line pt-2">
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-why">
+<span class="font-semibold">Why it matters: </span>A resident asked on Holler for roof repair or install nearby.</p>
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-next">
+<span class="font-semibold">Next step: </span>Reply through Holler if it fits what you do.</p>
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-source">
+<span class="font-semibold">Source: </span>Request made on Holler<span aria-hidden="true"> · </span>
+<time dateTime="2026-11-30T15:00:00.000Z" class="whitespace-nowrap">Nov 30, 2026</time>
+<span aria-hidden="true"> · </span>
+<a href="https://localholler.com/request" target="_blank" rel="noopener noreferrer" data-testid="brief-link" class="-my-3 inline-block py-3 font-medium text-brand-text underline md:-my-2 md:py-2">Open the request form<span class="sr-only"> (opens in a new tab)</span>
+</a>
+</p>
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-uncertain">
+<span class="font-semibold">What is uncertain: </span>Medium confidence a resident asked on Holler; details are unchecked.</p>
+</div>
+<div class="mt-4 flex flex-wrap gap-2">
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-brand text-on-brand hover:bg-brand-raised active:bg-brand-deep min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-expanded="false" aria-controls="_R_6r5_-panel">Reply</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9">Save</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9">Done</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9">Dismiss</button>
+</div>
+<div class="mt-4 border-t border-line pt-3">
+<div role="group" aria-label="Feedback on this alert" class="flex flex-wrap items-center gap-2">
+<span class="text-sm text-muted">Was this alert helpful?</span>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-pressed="false">Useful</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-pressed="false">Not relevant</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-pressed="false">Led to work</button>
+</div>
+<p role="status" class="mt-2 text-sm text-muted empty:hidden">
+</p>
+<p role="alert" class="mt-2 text-sm font-medium text-danger empty:hidden">
+</p>
+</div>
+</article>
+</li>
+<li id="card-7001" class="scroll-mt-24">
+<article class="rounded-card border border-line bg-surface p-5 md:p-6 ">
+<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+<span class="inline-flex items-center rounded-chip px-2 py-0.5 font-mono text-xs font-medium uppercase leading-5 tracking-[0.02em] bg-kind-contract-bg text-kind-contract-fg">Open bid</span>
+<time dateTime="2026-11-26T02:15:00.676+00:00" class="font-mono text-xs tabular-nums">5 days ago</time>
+</div>
+<p class="mt-2 text-sm text-muted" data-testid="approx-note">Buyer in Lawrenceville. A bid names the buyer, not a job site, so no distance is shown.</p>
+<div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+<span data-testid="opportunity-chip" class="inline-flex items-center rounded-control border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide border-brand bg-brand text-on-brand">Act now</span>
+<span data-testid="deadline-line" class="text-sm font-medium text-ink">Deadline: Dec 3, 2026</span>
+</div>
+<p class="mt-1 text-sm font-medium text-ink" data-testid="bid-line">Buyer: Gwinnett County Purchasing. Due Dec 3, 2026, 3 days left.</p>
+<h2 class="h-plain mt-2 text-lg leading-snug text-ink">Open bid in Gwinnett County: Gwinnett County Fire Station #18 Roof Replacement Project</h2>
+<p class="mt-1 line-clamp-2 text-muted">Gwinnett County Purchasing | Bid | BL154-26 NOT | due 2026-12-03</p>
+<div data-testid="brief" class="mt-3 border-t border-line pt-2">
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-why">
+<span class="font-semibold">Why it matters: </span>A city bid matching roof repair or install is open; nothing is awarded.</p>
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-next">
+<span class="font-semibold">Next step: </span>Check the due date and the buyer&#x27;s bid page.</p>
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-source">
+<span class="font-semibold">Source: </span>Gwinnett County purchasing: open solicitations<span aria-hidden="true"> · </span>
+<time dateTime="2026-11-26T02:15:00.676+00:00" class="whitespace-nowrap">Nov 25, 2026</time>
+<span aria-hidden="true"> · </span>
+<a href="https://www.gwinnettcounty.com/static/upload/bid/802513/BL154-26%20NOT.pdf" target="_blank" rel="noopener noreferrer" data-testid="brief-link" class="-my-3 inline-block py-3 font-medium text-brand-text underline md:-my-2 md:py-2">Open the public source<span class="sr-only"> (opens in a new tab)</span>
+</a>
+</p>
+<p class="mt-1 break-words text-sm text-ink" data-testid="brief-uncertain">
+<span class="font-semibold">What is uncertain: </span>High confidence the bid is listed; who may respond is not known.</p>
+</div>
+<section aria-labelledby="_R_2l5_" class="mt-4 border-t border-line pt-1">
+<details class="group">
+<summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-control text-sm font-semibold text-ink [&amp;::-webkit-details-marker]:hidden">
+<span id="_R_2l5_">Who to contact</span>
+<span class="inline-flex items-center gap-1 text-xs font-medium text-muted">
+<span class="group-open:hidden">Show</span>
+<span class="hidden group-open:inline">Hide</span>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="transition-transform group-open:rotate-180">
+<path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+</path>
+</svg>
+</span>
+</summary>
+<div class="pb-1 pt-2">
+<div class="rounded-control border border-line bg-surface p-3">
+<p class="text-base font-semibold text-ink">Reach this area</p>
+<p class="mt-1 break-words text-sm text-ink">City: Lawrenceville, GA</p>
+<div class="mt-3 flex flex-wrap items-center gap-2">
+<a href="https://eddm.usps.com/eddm/select-routes.htm" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:border-ink hover:bg-sand md:min-h-9">Plan a mailing (USPS Every Door Direct Mail)<span class="sr-only"> (opens in a new tab)</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+<path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+</path>
+</svg>
+</a>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9">Copy a door hanger note</button>
+<span role="status" class="w-full text-sm text-muted empty:hidden">
+</span>
+</div>
+<p class="mt-3 text-sm text-muted">Mail, flyers and calls follow different rules in each place. <a href="/guides/how-to-respond-to-a-local-lead-fast" class="font-medium text-brand-text underline">Read the guide on replying fast</a>.</p>
+</div>
+<p class="mt-3 text-sm text-muted">Check Do Not Call rules before you phone.</p>
+</div>
+</details>
+</section>
+<div class="mt-4 flex flex-wrap gap-2">
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9">Save</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9">Done</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 bg-transparent text-current hover:bg-current/10 min-h-11 px-4 text-sm pointer-fine:min-h-9">Dismiss</button>
+</div>
+<div class="mt-4 border-t border-line pt-3">
+<div role="group" aria-label="Feedback on this alert" class="flex flex-wrap items-center gap-2">
+<span class="text-sm text-muted">Was this alert helpful?</span>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-pressed="false">Useful</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-pressed="false">Not relevant</button>
+<button type="button" class="inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-semibold whitespace-normal min-[22.5rem]:whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,filter] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 border border-line-strong bg-surface text-ink hover:border-ink hover:bg-sand min-h-11 px-4 text-sm pointer-fine:min-h-9" aria-pressed="false">Led to work</button>
+</div>
+<p role="status" class="mt-2 text-sm text-muted empty:hidden">
+</p>
+<p role="alert" class="mt-2 text-sm font-medium text-danger empty:hidden">
+</p>
+</div>
+</article>
+</li>
+</ul>
+</div>
+</div>
+</div>
+## reads
+holler_matches | id,status,distance_mi,draft,created_at,alert_hold,signal:holler_signals(id,source,kind,title,summary,url,city,state,county,zip,lat,lon,occurred_at,expires_at,severity,categories,subtype:data->>subtype,approxLocation:data->>approxLocation,loc:data->>loc,alertId:data->>alertId,deadline:data->>deadline,fixBy:data->>fixBy,responseDeadline:data->>responseDeadline,dueDate:data->>dueDate,jobValue:data->>jobValue,permitStage:data->>permitStage,permitStageAt:data->>permitStageAt,permitStageUpdate:data->>permitStageUpdate,maxHailSizeIn:data->>maxHailSizeIn,maxWindGustMph:data->>maxWindGustMph,hazardFrom:data->>hazardFrom,bidBuyer:data->>buyer,samSetAside:data->>setAside,managerName:data->>managerName,managerRole:data->>managerRole) | user_id=u1 order created_at desc limit 100
+holler_signal_feedback | signal_id,verdict,job_value_usd | user_id=u1 signal_id in [990001,318349]
+admin holler_matches | id, signal_id | user_id=u1 id in [7002]

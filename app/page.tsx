@@ -15,6 +15,8 @@ import { loadHomeLive } from '@/lib/seo/home-live';
 import { exampleMap } from '@/lib/seo/home-map';
 import { ES_PAIRS, pairAlternates } from '@/lib/i18n/seo';
 import { socialMeta } from '@/lib/seo/social';
+import { RequestCta, withBefore } from '@/components/request-cta';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
 
 const HOME_TITLE = 'See where the work is near you this week | Holler';
 
@@ -63,7 +65,8 @@ export default async function Home() {
         <Anatomy map={map} steps={copy.steps} />
         <Ledger families={copy.families} examples={ledgerExamples(map, live.weather)} />
         <PricingBand />
-        <Faq faqs={copy.faqs} />
+        {/* Round 47 (HOLLER_REQUESTS_V2): the block shares the FAQ slot (withBefore); off, the tree is unchanged. */}
+        {withBefore(requestsV2Enabled() ? <RequestCta boxed /> : null, <Faq faqs={copy.faqs} />)}
         <ClosingBand />
       </main>
       <Footer />

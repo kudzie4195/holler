@@ -11,6 +11,9 @@ const UNIQUE: Record<string, string[][]> = {
   holler_matches: [['user_id', 'signal_id']],
   holler_requests: [['public_id'], ['confirm_token_hash'], ['close_token_hash'], ['remove_token_hash']],
   holler_request_replies: [['request_id', 'user_id']],
+  // Round 47 (migration 0047).
+  holler_request_invites: [['request_id', 'email_hash'], ['reply_token_hash'], ['optout_token_hash']],
+  holler_request_optouts: [['email_hash']],
 };
 
 export class FakeDb {
@@ -69,10 +72,17 @@ class Builder implements PromiseLike<{ data: any; error: Err; count?: number | n
   is(c: string, v: null) { this.filters.push((r) => (r[c] ?? null) === v); return this; }
   lt(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] < v); return this; }
   gte(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] >= v); return this; }
+  gt(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] > v); return this; }
   lte(c: string, v: any) { this.filters.push((r) => r[c] != null && r[c] <= v); return this; }
   /** Only the form the service uses: not(col, 'is', null). */
   not(c: string, op: string, v: any) {
     if (op !== 'is' || v !== null) throw new Error(`fake: unsupported not(${c}, ${op}, ${v})`);
+    // An embedded inner join filter ('holler_requests.purged_at'): the parent row found by request_id (round 47 invite purge).
+    if (c.includes('.')) {
+      const [parent, col] = c.split('.');
+      this.filters.push((r) => (this.db.rows(parent).find((x) => x.id === r.request_id)?.[col] ?? null) !== null);
+      return this;
+    }
     this.filters.push((r) => (r[c] ?? null) !== null);
     return this;
   }
@@ -110,7 +120,10 @@ class Builder implements PromiseLike<{ data: any; error: Err; count?: number | n
     const req = this.db.rows('holler_requests').find((r) => r.id === row.request_id);
     const now = this.db.now().toISOString();
     if (!req || req.status !== 'open' || !req.expires_at || req.expires_at <= now) return { message: 'holler_request_not_open', code: 'P0001' };
-    const n = this.db.rows('holler_request_replies').filter((r) => r.request_id === row.request_id).length;
+    // Migration 0047: invite replies count toward the same cap.
+    const n =
+      this.db.rows('holler_request_replies').filter((r) => r.request_id === row.request_id).length +
+      (this.db.tables.holler_request_invites ?? []).filter((r) => r.request_id === row.request_id && r.replied_at != null).length;
     if (n >= 5) return { message: 'holler_request_reply_cap', code: 'P0001' };
     // Round 3 (P1-4): 10 replies per business in any 24 hours, counted inside the guard.
     const since = new Date(this.db.now().getTime() - 86_400_000).toISOString();
@@ -162,6 +175,19 @@ class Builder implements PromiseLike<{ data: any; error: Err; count?: number | n
     }
     if (this.op === 'update') {
       const m = matching();
+      // Migration 0047: holler_request_invites_reply_guard (replied_at null -> a time: request open, fewer than 5 replies in all).
+      if (this.table === 'holler_request_invites' && this.payload?.replied_at != null) {
+        for (const r of m) {
+          if (r.replied_at != null) continue;
+          const req = this.db.rows('holler_requests').find((x) => x.id === r.request_id);
+          const now = this.db.now().toISOString();
+          if (!req || req.status !== 'open' || !req.expires_at || req.expires_at <= now) return this.shape(null, { message: 'holler_request_not_open', code: 'P0001' });
+          const n =
+            this.db.rows('holler_request_replies').filter((x) => x.request_id === r.request_id).length +
+            t.filter((x) => x.request_id === r.request_id && x.replied_at != null && x !== r).length;
+          if (n >= 5) return this.shape(null, { message: 'holler_request_reply_cap', code: 'P0001' });
+        }
+      }
       for (const r of m) Object.assign(r, this.payload);
       return this.shape(this.returning ? m : null);
     }

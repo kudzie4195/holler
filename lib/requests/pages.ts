@@ -1,6 +1,7 @@
 import { htmlPage } from '@/lib/email/html-page';
 import { isTokenShape } from './tokens';
 import { OPEN_DAYS } from './constants';
+import { parseLang, t, type Lang } from '@/lib/i18n';
 import type { CloseResult, ConfirmResult } from './service';
 
 /**
@@ -66,5 +67,88 @@ export function closeAnswer(result: CloseResult): Response {
       return NOT_ACTIVE();
     default:
       return htmlPage('Something went wrong', 'We could not close the request. Try the link again in a moment.', { status: 503 });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Round 47 (HOLLER_REQUESTS_V2): the same pages in the resident's language, with the private status link. Used only when the switch is
+// on (the routes pass `v2`); the functions above stay as they were. The words are lib/i18n/en-requests.ts and es-requests.ts.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface PageV2 {
+  lang: Lang;
+  /** The resident's status page, when the route knows it (after a confirm or a close it is worked out from the request id). */
+  statusUrl?: string | null;
+}
+
+/** ?lang=es on a confirm or close link means Spanish; anything else English. */
+export function langFrom(value: unknown): Lang {
+  return parseLang(typeof value === 'string' ? value.trim() : value);
+}
+
+/** The path a confirm or close form posts to, carrying the language so the answer page is in it too. */
+function action(path: string, lang: Lang): string {
+  return lang === 'es' ? `${path}?lang=es` : path;
+}
+function requestHome(lang: Lang): string {
+  return lang === 'es' ? '/es/request' : '/request';
+}
+
+const notActiveV2 = (L: Lang) =>
+  htmlPage(t(L, 'req.link.inactive_t'), t(L, 'req.link.inactive_p'), { lang: L, links: [{ href: requestHome(L), label: t(L, 'req.link.ask') }] });
+
+function statusLink(v: PageV2): { href: string; label: string }[] {
+  return v.statusUrl ? [{ href: v.statusUrl, label: t(v.lang, 'req.link.status') }] : [];
+}
+
+export function confirmStepV2(token: string, v: PageV2): Response {
+  const L = v.lang;
+  if (!isTokenShape(token)) return notActiveV2(L);
+  return htmlPage(t(L, 'req.link.confirm_t'), t(L, 'req.link.confirm_p'), {
+    lang: L,
+    form: { action: action('/request/confirm', L), button: t(L, 'req.link.confirm_b'), fields: { token } },
+  });
+}
+
+export function confirmAnswerV2(result: ConfirmResult, v: PageV2): Response {
+  const L = v.lang;
+  switch (result.state) {
+    case 'confirmed':
+    case 'already_open':
+      return htmlPage(t(L, result.state === 'confirmed' ? 'req.link.live_t' : 'req.link.already_t'), t(L, 'req.link.live_p', { days: OPEN_DAYS }), {
+        lang: L,
+        links: [...statusLink(v), { href: result.closeUrl, label: t(L, 'req.link.close_now') }],
+      });
+    case 'ended':
+      return htmlPage(t(L, 'req.link.ended_t'), t(L, 'req.link.ended_p'), { lang: L, links: [{ href: requestHome(L), label: t(L, 'req.link.ask') }] });
+    case 'invalid':
+      return notActiveV2(L);
+    default:
+      return htmlPage(t(L, 'req.link.error_t'), t(L, 'req.link.confirm_err'), { lang: L, status: 503 });
+  }
+}
+
+export function closeStepV2(token: string, v: PageV2): Response {
+  const L = v.lang;
+  if (!isTokenShape(token)) return notActiveV2(L);
+  return htmlPage(t(L, 'req.link.close_t'), t(L, 'req.link.close_p'), {
+    lang: L,
+    form: { action: action('/request/close', L), button: t(L, 'req.link.close_b'), fields: { token } },
+  });
+}
+
+export function closeAnswerV2(result: CloseResult, v: PageV2): Response {
+  const L = v.lang;
+  switch (result.state) {
+    case 'closed':
+      return htmlPage(t(L, 'req.link.closed_t'), t(L, 'req.link.closed_p'), { lang: L, links: [...statusLink(v), { href: requestHome(L), label: t(L, 'req.link.ask_other') }] });
+    case 'removed':
+      return htmlPage(t(L, 'req.link.removed_t'), t(L, 'req.link.removed_p'), { lang: L, links: statusLink(v) });
+    case 'already_closed':
+      return htmlPage(t(L, 'req.link.already_closed_t'), t(L, 'req.link.already_closed_p'), { lang: L, links: statusLink(v) });
+    case 'invalid':
+      return notActiveV2(L);
+    default:
+      return htmlPage(t(L, 'req.link.error_t'), t(L, 'req.link.close_err'), { lang: L, status: 503 });
   }
 }

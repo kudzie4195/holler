@@ -7,8 +7,9 @@ import { TopNav } from '@/components/top-nav';
 import { CONFIRM_DAYS, MAX_REPLIES_PER_REQUEST, OPEN_DAYS, PURGE_AFTER_DAYS } from '@/lib/requests/constants';
 import { requestsEnabled } from '@/lib/requests/enabled';
 import { requestTradeGroups } from '@/lib/requests/trades';
+import { requestRoutingEnabled, requestsV2Enabled } from '@/lib/requests/v2-switch';
 
-export const metadata: Metadata = {
+const METADATA: Metadata = {
   title: 'Ask local businesses for a quote',
   description:
     'Tell local businesses what you need. Holler sends your request to matching businesses near you and they reply by email. Your address stays private. Free.',
@@ -32,10 +33,19 @@ export const metadata: Metadata = {
   },
 };
 
+/** Round 47 (HOLLER_REQUESTS_V2 on): /es/request is the Spanish twin, so both carry the hreflang pair. Off: exactly the old metadata. */
+export function generateMetadata(): Metadata {
+  if (!requestsV2Enabled()) return METADATA;
+  return { ...METADATA, alternates: { canonical: '/request', languages: { en: '/request', es: '/es/request', 'x-default': '/request' } } };
+}
+
 /** Public, server-rendered. Everything a visitor needs to know is in the HTML; the form itself posts without JavaScript too. */
 export default function RequestPage() {
   const groups = requestTradeGroups();
   const enabled = requestsEnabled();
+  // Round 47 (HOLLER_REQUESTS_V2): the "who will see it" line and the ?trade=&zip= prefill. Decided here, passed as props.
+  const v2 = requestsV2Enabled();
+  const preview = v2 ? { routing: requestRoutingEnabled(), labels: Object.fromEntries(groups.flatMap((g) => g.options.map((o) => [o.id, o.label]))) } : undefined;
   return (
     <>
       <TopNav />
@@ -57,7 +67,7 @@ export default function RequestPage() {
           </h2>
           <div className="mt-5">
             {enabled ? (
-              <RequestForm groups={groups} />
+              v2 ? <RequestForm groups={groups} preview={preview} prefill /> : <RequestForm groups={groups} />
             ) : (
               <p role="status" className="text-ink">
                 Requests are paused right now. Try again later.
@@ -121,7 +131,7 @@ export default function RequestPage() {
         </div>
         </div>
       </main>
-      <Footer />
+      {v2 ? <Footer spanishHref="/es/request" /> : <Footer />}
     </>
   );
 }

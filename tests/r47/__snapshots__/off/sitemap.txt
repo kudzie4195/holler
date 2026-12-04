@@ -1,0 +1,443 @@
+[
+ {
+  "url": "http://localhost:3000",
+  "changeFrequency": "weekly",
+  "priority": 1,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000",
+    "es": "http://localhost:3000/es",
+    "x-default": "http://localhost:3000"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/es",
+  "changeFrequency": "weekly",
+  "priority": 0.8,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000",
+    "es": "http://localhost:3000/es",
+    "x-default": "http://localhost:3000"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/check",
+  "changeFrequency": "weekly",
+  "priority": 0.8,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/check",
+    "es": "http://localhost:3000/es/check",
+    "x-default": "http://localhost:3000/check"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/es/check",
+  "changeFrequency": "weekly",
+  "priority": 0.7,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/check",
+    "es": "http://localhost:3000/es/check",
+    "x-default": "http://localhost:3000/check"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/about",
+  "changeFrequency": "monthly",
+  "priority": 0.5
+ },
+ {
+  "url": "http://localhost:3000/for",
+  "changeFrequency": "weekly",
+  "priority": 0.8
+ },
+ {
+  "url": "http://localhost:3000/local",
+  "changeFrequency": "daily",
+  "priority": 0.8
+ },
+ {
+  "url": "http://localhost:3000/guides",
+  "changeFrequency": "monthly",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/faq",
+  "changeFrequency": "monthly",
+  "priority": 0.6
+ },
+ {
+  "url": "http://localhost:3000/data",
+  "changeFrequency": "daily",
+  "priority": 0.6
+ },
+ {
+  "url": "http://localhost:3000/pricing",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/pricing",
+    "es": "http://localhost:3000/es/pricing",
+    "x-default": "http://localhost:3000/pricing"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/request",
+  "changeFrequency": "monthly",
+  "priority": 0.5
+ },
+ {
+  "url": "http://localhost:3000/delete-account",
+  "changeFrequency": "monthly",
+  "priority": 0.1
+ },
+ {
+  "url": "http://localhost:3000/es/pricing",
+  "changeFrequency": "monthly",
+  "priority": 0.6,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/pricing",
+    "es": "http://localhost:3000/es/pricing",
+    "x-default": "http://localhost:3000/pricing"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/es/signup",
+  "changeFrequency": "monthly",
+  "priority": 0.3,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/signup",
+    "es": "http://localhost:3000/es/signup",
+    "x-default": "http://localhost:3000/signup"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/es/login",
+  "changeFrequency": "monthly",
+  "priority": 0.3,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/login",
+    "es": "http://localhost:3000/es/login",
+    "x-default": "http://localhost:3000/login"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/es/forgot",
+  "changeFrequency": "monthly",
+  "priority": 0.3,
+  "alternates": {
+   "languages": {
+    "en": "http://localhost:3000/forgot",
+    "es": "http://localhost:3000/es/forgot",
+    "x-default": "http://localhost:3000/forgot"
+   }
+  }
+ },
+ {
+  "url": "http://localhost:3000/guides/how-contractors-find-work-from-building-permits",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/storm-damage-leads-from-weather-alerts-and-storm-reports",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/what-311-requests-tell-local-service-businesses",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/free-public-data-sources-for-local-leads",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/pay-per-lead-vs-flat-fee-alerts",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/federal-contracts-for-small-local-businesses",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/new-business-licenses-as-a-lead-source",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/guides/how-to-respond-to-a-local-lead-fast",
+  "changeFrequency": "monthly",
+  "priority": 0.7,
+  "lastModified": "2026-11-17T00:00:00.000Z"
+ },
+ {
+  "url": "http://localhost:3000/local/alabama",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/alaska",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/arizona",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/arkansas",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/california",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/colorado",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/connecticut",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/delaware",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/district-of-columbia",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/florida",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/georgia",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/hawaii",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/idaho",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/illinois",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/indiana",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/iowa",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/kansas",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/kentucky",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/louisiana",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/maine",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/maryland",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/massachusetts",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/michigan",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/minnesota",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/mississippi",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/missouri",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/montana",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/nebraska",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/nevada",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/new-hampshire",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/new-jersey",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/new-mexico",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/new-york",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/north-carolina",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/north-dakota",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/ohio",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/oklahoma",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/oregon",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/pennsylvania",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/rhode-island",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/south-carolina",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/south-dakota",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/tennessee",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/texas",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/utah",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/virginia",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/washington",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/wisconsin",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ },
+ {
+  "url": "http://localhost:3000/local/wyoming",
+  "changeFrequency": "daily",
+  "priority": 0.7
+ }
+]

@@ -154,7 +154,8 @@ describe('2. the NYC whole-building heat block contact never reaches a public ro
     for (const d of ['app', 'lib', 'components']) if (existsSync(d)) walk(d);
     const readers = files.filter((p) => /from\(\s*['"]holler_signal_contacts['"]/.test(readFileSync(p, 'utf8'))).sort();
     // A new reader of the contacts table must be added here by review.
-    const ALLOWED = ['lib/admin/', 'lib/builders/load.ts', 'lib/contacts/load.ts', 'lib/signals/store.ts'];
+    // Round 47: lib/requests/suggest.ts (owner-only queue page; contractor business names only, through builderName).
+    const ALLOWED = ['lib/admin/', 'lib/builders/load.ts', 'lib/contacts/load.ts', 'lib/signals/store.ts', 'lib/requests/suggest.ts'];
     for (const p of readers) expect(ALLOWED.some((a) => p.startsWith(a)), p).toBe(true);
     for (const p of files.filter((x) => /^app\/(local|guides|faq|data|\(public\)|es)\b/.test(x) || /^lib\/(seo|preview)\//.test(x))) {
       expect(readFileSync(p, 'utf8'), p).not.toMatch(/from\(\s*['"]holler_signal_contacts/);

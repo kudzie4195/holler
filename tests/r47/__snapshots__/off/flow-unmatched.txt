@@ -1,0 +1,107 @@
+{"state":"confirmed","closeUrl":"https://holler.test/request/close?token=<tok1>"}
+{
+ "holler_profiles": [],
+ "holler_requests": [
+  {
+   "id": "<uuid1>",
+   "created_at": "2026-11-17T12:00:00.000Z",
+   "public_id": "<pub1>",
+   "status": "open",
+   "trade": "roofing",
+   "zip": "30301",
+   "city": "Atlanta",
+   "state": "GA",
+   "place_slug": "smyrna-ga",
+   "lat": 33.8444,
+   "lon": -84.4741,
+   "description": "Roof leak over the kitchen after the storm. Call me at 404-555-1212, I am Sarah Connor.",
+   "public_summary": "Roof leak over the kitchen after the storm.",
+   "email": "resident.private+home@example.org",
+   "confirm_token_hash": "<hash1>",
+   "close_token_hash": "<hash2>",
+   "remove_token_hash": "<hash3>",
+   "consent_at": "2026-11-17T12:00:00.000Z",
+   "confirmed_at": "2026-11-17T12:00:00.000Z",
+   "expires_at": "2026-12-01T12:00:00.000Z",
+   "signal_id": 1
+  }
+ ],
+ "holler_signals": [
+  {
+   "id": 1,
+   "source": "holler-request",
+   "external_id": "<pub1>",
+   "kind": "ask",
+   "title": "Service request in Atlanta: Roofing",
+   "summary": null,
+   "url": "https://holler.test/request",
+   "lat": 33.8444,
+   "lon": -84.4741,
+   "city": "Atlanta",
+   "state": "GA",
+   "county": null,
+   "zip": "30301",
+   "place_slug": "smyrna-ga",
+   "categories": [
+    "roofing"
+   ],
+   "severity": 2,
+   "occurred_at": "2026-11-17T12:00:00.000Z",
+   "expires_at": "2026-12-01T12:00:00.000Z",
+   "data": {}
+  }
+ ]
+}
+Confirm your request on Holler
+Confirm your request
+
+You asked for Roofing in Atlanta, GA. Nothing is shared until you open this link and press the button:
+
+https://holler.test/request/confirm?token=<tok2>
+
+After you confirm, Holler's public pages show only the service and your city. Matching businesses near you see this:
+
+Roofing in Atlanta, GA
+Roof leak over the kitchen after the storm.
+
+A filter took out phone numbers, emails, links, street addresses and names. It can miss things. Businesses reply by email through Holler. They never see your address unless you answer them. Your request stays open 14 days.
+
+If this was not you, ignore this email. Nothing is posted and the request is deleted in 7 days.
+
+Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.
+
+New request on Holler: Roofing in Atlanta, GA
+New request on Holler: Roofing in Atlanta, GA
+
+ZIP 30301 | <pub1>
+
+What the resident wrote:
+Roof leak over the kitchen after the storm. Call me at 404-555-1212, I am Sarah Connor.
+
+What is public:
+Roof leak over the kitchen after the storm.
+
+If this breaks the rules, remove it. That takes it off public pages within about 15 minutes, stops replies and deletes the resident's email address and description.
+
+https://holler.test/request/close?token=<tok3>
+
+Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.
+
+Your request is live on Holler
+Your request is live
+
+Your request for Roofing in Atlanta, GA is on Holler now. Public pages show only the service and your city. We sent this to matching businesses near you:
+
+Roofing in Atlanta, GA
+Roof leak over the kitchen after the storm.
+
+Replies come to this inbox from Holler. Up to 5 businesses can reply. It stays open 14 days, then it comes down by itself.
+
+Holler does not check businesses or their work. This is not for emergencies.
+
+Got what you need? Close it. It leaves Holler's pages within about 15 minutes, and we delete your email address and your description: https://holler.test/request/close?token=<tok1>
+
+Keep this email. The same close link is in every reply we forward.
+
+Holler is run by ColorLabPro, Inc., 2535 Dallas Highway SW STE B #1036, Marietta, GA 30064, USA.
+

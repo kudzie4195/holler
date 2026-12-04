@@ -6,7 +6,8 @@ import { DESCRIPTION_MAX, DESCRIPTION_MIN, REPLY_MAX, REPLY_MIN } from './consta
  * which Safari's contact autofill can fill from the visitor's own card; a name no autofill rule maps keeps real people out of it.
  */
 export const HONEYPOT_FIELD = 'leave_blank';
-export const REQUEST_FIELDS = ['trade', 'zip', 'description', 'email', 'consent', HONEYPOT_FIELD] as const;
+// Round 47: `lang` ('es' from /es/request) is read only with HOLLER_REQUESTS_V2 on (lib/requests/service.ts createRequest).
+export const REQUEST_FIELDS = ['trade', 'zip', 'description', 'email', 'consent', HONEYPOT_FIELD, 'lang'] as const;
 export type RequestField = (typeof REQUEST_FIELDS)[number];
 
 export type RawRequest = Partial<Record<RequestField, unknown>>;

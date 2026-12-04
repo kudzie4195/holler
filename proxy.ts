@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { decidePublicRoute } from '@/lib/seo/route-check';
 import { updateSession } from '@/lib/supabase/proxy';
 import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
+import { requestPageAllowed, REQUEST_V2_PATHS } from '@/lib/requests/v2-paths';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -9,6 +10,16 @@ export async function proxy(request: NextRequest) {
   // before the page, exactly as an unknown slug below. On, the page is public: no cookies, no session.
   if (pathname === COVERAGE_PATH || pathname === COVERAGE_PATH_ES) {
     if (!coverageMapEnabled()) {
+      const res = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
+      res.headers.set('x-robots-tag', 'noindex');
+      return res;
+    }
+    return NextResponse.next();
+  }
+  // Round 47: the request portal v2 pages (/es/request, /es/request/sent, /request/status, /request/invite). Off, the same 404 as an
+  // unknown path, before the page runs; on, no cookies and no session.
+  if (REQUEST_V2_PATHS.includes(pathname)) {
+    if (!requestPageAllowed(pathname)) {
       const res = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
       res.headers.set('x-robots-tag', 'noindex');
       return res;
@@ -42,5 +53,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Round 18 ES: the Spanish account pages get the same session refresh and gate as their English twins.
   // Round 43: '/coverage' and '/es/coverage' (the coverage map's switch, above).
-  matcher: ['/coverage', '/es/coverage', '/app/:path*', '/onboarding/:path*', '/login', '/signup', '/forgot', '/es/login', '/es/signup', '/es/forgot', '/es/onboarding/:path*', '/local/:path*', '/for/:path*', '/guides/:path+', '/storms', '/storms/:path*'],
+  // Round 47: the request portal v2 pages (lib/requests/v2-paths.ts).
+  matcher: ['/coverage', '/es/coverage', '/es/request', '/es/request/sent', '/request/status', '/request/invite', '/app/:path*', '/onboarding/:path*', '/login', '/signup', '/forgot', '/es/login', '/es/signup', '/es/forgot', '/es/onboarding/:path*', '/local/:path*', '/for/:path*', '/guides/:path+', '/storms', '/storms/:path*'],
 };

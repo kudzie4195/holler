@@ -36,6 +36,10 @@ export const TOKEN_PAGE_PATHS = [
   '/waitlist/confirm',
   // The Spanish twin of /auth/confirm/continue (round 18 ES): same token in the URL, same rule.
   '/es/confirm',
+  // Round 47: the resident status page, the one-time invite reply page and the invite opt-out link carry a token in the URL.
+  '/request/status',
+  '/request/invite',
+  '/request/optout',
 ] as const;
 
 export const NO_REFERRER = [{ key: 'Referrer-Policy', value: 'no-referrer' }];

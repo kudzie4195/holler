@@ -35,6 +35,8 @@ import {
 } from './theme';
 
 export interface DigestItem {
+  /** Round 47 (HOLLER_REQUESTS_V2, set by the notify cron): a resident's request. It sorts first and says "Asked by a resident near you". */
+  residentAsk?: boolean;
   kind: string;
   /**
    * holler_matches.id of this member's own match row. Round 23: the card's own action deep-links to this card in the member's feed
@@ -224,7 +226,10 @@ function isUpdateItem(it: DigestItem): boolean {
 
 /** Act Now first; inside a label a stage update first, then the order the caller gave (a stable sort). The feed's own order. */
 export function digestOrder(items: readonly DigestItem[]): DigestItem[] {
-  return orderByLabel([...items.filter(isUpdateItem), ...items.filter((it) => !isUpdateItem(it))], (it) => it.label ?? 'coming_soon');
+  const base = (list: readonly DigestItem[]) => orderByLabel([...list.filter(isUpdateItem), ...list.filter((it) => !isUpdateItem(it))], (it) => it.label ?? 'coming_soon');
+  // Round 47: resident requests (residentAsk, only set with HOLLER_REQUESTS_V2 on) go first. None marked: exactly the order as before.
+  if (!items.some((it) => it.residentAsk)) return base(items);
+  return [...base(items.filter((it) => it.residentAsk)), ...base(items.filter((it) => !it.residentAsk))];
 }
 
 /** The most a subject should run where the record allows it (round 24, review P2-7): a phone lock screen shows about this much. */
@@ -766,6 +771,7 @@ export function renderDigest(opts: {
     const when = date && !isUpdateItem(it) ? `${ago} (${date})` : ago;
     const bidLabel = it.subtype === 'bid' && !title.includes(t(lang, 'bid.label')) ? t(lang, 'bid.label') : null;
     const meta = [
+      it.residentAsk ? t(lang, 'req.card.label') : null,
       bidLabel,
       place.kind === 'title' ? null : title,
       showPlace ? rawPlace : null,

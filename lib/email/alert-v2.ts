@@ -327,6 +327,8 @@ export interface CardParts {
   source: string | null;
   primary: CardAction;
   secondary: CardAction | null;
+  /** Round 47 (HOLLER_REQUESTS_V2): "Asked by a resident near you" on a resident's request. Absent on every other card. */
+  ask?: string;
 }
 
 export function cardParts(it: AlertV2Item, o: Pick<AlertV2Options, 'appUrl' | 'now' | 'radiusMi'>, lang: Lang): CardParts {
@@ -360,6 +362,7 @@ export function cardParts(it: AlertV2Item, o: Pick<AlertV2Options, 'appUrl' | 'n
     source: src && src !== primary.href ? src : null,
     primary,
     secondary,
+    ...(it.residentAsk ? { ask: t(lang, 'req.card.label') } : {}),
   };
 }
 
@@ -534,6 +537,7 @@ function cardHtml(p: CardParts, lang: Lang): string {
   const inner =
     chips +
     (p.freshness ? `<div class="h-meta" style="${textStyle(13, C.muted, 'margin:8px 0 0 0')}">${escapeHtml(p.freshness)}</div>` : '') +
+    (p.ask ? `<div class="h-why" style="${textStyle(14, C.brand, 'margin:8px 0 0 0;font-weight:600')}">${escapeHtml(p.ask)}</div>` : '') +
     `<div class="h-head" style="font-family:${F.body};font-size:19px;line-height:1.3;font-weight:700;margin:6px 0 0 0;color:${C.ink}">${escapeHtml(p.headline)}</div>` +
     (p.value ? `<div class="h-why" style="${textStyle(14, C.ink, 'margin:6px 0 0 0')}">${escapeHtml(p.value)}</div>` : '') +
     (p.contact ? `<div class="h-why" style="${textStyle(14, C.ink, 'margin:6px 0 0 0')}">${escapeHtml(p.contact)}</div>` : '') +
@@ -547,6 +551,7 @@ function cardText(p: CardParts, lang: Lang): string {
   return [
     `${p.tag}${p.area ? ` [${p.area}]` : ''}`,
     ...(p.freshness ? [p.freshness] : []),
+    ...(p.ask ? [p.ask] : []),
     p.headline,
     ...(p.value ? [p.value] : []),
     ...(p.contact ? [p.contact] : []),

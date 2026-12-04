@@ -26,6 +26,10 @@ const TOKEN_PAGES = [
   '/waitlist/confirm',
   // Round 18 ES (merged at round 19 integration): the Spanish twin of /auth/confirm/continue.
   '/es/confirm',
+  // Round 47: the resident status page, the invite reply page and the invite opt-out link.
+  '/request/status',
+  '/request/invite',
+  '/request/optout',
 ];
 
 describe('Referrer-Policy on token pages (P2-2)', () => {
@@ -44,7 +48,7 @@ describe('Referrer-Policy on token pages (P2-2)', () => {
   });
   it('every emailed token link points at one of the covered paths', async () => {
     const { readFileSync } = await import('node:fs');
-    const src = ['app/api/auth/forgot/route.ts', 'app/api/cron/notify/route.ts', 'lib/auth/verification.ts', 'lib/moat/run.ts', 'lib/requests/service.ts', 'lib/lifecycle/unsub.ts']
+    const src = ['app/api/auth/forgot/route.ts', 'app/api/cron/notify/route.ts', 'lib/auth/verification.ts', 'lib/moat/run.ts', 'lib/requests/service.ts', 'lib/requests/owner.ts', 'lib/lifecycle/unsub.ts']
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n');
     const paths = new Set<string>();

@@ -9,6 +9,7 @@ import { EN_SAM } from './en-sam';
 import { EN_ALERTS } from './en-alerts';
 import { EN_COVERAGE } from './en-coverage';
 import { EN_ACT } from './en-act';
+import { EN_REQUESTS } from './en-requests';
 
 export const en = {
   // ---- language names (shown in the Settings picker, always in their own language) ----
@@ -1520,6 +1521,8 @@ export const en = {
   ...EN_COVERAGE,
   // Round 44: acting on a card (lib/i18n/en-act.ts).
   ...EN_ACT,
+  // Round 47: the request portal v2 (lib/i18n/en-requests.ts).
+  ...EN_REQUESTS,
 } as const;
 
 export type DictKey = keyof typeof en;

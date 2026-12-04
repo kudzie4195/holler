@@ -30,6 +30,8 @@ import { ActOutcomeQuestion } from './feed/act-outcome';
 export type MatchStatus = 'new' | 'saved' | 'done' | 'dismissed';
 
 export interface FeedItem {
+  /** Round 47 (HOLLER_REQUESTS_V2, decided on the server): a resident's request; the card says "Asked by a resident near you". */
+  residentAsk?: boolean;
   id: number;
   status: MatchStatus;
   kind: string;
@@ -413,7 +415,17 @@ function MatchCard({
         {item.status === 'dismissed' ? <StatusBadge>{t(lang, 'card.dismissed')}</StatusBadge> : null}
       </div>
 
-      {item.approxNote ? <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p> : null}
+      {/* Round 47: the resident label shares the approx-note slot, so a card without it has exactly the tree it had (useId unchanged). */}
+      {item.residentAsk ? (
+        <>
+          {item.approxNote ? <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p> : null}
+          <p className="mt-2 text-sm font-semibold text-brand-text" data-testid="resident-ask">
+            {t(lang, 'req.card.label')}
+          </p>
+        </>
+      ) : item.approxNote ? (
+        <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p>
+      ) : null}
       {/* The old intent block ("Might need work ...") is gone: the brief's Source and What is uncertain lines carry it. */}
       <OpportunityChip label={item.label} deadline={item.deadline} lang={lang} hold={item.hold} isLicense={item.subtype === 'business'} />
       {item.bidLine ? <p className="mt-1 text-sm font-medium text-ink" data-testid="bid-line">{item.bidLine}</p> : null}
@@ -521,7 +533,17 @@ export function ActMatchCard({
         {item.status === 'dismissed' ? <StatusBadge>{t(lang, 'act.badge.not_for_me')}</StatusBadge> : null}
       </div>
 
-      {item.approxNote ? <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p> : null}
+      {/* Round 47: the resident label shares the approx-note slot, so a card without it has exactly the tree it had (useId unchanged). */}
+      {item.residentAsk ? (
+        <>
+          {item.approxNote ? <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p> : null}
+          <p className="mt-2 text-sm font-semibold text-brand-text" data-testid="resident-ask">
+            {t(lang, 'req.card.label')}
+          </p>
+        </>
+      ) : item.approxNote ? (
+        <p className="mt-2 text-sm text-muted" data-testid="approx-note">{item.approxNote}</p>
+      ) : null}
       <OpportunityChip label={item.label} deadline={item.deadline} lang={lang} hold={item.hold} isLicense={item.subtype === 'business'} />
       {item.bidLine ? <p className="mt-1 text-sm font-medium text-ink" data-testid="bid-line">{item.bidLine}</p> : null}
       {item.aiNote ? (

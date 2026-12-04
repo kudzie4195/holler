@@ -37,3 +37,14 @@ export function ownerPathAllowed(sub: string | null | undefined): boolean {
 
 /** The owner pages: refused requests get a real 404 from the proxy before any page shell is sent. */
 export const OWNER_PATH = '/app/owner';
+
+/**
+ * Round 47: the owner request queue (/app/owner/requests) has its own switch, HOLLER_REQUEST_ROUTING, instead of the manual bids switch.
+ * Same owner id rule. Read at call time.
+ */
+export const OWNER_REQUESTS_PATH = '/app/owner/requests';
+
+export function ownerRequestsPathAllowed(sub: string | null | undefined): boolean {
+  const on = /^(?:1|true|on|yes)$/i.test((process.env.HOLLER_REQUEST_ROUTING ?? '').trim());
+  return ownerDecision({ flagOn: on, ownerId: process.env[OWNER_USER_ID_ENV], userId: sub }) === 'ok';
+}
