@@ -262,7 +262,7 @@ describe('pages with the switch on', () => {
     on();
     vi.stubEnv('HOLLER_COVERAGE_MAP_ENABLED', '1');
     const t = text(renderToStaticMarkup((await CoveragePageEs()) as ReactElement));
-    expect(t).toContain('Lo que Holler lee en Chicago');
+    expect(t).toContain('Lo que Holler lee en la zona de Chicago');
     expect(t).toContain('Permisos de construcción (Ciudad de Chicago)');
     expect(t).toContain('Se lee ahora');
     expect(t).toContain('fuente pública');
@@ -295,7 +295,7 @@ describe('pages with the switch on', () => {
     const en = text(await renderCheck({ zip: '60608', trade: 'roofing' }));
     expect(en).toContain('What we read in Chicago');
     const es = text(await renderCheck({ zip: '60608', trade: 'roofing' }, 'es'));
-    expect(es).toContain('Lo que leemos en Chicago');
+    expect(es).toContain('Lo que leemos en la zona de Chicago');
     expect(es).not.toContain('Reading now');
     const before = h.loads;
     expect(text(await renderCheck({ zip: '30312', trade: 'roofing' }))).not.toContain('What we read');

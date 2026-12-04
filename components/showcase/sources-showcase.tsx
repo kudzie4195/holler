@@ -4,7 +4,7 @@ import type { MarketView } from '@/lib/showcase/view';
 
 /**
  * Round 49: "What Holler reads here" (behind HOLLER_SOURCES_SHOWCASE). Server components, no JavaScript: plain lists with the status in
- * words (never colour alone) and each source's own public link. The full block sits on /coverage under each launch market; the compact one
+ * words (never color alone) and each source's own public link. The full block sits on /coverage under each launch market; the compact one
  * on the city pages and the /check answer of those markets. Every word comes from lib/showcase/view.ts.
  */
 

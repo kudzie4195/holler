@@ -75,7 +75,7 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
       <a
         href={href}
         onClick={open}
-        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-lift hover:border-ink print:hidden"
+        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-lift hover:border-ink print:hidden"
       >
         {w.button}
       </a>

@@ -11,7 +11,7 @@ export const ES_SHOWCASE: Record<keyof typeof EN_SHOWCASE, string> = {
   'show.lead': 'Los registros públicos que Holler lee en {market}, agrupados por tipo. Cada estado viene de la misma revisión que se hace a cada fuente todos los días.',
   'show.lead_compact': 'Los registros públicos que Holler lee aquí y cómo está cada uno hoy.',
   'show.market.new-york': 'la ciudad de Nueva York',
-  'show.market.chicago': 'Chicago',
+  'show.market.chicago': 'la zona de Chicago',
   'show.market.philadelphia': 'Filadelfia',
   'show.market.washington-dc': 'el área de DC',
   'show.group.permit': 'Permisos de construcción',
