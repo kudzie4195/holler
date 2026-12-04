@@ -226,7 +226,7 @@ async function Check({ searchParams }: { searchParams: PageProps<'/check'>['sear
   }
 
   const h = await headers();
-  const limit = await gateCheck(clientIp(new Request('https://holler.invalid/check', { headers: h })), hit);
+  const limit = await gateCheck(clientIp(new Request('https://holler.invalid/check', { headers: h })), hit, { userAgent: h.get('user-agent') });
   if (limit === 'limited') {
     return (
       <>

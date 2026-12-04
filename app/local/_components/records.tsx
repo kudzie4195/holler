@@ -7,6 +7,7 @@ import { FamilyMark, H2, Ledger, linkClass, type Family } from './ui';
 import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
 import { ARCGIS_DATASETS } from '@/lib/signals/adapters/arcgis-datasets';
 import { sourceAttribution } from '@/lib/signals/source-attribution';
+import { recordMarker } from '@/lib/hardening/provenance';
 
 /**
  * Round 21 final review P3: business sources whose summary ends with the premises address (round 20 NEXT `premises`). The two-line clamp
@@ -36,7 +37,8 @@ const FAMILY_LABEL: Record<Family, string> = { weather: 'Weather', spending: 'Pe
 export function ItemRow({ item, ask, asOf }: { item: SectionItem; ask: boolean; asOf: string }) {
   const src = sourceInfo(item.source);
   return (
-    <li className="py-4">
+    // Round 50 (HOLLER_HARDENING_ENABLED): data-hr, the record's provenance code (lib/hardening/provenance.ts); off, no attribute.
+    <li className="py-4" data-hr={recordMarker(item.id)}>
       <p className="font-medium leading-snug">
         {item.url ? (
           <a href={item.url} target="_blank" rel={ask ? 'nofollow ugc noopener' : 'noopener'} className={`${linkClass} -my-3 inline-block py-3`}>

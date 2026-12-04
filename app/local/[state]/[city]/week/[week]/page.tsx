@@ -12,6 +12,7 @@ import { isWeekIndexable, isoDay, mondayOf, weekPath } from '@/lib/seo/week';
 import { fmtDate } from '@/lib/seo/view';
 import { JsonLd } from '../../../../_components/jsonld';
 import { SectionCard } from '../../../../_components/records';
+import { publicSample } from '@/lib/hardening/switch';
 import { Page, PageHeader, PrimaryLink, linkClass, PublicRecordsNote } from '../../../../_components/ui';
 import { cityOffer } from '@/lib/seo/city-offer';
 
@@ -175,13 +176,14 @@ export default async function WeekPage({ params }: Props) {
 
       <div className="mt-12 flex flex-col gap-14">
         {visible.map((s) => {
-          const items = data.sections[s.id] ?? [];
+          // Round 50 (HOLLER_HARDENING_ENABLED): the same small sample as the city page (publicSample); the count stays the full one. Off, all rows.
+          const items = publicSample(data.sections[s.id] ?? []);
           return (
             <SectionCard
               key={s.id}
               def={weekSection(s)}
               items={items}
-              total={data.counts[s.id] ?? items.length}
+              total={data.counts[s.id] ?? data.sections[s.id]?.length ?? 0}
               asOf={data.asOf}
               lowerBound={data.truncated}
             />

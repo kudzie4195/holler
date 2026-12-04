@@ -3,6 +3,9 @@ import { decidePublicRoute } from '@/lib/seo/route-check';
 import { updateSession } from '@/lib/supabase/proxy';
 import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '@/lib/coverage/switch';
 import { requestPageAllowed, REQUEST_V2_PATHS } from '@/lib/requests/v2-paths';
+import { hardeningEnabled } from '@/lib/hardening/switch';
+import { gatePublicPage, isLimitedPublicPath, tooManyPagesResponse } from '@/lib/hardening/page-limit';
+import { hit } from '@/lib/auth/ratelimit';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -42,6 +45,11 @@ export async function proxy(request: NextRequest) {
       const res = NextResponse.rewrite(new URL('/_holler-not-found', request.url), { status: 404 });
       res.headers.set('x-robots-tag', 'noindex');
       return res;
+    }
+    // Round 50 (HOLLER_HARDENING_ENABLED, lib/hardening/page-limit.ts): a light per-address limit on the record pages. Verified
+    // Googlebot and Bingbot never count; it fails open. Off, nothing runs here.
+    if (hardeningEnabled() && isLimitedPublicPath(pathname) && (await gatePublicPage(request, { hit })) === 'limited') {
+      return tooManyPagesResponse();
     }
     return NextResponse.next();
   }

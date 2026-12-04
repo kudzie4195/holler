@@ -4,6 +4,10 @@ import { DocPage, DocSection } from '@/components/doc-page';
 import { COMPANY } from '@/lib/legal/company';
 import { TERMS_UPDATED, Support, supportAddress } from '@/lib/legal/pages';
 import { PUBLIC_PRICES } from '@/lib/plan/public-prices';
+import { hardeningEnabled } from '@/lib/hardening/switch';
+
+/** Round 50: the date the no-copying clause was added; shown only while HOLLER_HARDENING_ENABLED is on. */
+const TERMS_UPDATED_R50 = 'December 4, 2026';
 
 export const metadata: Metadata = {
   title: 'Terms',
@@ -18,7 +22,7 @@ export default function TermsPage() {
     <DocPage
       title="Terms"
       intro="This is the agreement between you and the company that runs Holler. It is written to be read. Using Holler means you accept it."
-      updated={TERMS_UPDATED}
+      updated={hardeningEnabled() ? TERMS_UPDATED_R50 : TERMS_UPDATED}
     >
       <DocSection title="Who we are">
         <p>
@@ -291,6 +295,51 @@ export default function TermsPage() {
           you may use Holler for its normal purpose. You may link to our public pages. You may not copy them in bulk.
         </p>
       </DocSection>
+
+      {/* Round 50 (HOLLER_HARDENING_ENABLED): the no-copying clause, in English and Spanish. Off, this section is not rendered. */}
+      {hardeningEnabled() ? (
+        <DocSection title="Copying, scraping and republishing">
+          <ul>
+            <li>You may read Holler&apos;s public pages, link to them and quote a few lines with a link back to the page.</li>
+            <li>
+              Do not use a bot, script or service to collect Holler&apos;s records, counts or pages in bulk. Search engines and AI
+              assistants that follow our robots.txt may index our pages to show them in results and answers, with a link back.
+            </li>
+            <li>
+              Do not copy, republish or sell Holler&apos;s pages, records, counts or lists in bulk, on a website, in an app, in a
+              dataset or anywhere else. Rewording them does not make it allowed.
+            </li>
+            <li>
+              Do not get around our limits, for example by spreading requests over many addresses, and do not use an account to pull
+              data into another service.
+            </li>
+          </ul>
+          <p>
+            Our pages carry hidden markers so we can recognize copies. If we find Holler&apos;s pages or data copied, we may block
+            access and take legal action. The public records themselves belong to the agencies that publish them, and you can get
+            them from those agencies. These terms protect how Holler selects, arranges and words them.
+          </p>
+          <div lang="es" className="flex flex-col gap-3">
+            <p>
+              <strong>En español.</strong> Puede leer las páginas públicas de Holler, enlazarlas y citar unas pocas líneas con un
+              enlace a la página. No use robots, programas ni servicios para sacar registros, cifras o páginas de Holler en grandes
+              cantidades. Los buscadores y los asistentes de IA que respetan nuestro robots.txt pueden indexar nuestras páginas para
+              mostrarlas en sus resultados y respuestas, con un enlace a la página.
+            </p>
+            <p>
+              No copie, no vuelva a publicar y no venda en grandes cantidades las páginas, los registros, las cifras o las listas de
+              Holler, ni en un sitio web, ni en una aplicación, ni en un conjunto de datos. Cambiar las palabras no lo permite. No
+              intente saltarse nuestros límites, por ejemplo repartiendo pedidos entre muchas direcciones, y no use una cuenta para
+              pasar datos a otro servicio.
+            </p>
+            <p>
+              Nuestras páginas llevan marcas ocultas para reconocer copias. Si encontramos copiadas las páginas o los datos de Holler,
+              podemos bloquear el acceso y tomar acciones legales. Los registros públicos pertenecen a las agencias que los publican, y
+              usted puede obtenerlos de ellas. Estos términos protegen cómo Holler los elige, los ordena y los redacta.
+            </p>
+          </div>
+        </DocSection>
+      ) : null}
 
       <DocSection title="Other companies' services">
         <p>

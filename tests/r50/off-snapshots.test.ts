@@ -25,7 +25,7 @@ vi.mock('@/lib/check/load', () => ({
     items: items('permits', 30, 5000).map((i) => ({ ...i, place: 'Atlanta, GA', lat: 33.75, lon: -84.39 })),
   })),
 }));
-const hitMock = vi.fn(async (_limits: unknown[]) => 'allowed' as const);
+const hitMock = vi.fn(async (limits: unknown[]) => (limits.length >= 0 ? ('allowed' as const) : ('allowed' as const)));
 vi.mock('@/lib/auth/ratelimit', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth/ratelimit')>()),
   hit: (limits: unknown[]) => hitMock(limits),

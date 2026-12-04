@@ -72,6 +72,13 @@ export const LIMITS = {
   /** Waitlist signups per email address per day. Pass the address; only a keyed hash is stored. */
   // 3 a day: every accepted sign-up sends one confirmation email (double opt-in), so one mailbox is never flooded (round 19 review).
   waitlistEmail: (email: string): Limit => ({ key: rateKey('waitlist', 'email', email), max: 3, windowSeconds: 86_400 }),
+  /**
+   * Round 50 (HOLLER_HARDENING_ENABLED): public data pages (/local, /for, /storms) per address per 10 minutes, IPv6 by /64 (pass
+   * lib/hardening/ip.ts ipBucket). A person reading city pages stays far below it. Verified Googlebot and Bingbot never count.
+   */
+  publicPageIp: (bucket: string): Limit => ({ key: rateKey('page', 'ip', bucket), max: 150, windowSeconds: 600 }),
+  /** Round 50: the free check (/check, /es/check, /api/m/check) per address per hour, beside its 15 a minute (lib/check/limit.ts). */
+  checkIpHour: (bucket: string): Limit => ({ key: rateKey('check-hour', 'ip', bucket), max: 120, windowSeconds: 3600 }),
 } as const;
 
 export const RATE_LIMIT_MESSAGE = 'Too many tries. Wait a bit, then try again.';
