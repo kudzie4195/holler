@@ -11,6 +11,9 @@ const UNIQUE: Record<string, string[][]> = {
   holler_matches: [['user_id', 'signal_id']],
   holler_requests: [['public_id'], ['confirm_token_hash'], ['close_token_hash'], ['remove_token_hash']],
   holler_request_replies: [['request_id', 'user_id']],
+  // Round 47 (migration 0047).
+  holler_request_invites: [['request_id', 'email_hash'], ['reply_token_hash'], ['optout_token_hash']],
+  holler_request_optouts: [['email_hash']],
 };
 
 export class FakeDb {

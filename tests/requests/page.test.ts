@@ -3,7 +3,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import RequestPage, { metadata } from '../../app/request/page';
+import RequestPage, { generateMetadata } from '../../app/request/page';
+
+const metadata = generateMetadata();
 import RequestSentPage, { metadata as sentMetadata } from '../../app/request/sent/page';
 import { RequestForm } from '../../components/request-form';
 import { requestTradeGroups } from '../../lib/requests/trades';

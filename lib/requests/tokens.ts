@@ -10,7 +10,7 @@ import { rateDigest } from '@/lib/auth/limits';
  *   put in every email we send for that request (we cannot re-create a random token later because only its hash is kept).
  *   The request id is a random UUID that is never shown anywhere.
  */
-export type TokenKind = 'confirm' | 'close' | 'remove';
+export type TokenKind = 'confirm' | 'close' | 'remove' | 'status' | 'invite' | 'optout';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -18,7 +18,7 @@ export function randomToken(): string {
   return randomBytes(32).toString('base64url');
 }
 
-export function linkToken(kind: 'close' | 'remove', requestId: string, secret: string): string {
+export function linkToken(kind: 'close' | 'remove' | 'status', requestId: string, secret: string): string {
   if (!secret) throw new Error('missing secret');
   return createHmac('sha256', secret).update(`holler-request:${kind}:v1:${requestId}`).digest('base64url');
 }

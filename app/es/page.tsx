@@ -12,6 +12,8 @@ import { tradeLabel } from '@/lib/check/trades';
 import { FROM_MONTHLY, TRIAL_DAYS, TRIAL_HEADLINE_KEY, TRIAL_MONTHS } from '@/lib/plan/price-copy';
 import { priceLabel } from '@/lib/stripe/plans';
 import { TIER_NAMES } from '@/lib/plan/limits';
+import { RequestCta, withBefore } from '@/components/request-cta';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
 
 const L = 'es' as const;
 const PAIR = ES_PAIRS[0];
@@ -141,7 +143,8 @@ export default function HomeEs() {
           </p>
         </section>
 
-        <section aria-labelledby="faq-h" className={`${PAGE_BOX} pb-14`}>
+        {/* Ronda 47 (HOLLER_REQUESTS_V2): el bloque comparte el lugar de las preguntas (withBefore); apagado, el árbol es el mismo. */}
+        {withBefore(requestsV2Enabled() ? <RequestCta lang="es" boxed /> : null, <section aria-labelledby="faq-h" className={`${PAGE_BOX} pb-14`}>
           <h2 id="faq-h" className="text-3xl text-ink md:text-4xl">{t(L, 'faq.h')}</h2>
           <Ledger as="div" className="mt-5">
             {FAQS.map((f) => (
@@ -154,7 +157,7 @@ export default function HomeEs() {
           <p className="mt-4">
             <Link href="/faq" hrefLang="en" className="inline-flex min-h-11 items-center font-semibold text-brand-text underline">{t(L, 'faq.more')}</Link>
           </p>
-        </section>
+        </section>)}
 
         <section className="on-brand bg-brand">
           <div className={`${PAGE_BOX} flex flex-col gap-5 py-14`}>

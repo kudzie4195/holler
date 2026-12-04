@@ -25,6 +25,8 @@ import { matchScope } from '@/lib/plan/scope';
 import { HOLLER_REQUEST_SOURCE, isEndedRequest } from '@/lib/signals/request-visibility';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requestTextForMember } from '@/lib/requests/details';
+import { residentFirst } from '@/lib/requests/resident-first';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
 import { loadMemberContacts } from '@/lib/outreach/loader';
 import { loadFeedback } from '@/lib/feedback/service';
 import type { FeedbackState } from '@/lib/feedback/types';
@@ -304,11 +306,15 @@ async function loadDashboard() {
     const doneIds = ordered.filter((m) => m.status === 'done').map((m) => m.id);
     if (doneIds.length > 0) outcomes = await loadOutcomes(supabase, user.id, doneIds);
   }
-  const shownOrder = actOn ? onItFirst(ordered) : ordered;
+  // Round 47 (HOLLER_REQUESTS_V2): a resident's request first, labelled "Asked by a resident near you". Off: the order is exactly as before.
+  const residentAsks = requestsV2Enabled() && !access.locked;
+  const actOrder = actOn ? onItFirst(ordered) : ordered;
+  const shownOrder = residentAsks ? residentFirst(actOrder, (m) => (Array.isArray(m.signal) ? m.signal[0] : m.signal)?.source) : actOrder;
   const items: FeedItem[] = shownOrder.map((m) => {
     const s = (Array.isArray(m.signal) ? m.signal[0] : m.signal) as SignalRow;
     const isRequest = s.source === HOLLER_REQUEST_SOURCE;
     const base: FeedItem = {
+      ...(residentAsks && isRequest ? { residentAsk: true } : {}),
       id: m.id,
       status: m.status,
       kind: s.kind,

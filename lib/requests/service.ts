@@ -3,6 +3,8 @@ import { LIMITS, type Limit } from '@/lib/auth/limits';
 import type { HitResult } from '@/lib/auth/ratelimit';
 import { contactAddress } from '@/lib/email/templates';
 import { renderRequestAdmin, renderRequestConfirm, renderRequestPublished, renderRequestReply } from '@/lib/email/request-emails';
+import { renderConfirmV2, renderPublishedV2, renderReplyV2 } from '@/lib/email/request-emails-v2';
+import { parseLang, type Lang } from '@/lib/i18n';
 import { lookupZip, nearestCity } from '@/lib/geo';
 import { matchSignals } from '@/lib/signals/match';
 import { canSeeAlerts, insertMatches, insertNewSignals, loadProfiles, type StoredSignal } from '@/lib/signals/store';
@@ -54,6 +56,14 @@ export interface RequestDeps {
   isTrade: (id: string) => boolean;
   /** REQUESTS_ENABLED: false pauses new requests (the form shows a note, the API answers 503). Default true. */
   enabled?: boolean;
+  /**
+   * Round 47 switches (lib/requests/v2-switch.ts), all off when absent, and then nothing below reads or writes a round 47 column.
+   * v2: HOLLER_REQUESTS_V2 (status link, language, matched count, v2 emails). routing: HOLLER_REQUEST_ROUTING (unmatched requests go to
+   * the owner queue). invites: HOLLER_REQUEST_INVITES (invite replies count toward the 5-reply cap).
+   */
+  v2?: boolean;
+  routing?: boolean;
+  invites?: boolean;
 }
 
 export interface RequestRow {
@@ -84,12 +94,34 @@ function clock(deps: Pick<RequestDeps, 'now'>): Date {
   return deps.now ? deps.now() : new Date();
 }
 
-function placeLabel(r: Pick<RequestRow, 'city' | 'state' | 'zip'>): string {
+export function placeLabel(r: Pick<RequestRow, 'city' | 'state' | 'zip'>): string {
   return r.city && r.state ? `${r.city}, ${r.state}` : r.city ?? `ZIP ${r.zip}`;
 }
 
-export function closeUrlFor(siteUrl: string, requestId: string, secret: string): string {
-  return `${siteUrl}/request/close?token=${linkToken('close', requestId, secret)}`;
+export function closeUrlFor(siteUrl: string, requestId: string, secret: string, lang?: Lang): string {
+  return `${siteUrl}/request/close?token=${linkToken('close', requestId, secret)}${lang === 'es' ? '&lang=es' : ''}`;
+}
+
+/** Round 47: the resident's private status page. The token is derived from the request id like the close token; only its hash is stored. */
+export function statusUrlFor(siteUrl: string, requestId: string, secret: string): string {
+  return `${siteUrl}/request/status?token=${linkToken('status', requestId, secret)}`;
+}
+
+/** Round 47: the trade's name in the resident's language (the Spanish trade list where it has one). */
+export function tradeLabelIn(lang: Lang, trade: string): string {
+  return lang === 'es' ? tradeLabel(trade, 'es') : tradeLabel(trade);
+}
+
+/** Round 47 columns of one request (migration 0047). Read only with a switch on. Never throws: a failed read is English, unknown count. */
+export async function readV2Fields(db: Db, id: string): Promise<{ lang: Lang; matched: number | null; routeState: string | null }> {
+  try {
+    const { data, error } = await db.from('holler_requests').select('lang, matched_members, route_state').eq('id', id).maybeSingle();
+    if (error || !data) return { lang: 'en', matched: null, routeState: null };
+    const d = data as { lang?: unknown; matched_members?: unknown; route_state?: unknown };
+    return { lang: parseLang(d.lang), matched: typeof d.matched_members === 'number' ? d.matched_members : null, routeState: typeof d.route_state === 'string' ? d.route_state : null };
+  } catch {
+    return { lang: 'en', matched: null, routeState: null };
+  }
 }
 function removeUrlFor(siteUrl: string, requestId: string, secret: string): string {
   return `${siteUrl}/request/close?token=${linkToken('remove', requestId, secret)}`;
@@ -151,6 +183,8 @@ export async function createRequest(deps: RequestDeps, raw: RawRequest, ip: stri
   const now = clock(deps);
   const id = newRequestId();
   const confirmToken = randomToken();
+  // Round 47: the language the resident used, only with HOLLER_REQUESTS_V2 on (the column is migration 0047).
+  const lang: Lang = deps.v2 ? parseLang(raw.lang) : 'en';
   const row = {
     id,
     public_id: newPublicId(),
@@ -170,6 +204,7 @@ export async function createRequest(deps: RequestDeps, raw: RawRequest, ip: stri
     remove_token_hash: hashToken('remove', linkToken('remove', id, deps.secret)),
     consent_at: now.toISOString(),
     created_at: now.toISOString(),
+    ...(deps.v2 ? { status_token_hash: hashToken('status', linkToken('status', id, deps.secret)), lang } : {}),
   };
 
   const { error } = await deps.db.from('holler_requests').insert(row);
@@ -178,14 +213,25 @@ export async function createRequest(deps: RequestDeps, raw: RawRequest, ip: stri
     return { status: 'unavailable' };
   }
 
-  const mail = renderRequestConfirm({
-    confirmUrl: `${deps.siteUrl}/request/confirm?token=${confirmToken}`,
-    tradeLabel: tradeLabel(row.trade),
-    place: placeLabel(row),
-    summary: row.public_summary,
-    openDays: OPEN_DAYS,
-    confirmDays: CONFIRM_DAYS,
-  });
+  const mail = deps.v2
+    ? renderConfirmV2({
+        lang,
+        confirmUrl: `${deps.siteUrl}/request/confirm?token=${confirmToken}${lang === 'es' ? '&lang=es' : ''}`,
+        tradeLabel: tradeLabelIn(lang, row.trade),
+        place: placeLabel(row),
+        summary: row.public_summary,
+        openDays: OPEN_DAYS,
+        confirmDays: CONFIRM_DAYS,
+        statusUrl: statusUrlFor(deps.siteUrl, id, deps.secret),
+      })
+    : renderRequestConfirm({
+        confirmUrl: `${deps.siteUrl}/request/confirm?token=${confirmToken}`,
+        tradeLabel: tradeLabel(row.trade),
+        place: placeLabel(row),
+        summary: row.public_summary,
+        openDays: OPEN_DAYS,
+        confirmDays: CONFIRM_DAYS,
+      });
   const sent = await deps.send({ to: input.email, subject: mail.subject, html: mail.html, text: mail.text }).catch(() => false);
   if (!sent) {
     // Nobody can confirm a request whose link never went out; drop it so no email address sits unused.
@@ -201,8 +247,8 @@ export async function createRequest(deps: RequestDeps, raw: RawRequest, ip: stri
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 export type ConfirmResult =
-  | { state: 'confirmed'; closeUrl: string }
-  | { state: 'already_open'; closeUrl: string }
+  | { state: 'confirmed'; closeUrl: string; statusUrl?: string; lang?: Lang }
+  | { state: 'already_open'; closeUrl: string; statusUrl?: string; lang?: Lang }
   | { state: 'ended' }
   | { state: 'invalid' }
   | { state: 'error' };
@@ -211,6 +257,11 @@ async function findBy(db: Db, column: string, value: string): Promise<{ row: Req
   const { data, error } = await db.from('holler_requests').select(REQUEST_COLUMNS).eq(column, value).maybeSingle();
   if (error) return { row: null, error: true };
   return { row: (data as RequestRow | null) ?? null, error: false };
+}
+
+/** Round 47: one request by its id (the same columns every reader here uses). */
+export async function requestById(db: Db, id: string): Promise<{ row: RequestRow | null; error: boolean }> {
+  return findBy(db, 'id', id);
 }
 
 /** Expires the public record of a request at once (the scan cron deletes it on its next run). Never throws. */
@@ -242,6 +293,15 @@ async function stillOpen(db: Db, id: string, now: Date): Promise<RequestRow | nu
  * the row itself (closeRequest always expires the public row after changing the status).
  */
 async function publish(deps: RequestDeps, row: RequestRow, expiresAt: Date, now: Date): Promise<'live' | 'ended'> {
+  return (await publishCounted(deps, row, expiresAt, now)).outcome;
+}
+
+/**
+ * publish, plus how many members the request was matched to (null when matching failed). Round 47: with HOLLER_REQUESTS_V2 or
+ * HOLLER_REQUEST_ROUTING on the count is stored (matched_members), and with routing on a request that matched nobody goes into the owner
+ * queue (route_state 'queued'), once: a request the owner already handled is never queued again.
+ */
+async function publishCounted(deps: RequestDeps, row: RequestRow, expiresAt: Date, now: Date): Promise<{ outcome: 'live' | 'ended'; matched: number | null }> {
   const signal = buildRequestSignal(row, { siteUrl: deps.siteUrl, now, expiresAt });
   const inserted = await insertNewSignals(deps.db, [signal]);
   let stored: StoredSignal | null = inserted[0] ?? null;
@@ -260,12 +320,13 @@ async function publish(deps: RequestDeps, row: RequestRow, expiresAt: Date, now:
   if (fresh === 'error') throw new Error('request not readable');
   if (!fresh) {
     await expireSignal(deps.db, row.public_id, now);
-    return 'ended';
+    return { outcome: 'ended', matched: null };
   }
   if (fresh.signal_id !== stored.id) {
     // Conditional: a request closed in the meantime is never linked to a public row again.
     await deps.db.from('holler_requests').update({ signal_id: stored.id }).eq('id', row.id).eq('status', 'open');
   }
+  let matched: number | null = null;
   try {
     const profiles = await loadProfiles(deps.db, now);
     const matches = matchSignals([stored], profiles, undefined, now);
@@ -274,11 +335,32 @@ async function publish(deps: RequestDeps, row: RequestRow, expiresAt: Date, now:
       // Outcome log (migration 0015). Never throws.
       await logAlerts(deps.db, alertLogRowsFor(matches, [stored], profiles));
     }
+    matched = new Set(matches.map((m) => m.user_id)).size;
   } catch (e) {
     // The record is public and stays so; the next confirm click (or a re-run) matches again.
     console.error('[requests] matching failed', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
   }
-  return 'live';
+  if (matched !== null && (deps.v2 || deps.routing)) await recordMatched(deps, row.id, matched, now);
+  return { outcome: 'live', matched };
+}
+
+/** Round 47: stores the matched count, and queues an unmatched request for the owner (routing on). Never throws. */
+async function recordMatched(deps: RequestDeps, id: string, matched: number, now: Date): Promise<void> {
+  try {
+    const { error } = await deps.db.from('holler_requests').update({ matched_members: matched }).eq('id', id);
+    if (error) console.error('[requests] matched count not stored', error.code ?? 'unknown');
+    if (deps.routing && matched === 0) {
+      const q = await deps.db
+        .from('holler_requests')
+        .update({ route_state: 'queued', routed_at: now.toISOString() })
+        .eq('id', id)
+        .eq('status', 'open')
+        .is('route_state', null);
+      if (q.error) console.error('[requests] owner queue not updated', q.error.code ?? 'unknown');
+    }
+  } catch {
+    console.error('[requests] matched count not stored');
+  }
 }
 
 export async function confirmRequest(deps: RequestDeps, token: unknown): Promise<ConfirmResult> {
@@ -306,8 +388,9 @@ export async function confirmRequest(deps: RequestDeps, token: unknown): Promise
     if (won && won.length > 0) {
       const opened: RequestRow = { ...row, status: 'open', confirmed_at: now.toISOString(), expires_at: expiresAt.toISOString() };
       let outcome: 'live' | 'ended';
+      let matched: number | null = null;
       try {
-        outcome = await publish(deps, opened, expiresAt, now);
+        ({ outcome, matched } = await publishCounted(deps, opened, expiresAt, now));
       } catch {
         // Put it back so the same link works again; nothing became public.
         await deps.db
@@ -326,6 +409,13 @@ export async function confirmRequest(deps: RequestDeps, token: unknown): Promise
         return latest === 'error' ? { state: 'confirmed', closeUrl } : { state: 'ended' };
       }
       await notifyAdmin(deps, latest);
+      if (deps.v2) {
+        const lang = (await readV2Fields(deps.db, latest.id)).lang;
+        const v2Close = closeUrlFor(deps.siteUrl, row.id, deps.secret, lang);
+        const statusUrl = statusUrlFor(deps.siteUrl, row.id, deps.secret);
+        await notifyResidentLiveV2(deps, latest, { lang, closeUrl: v2Close, statusUrl, matched });
+        return { state: 'confirmed', closeUrl: v2Close, statusUrl, lang };
+      }
       await notifyResidentLive(deps, latest, closeUrl);
       return { state: 'confirmed', closeUrl };
     }
@@ -343,7 +433,37 @@ export async function confirmRequest(deps: RequestDeps, token: unknown): Promise
   } catch {
     return { state: 'error' };
   }
+  if (deps.v2) {
+    const lang = (await readV2Fields(deps.db, row.id)).lang;
+    return { state: 'already_open', closeUrl: closeUrlFor(deps.siteUrl, row.id, deps.secret, lang), statusUrl: statusUrlFor(deps.siteUrl, row.id, deps.secret), lang };
+  }
   return { state: 'already_open', closeUrl };
+}
+
+/** Round 47 (HOLLER_REQUESTS_V2): the live email in the resident's language, with the status link and the honest no-member line. */
+async function notifyResidentLiveV2(
+  deps: RequestDeps,
+  row: RequestRow,
+  o: { lang: Lang; closeUrl: string; statusUrl: string; matched: number | null },
+): Promise<void> {
+  if (!row.email) return;
+  try {
+    const mail = renderPublishedV2({
+      lang: o.lang,
+      tradeLabel: tradeLabelIn(o.lang, row.trade),
+      place: placeLabel(row),
+      summary: row.public_summary,
+      closeUrl: o.closeUrl,
+      statusUrl: o.statusUrl,
+      openDays: OPEN_DAYS,
+      matched: o.matched,
+      routing: deps.routing === true,
+    });
+    const ok = await deps.send({ to: row.email, subject: mail.subject, html: mail.html, text: mail.text });
+    if (!ok) console.error('[requests] live notice not sent');
+  } catch {
+    console.error('[requests] live notice failed');
+  }
 }
 
 /** Once, on the click that publishes: "your request is live", with the close link. A failed send never undoes the confirm. */
@@ -386,7 +506,7 @@ async function notifyAdmin(deps: RequestDeps, row: RequestRow): Promise<void> {
 // Close (resident) and remove (site owner)
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type CloseResult = { state: 'closed' | 'removed' | 'already_closed' | 'invalid' | 'error' };
+export type CloseResult = { state: 'closed' | 'removed' | 'already_closed' | 'invalid' | 'error'; statusUrl?: string; lang?: Lang };
 
 /**
  * One link format for both: the token is looked up as a close token, then as a remove token.
@@ -423,8 +543,10 @@ export async function closeRequest(deps: RequestDeps, token: unknown): Promise<C
   // or has already written the row, which this expires.
   await expireSignal(deps.db, row.public_id, nowDate);
 
-  if (already) return { state: 'already_closed' };
-  return { state: kind === 'close' ? 'closed' : 'removed' };
+  const state = already ? 'already_closed' : kind === 'close' ? 'closed' : 'removed';
+  // Round 47 (HOLLER_REQUESTS_V2): the answer page links back to the status page, in the resident's language.
+  if (deps.v2 && deps.secret) return { state, statusUrl: statusUrlFor(deps.siteUrl, row.id, deps.secret), lang: (await readV2Fields(deps.db, row.id)).lang };
+  return { state };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -545,7 +667,10 @@ export async function replyToRequest(
     .select('id', { count: 'exact', head: true })
     .eq('request_id', request.id);
   if (cErr) return { code: 'unavailable' };
-  if ((forRequest ?? 0) >= MAX_REPLIES_PER_REQUEST) return { code: 'full' };
+  // Round 47 (HOLLER_REQUEST_INVITES): a reply from an invited business counts toward the same cap of 5.
+  const invited = deps.invites ? await inviteReplyCount(db, request.id) : 0;
+  if (invited === null) return { code: 'unavailable' };
+  if ((forRequest ?? 0) + invited >= MAX_REPLIES_PER_REQUEST) return { code: 'full' };
 
   const { count: today, error: dErr } = await db
     .from('holler_request_replies')
@@ -580,7 +705,21 @@ export async function replyToRequest(
   }
 
   const businessPlace = [ctx.profile.city, ctx.profile.state].filter(Boolean).join(', ') || null;
-  const mail = renderRequestReply({
+  const lang = deps.v2 ? (await readV2Fields(db, request.id)).lang : 'en';
+  const mail = deps.v2
+    ? renderReplyV2({
+        lang,
+        businessName: ctx.profile.business_name,
+        businessPlace,
+        message: msg.message,
+        tradeLabel: tradeLabelIn(lang, request.trade),
+        place: placeLabel(request),
+        closeUrl: closeUrlFor(deps.siteUrl, request.id, deps.secret, lang),
+        statusUrl: statusUrlFor(deps.siteUrl, request.id, deps.secret),
+        reportAddress: contactAddress(),
+        replyRef: `${request.public_id}-${replyId}`,
+      })
+    : renderRequestReply({
     businessName: ctx.profile.business_name,
     businessPlace,
     message: msg.message,
@@ -598,6 +737,21 @@ export async function replyToRequest(
     return { code: 'send_failed' };
   }
   return { code: 'sent' };
+}
+
+/** Round 47: replies sent through an invite link for one request, or null when the read failed. */
+export async function inviteReplyCount(db: Db, requestId: string): Promise<number | null> {
+  try {
+    const { count, error } = await db
+      .from('holler_request_invites')
+      .select('id', { count: 'exact', head: true })
+      .eq('request_id', requestId)
+      .not('replied_at', 'is', null);
+    if (error) return null;
+    return count ?? 0;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

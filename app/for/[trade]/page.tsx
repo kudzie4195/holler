@@ -29,6 +29,9 @@ import { kindFamily } from '@/components/signal-meta';
 import { t as tr } from '@/lib/i18n';
 import { tradeHasStormCells } from '@/lib/check/cells';
 import { sourceAttribution } from '@/lib/signals/source-attribution';
+import { RequestCta, withBefore } from '@/components/request-cta';
+import { isRequestTrade } from '@/lib/requests/trades';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
 
 type Props = { params: Promise<{ trade: string }> };
 
@@ -179,7 +182,8 @@ export default async function TradePage({ params }: Props) {
           {listsLine ? <p className="mt-4 text-muted">{listsLine}</p> : null}
         </section>
 
-        {live.items.length > 0 ? (
+        {/* Round 47 (HOLLER_REQUESTS_V2): the "Need this done?" block shares this slot (withBefore), so with the switch off the tree is unchanged. */}
+        {withBefore(requestsV2Enabled() ? <RequestCta trade={isRequestTrade(t.id) ? t.id : null} tradeLabel={isRequestTrade(t.id) ? t.label : null} /> : null, live.items.length > 0 ? (
           <section aria-labelledby="latest">
             <H2 id="latest">Latest records for {t.label.toLowerCase()}</H2>
             <p className="mt-2 text-muted">
@@ -195,7 +199,7 @@ export default async function TradePage({ params }: Props) {
               Refreshed <time dateTime={live.asOf} className="font-mono">{fmtDateTime(live.asOf)}</time>
             </p>
           </section>
-        ) : null}
+        ) : null)}
 
         <section aria-labelledby="how-it-works">
           <H2 id="how-it-works">How it works</H2>

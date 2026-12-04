@@ -10,6 +10,7 @@ import { isTradeIndexable, loadTradeSignals } from './trade-data';
 import { tradePath } from './trade-view';
 import { newestPast } from '../time';
 import { COVERAGE_PATH, COVERAGE_PATH_ES, coverageMapEnabled } from '../coverage/switch';
+import { requestsV2Enabled } from '../requests/v2-switch';
 import { WEEK_INDEX_MIN, mondayOf, isoDay, weekPath } from './week';
 
 export interface SitemapEntry {
@@ -60,8 +61,8 @@ function entry(path: string, changeFrequency: SitemapEntry['changeFrequency'], p
  * are not listed (the view cannot say which of them reach 10); they stay reachable from the city and weekly pages, and each page sets
  * its own noindex when its week is thin.
  */
-export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; now?: number; /** Round 43: list /coverage and /es/coverage (HOLLER_COVERAGE_MAP_ENABLED). */ coverage?: boolean }): SitemapEntry[] {
-  const { places, trades, now, coverage = false } = input;
+export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; now?: number; /** Round 43: list /coverage and /es/coverage (HOLLER_COVERAGE_MAP_ENABLED). */ coverage?: boolean; /** Round 47: /request gets its /es/request twin (HOLLER_REQUESTS_V2). */ requestsV2?: boolean }): SitemapEntry[] {
+  const { places, trades, now, coverage = false, requestsV2 = false } = input;
   const { slugs } = selectIndexableCities(places);
   const bySlug = new Map(CITIES.map((c) => [c.slug, c]));
 
@@ -84,7 +85,7 @@ export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; 
     entry('/faq', 'monthly', 0.6),
     entry('/data', 'daily', 0.6),
     { ...entry('/pricing', 'monthly', 0.7), alternates: pair(pricingPair) },
-    entry('/request', 'monthly', 0.5),
+    requestsV2 ? { ...entry('/request', 'monthly', 0.5), alternates: pair({ en: '/request', es: '/es/request' }) } : entry('/request', 'monthly', 0.5),
     entry('/delete-account', 'monthly', 0.1),
   ];
   // Spanish pricing and account pages (round 18 ES). The English sign-up, log-in and password pages are noindex, so only the Spanish
@@ -95,6 +96,8 @@ export function buildEntries(input: { places: PlaceCounts; trades: TradeLive[]; 
     const cov = { en: COVERAGE_PATH, es: COVERAGE_PATH_ES };
     entries.push({ ...entry(COVERAGE_PATH, 'daily', 0.6), alternates: pair(cov) }, { ...entry(COVERAGE_PATH_ES, 'daily', 0.5), alternates: pair(cov) });
   }
+  // Round 47: the Spanish request page, with the pair's hreflang set, only while HOLLER_REQUESTS_V2 is on (off: not listed).
+  if (requestsV2) entries.push({ ...entry('/es/request', 'monthly', 0.4), alternates: pair({ en: '/request', es: '/es/request' }) });
   // A guide's lastmod is its own reviewed date, a constant in the guide data. The other new pages have no stored change time, so none is given.
   for (const g of GUIDES) entries.push(entry(guidePath(g.slug), 'monthly', 0.7, toDate(g.lastReviewed)));
   for (const s of STATES) {
@@ -137,5 +140,5 @@ export async function buildSitemapEntries(): Promise<SitemapEntry[]> {
     // lastmod must not be in the future: skip events that have not started.
     latestAt: newestPast(l.items.map((i) => i.occurredAt)),
   }));
-  return buildEntries({ places, trades, now: Date.now(), coverage: coverageMapEnabled() });
+  return buildEntries({ places, trades, now: Date.now(), coverage: coverageMapEnabled(), requestsV2: requestsV2Enabled() });
 }

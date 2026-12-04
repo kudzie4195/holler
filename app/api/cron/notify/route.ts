@@ -14,6 +14,8 @@ import { isCronAuthorized } from '@/lib/email/cron-auth';
 import { MAX_ITEMS_IN_DIGEST } from '@/lib/email/digest-cap';
 import { HOLLER_REQUEST_SOURCE, isEndedRequest } from '@/lib/signals/request-visibility';
 import { requestTextByPublicId } from '@/lib/requests/details';
+import { residentFirst } from '@/lib/requests/resident-first';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
 import { loadMemberContacts } from '@/lib/outreach/loader';
 import { emailContact, mayHaveContacts, namedContact } from '@/lib/outreach/plan';
 import { LOOKUP_CALL_TIMEOUT_MS, LOOKUP_START_CUTOFF_MS, lookupForCards, lookupSettings, newBudget } from '@/lib/enrich/business-lookup';
@@ -139,6 +141,8 @@ export async function GET(req: Request) {
   // Round 40: the three alert-email switches (lib/email/alert-switches.ts). All off (the default): every read, write and email below is
   // exactly what it was before round 40 (tests/email/r40-switches-off.test.ts holds the snapshot).
   const cardsV2 = alertCardsV2Enabled();
+  // Round 47 (HOLLER_REQUESTS_V2): resident requests first in the alert email, labelled. Read once per run.
+  const requestsOn = requestsV2Enabled();
   const proTiming = alertProTimingEnabled();
   const recapOn = weeklyRecapEnabled();
   // Round 44 (HOLLER_ACT_ON_CARD): the bid reminder line in the redesigned alert email and the recap's results line. Off: nothing below
@@ -431,7 +435,9 @@ export async function GET(req: Request) {
           ),
       );
       // Stage updates are never cut by the cap of 10: they go first into the cut, and the digest lists them first inside their label.
-      const shown = [...ordered.filter((r) => isStageUpdate(r.s)), ...ordered.filter((r) => !isStageUpdate(r.s))].slice(0, MAX_ITEMS_IN_DIGEST);
+      // Round 47 (HOLLER_REQUESTS_V2): a resident's request goes first, ahead of the stage updates, so the cap never cuts it. Off: as before.
+      const staged = [...ordered.filter((r) => isStageUpdate(r.s)), ...ordered.filter((r) => !isStageUpdate(r.s))];
+      const shown = (requestsOn ? residentFirst(staged, (r) => r.s.source) : staged).slice(0, MAX_ITEMS_IN_DIGEST);
       // The cards in this email that name a business: look up its public listing (cache first, then at most the budget's calls). Done
       // after the sort and the cap so only cards that are really sent are looked up. Any failure leaves the cards as they are.
       // No email provider means no email goes out (sendEmail skips), so nothing is looked up either.
@@ -451,6 +457,7 @@ export async function GET(req: Request) {
         }
       }
       const toItem = ({ m, s }: { m: MatchRow; s: SignalRow }): DigestItem => ({
+        ...(requestsOn && s.source === HOLLER_REQUEST_SOURCE ? { residentAsk: true } : {}),
         kind: s.kind,
         // Round 23: the card's own action deep-links to this card in the feed (/app#card-<match id>, the anchor the feed renders).
         matchId: typeof m.id === 'number' ? m.id : null,

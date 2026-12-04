@@ -22,6 +22,9 @@ import { flagsFor } from '@/lib/seo/public-copy';
 import { cityOffer, cityServed, cityTradeRows } from '@/lib/seo/city-offer';
 import { CoverageMapLink } from '@/components/coverage/coverage-link';
 import { coverageMapEnabled } from '@/lib/coverage/switch';
+import { RequestCta, withBefore } from '@/components/request-cta';
+import { lookupPlaceByName } from '@/lib/geo';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
 
 // SPEC asks for `export const revalidate = 21600`. That segment option is removed when
 // cacheComponents is on (see next.config.ts), so the same 6 h lifetime is set with cacheLife in
@@ -194,7 +197,9 @@ export default async function CityPage({ params }: Props) {
           </section>
         ) : null}
 
-        <section aria-labelledby="by-trade">
+        {/* Round 47 (HOLLER_REQUESTS_V2): the block shares the by-trade slot (withBefore), so with the switch off the tree is unchanged. The ZIP
+            is the city's own, for the form. */}
+        {withBefore(requestsV2Enabled() ? <RequestCta zip={lookupPlaceByName(city.name, city.state)?.zip ?? null} /> : null, <section aria-labelledby="by-trade">
           <H2 id="by-trade">{t('en', 'city.trades.h', { city: city.name })}</H2>
           {/* Round 43: the coverage map link under the note, only while HOLLER_COVERAGE_MAP_ENABLED is on. Off, this child is the note alone,
               exactly as before (no extra null child). */}
@@ -216,7 +221,7 @@ export default async function CityPage({ params }: Props) {
               </li>
             ))}
           </Ledger>
-        </section>
+        </section>)}
 
         <section aria-labelledby="faq">
           <H2 id="faq">Questions about {place}</H2>

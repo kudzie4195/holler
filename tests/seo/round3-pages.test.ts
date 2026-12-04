@@ -129,7 +129,7 @@ describe('share metadata (Open Graph and Twitter)', () => {
   });
 
   it('/request sets its own Open Graph and Twitter values: its own url and title, an image, and the same description as the page', async () => {
-    const { metadata } = await import('@/app/request/page');
+    const metadata = (await import('@/app/request/page')).generateMetadata();
     const og = metadata.openGraph as { title: string; description: string; url: string; siteName: string; type: string; images: unknown[] };
     expect(og.url).toBe('/request');
     expect(og.title).toMatch(/^Ask local businesses for a quote/);

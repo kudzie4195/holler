@@ -84,6 +84,9 @@ export const ENV_KEYS = [
   'HOLLER_NYC_HEAT_LIVE',
   'HOLLER_DC_311_LIVE',
   'HOLLER_ARLINGTONVA_PERMITS_ENABLED',
+  'HOLLER_REQUESTS_V2',
+  'HOLLER_REQUEST_ROUTING',
+  'HOLLER_REQUEST_INVITES',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -223,6 +226,14 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_DC_311_LIVE: process.env.HOLLER_DC_311_LIVE,
   // Round 45: fetch the Arlington County VA permit feed (odata-arlingtonva-permits) ON PROBATION. Server only; read at call time.
   HOLLER_ARLINGTONVA_PERMITS_ENABLED: process.env.HOLLER_ARLINGTONVA_PERMITS_ENABLED,
+  // Round 47 (lib/requests/v2-switch.ts): the request portal v2. Each off unless 1, true, on or yes. Server only; read at call time (the
+  // prerendered pages at the next deployment). All three need migration 0047 first. HOLLER_REQUESTS_V2: the honest count on the form, the
+  // resident status page, /es/request, the entry blocks, the resident card first for members. HOLLER_REQUEST_ROUTING: unmatched requests go
+  // to the owner queue at /app/owner/requests (owner = HOLLER_OWNER_USER_ID). HOLLER_REQUEST_INVITES: the owner may invite one business by
+  // email from that queue (needs HOLLER_REQUEST_ROUTING on too).
+  HOLLER_REQUESTS_V2: process.env.HOLLER_REQUESTS_V2,
+  HOLLER_REQUEST_ROUTING: process.env.HOLLER_REQUEST_ROUTING,
+  HOLLER_REQUEST_INVITES: process.env.HOLLER_REQUEST_INVITES,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

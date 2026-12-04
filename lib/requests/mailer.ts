@@ -8,6 +8,8 @@ export interface RequestEmail {
   text: string;
   /** Business replies only: the business's own address, so the resident's answer goes straight to it. */
   replyTo?: string;
+  /** Round 47: extra headers (the invite email's List-Unsubscribe). Absent on every other request email. */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -21,6 +23,7 @@ export async function sendRequestEmail(msg: RequestEmail): Promise<boolean> {
     html: msg.html,
     text: msg.text,
     ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
+    ...(msg.headers ? { headers: msg.headers } : {}),
   });
   if ('skipped' in res && res.skipped) return false;
   if ('ok' in res && res.ok) return true;

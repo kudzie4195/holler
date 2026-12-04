@@ -3,6 +3,9 @@ import { clientIp, RATE_LIMIT_MESSAGE } from '@/lib/auth/limits';
 import { requestDeps } from '@/lib/requests/deps';
 import { createRequest, type CreateResult } from '@/lib/requests/service';
 import { REQUEST_FIELDS, type RawRequest } from '@/lib/requests/validate';
+import { fieldErrorsIn } from '@/lib/requests/errors-lang';
+import { requestsV2Enabled } from '@/lib/requests/v2-switch';
+import { parseLang, t, type Lang } from '@/lib/i18n';
 
 /**
  * POST /api/requests: a resident's new request.
@@ -39,7 +42,42 @@ export async function POST(req: Request) {
   } catch {
     result = { status: 'unavailable' };
   }
+  // Round 47 (HOLLER_REQUESTS_V2): a request from /es/request is answered in Spanish. Off: English, exactly as before.
+  const lang: Lang = requestsV2Enabled() ? parseLang(raw.lang) : 'en';
+  if (lang !== 'en') return isJson ? jsonAnswerIn(result, lang) : formAnswerIn(result, lang);
   return isJson ? jsonAnswer(result) : formAnswer(result);
+}
+
+function jsonAnswerIn(result: CreateResult, lang: Lang): Response {
+  const headers = { 'cache-control': 'no-store' };
+  switch (result.status) {
+    case 'accepted':
+      return Response.json({ ok: true }, { headers });
+    case 'invalid':
+      return Response.json({ ok: false, errors: fieldErrorsIn(lang, result.errors), message: t(lang, 'req.form.err.fields') }, { status: 400, headers });
+    case 'limited':
+      return Response.json({ ok: false, message: t(lang, 'req.err.limited') }, { status: 429, headers: { ...headers, 'retry-after': '3600' } });
+    case 'paused':
+      return Response.json({ ok: false, paused: true, message: t(lang, 'req.err.paused') }, { status: 503, headers: { ...headers, 'retry-after': '3600' } });
+    default:
+      return Response.json({ ok: false, message: t(lang, 'req.form.err.unavailable') }, { status: 503, headers });
+  }
+}
+
+function formAnswerIn(result: CreateResult, lang: Lang): Response {
+  const back = [{ href: '/es/request', label: t(lang, 'req.sent.back') }];
+  switch (result.status) {
+    case 'accepted':
+      return new Response(null, { status: 303, headers: { location: '/es/request/sent', 'cache-control': 'no-store' } });
+    case 'invalid':
+      return htmlPage(t(lang, 'req.form.err_t'), Object.values(fieldErrorsIn(lang, result.errors)).join(' '), { status: 400, links: back, lang });
+    case 'limited':
+      return htmlPage(t(lang, 'req.err.limited'), t(lang, 'req.err.limited'), { status: 429, links: back, lang });
+    case 'paused':
+      return htmlPage(t(lang, 'req.page.paused'), t(lang, 'req.err.paused'), { status: 503, lang });
+    default:
+      return htmlPage(t(lang, 'req.link.error_t'), t(lang, 'req.form.err.unavailable'), { status: 503, links: back, lang });
+  }
 }
 
 function jsonAnswer(result: CreateResult): Response {
