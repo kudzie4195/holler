@@ -56,7 +56,24 @@ export const FAIRFAX_ADVERSARIAL_TYPES: Record<string, boolean> = {
   'Residential Mechanical': true,
   'Commercial Plumbing': true,
   'Roofing Permit': true,
-  'Fence Permit': true,
+  'Fence Permit': false,
+  'Residential Fence': false,
+  'Residential Building - Fence': false,
+  'Fence and Deck Permit': false,
+  // Review D1-1 (the reviewer's strings): enforcement orders, sales and places that should not be pinpointed stay at block level.
+  'Repair Notice': false,
+  'Repair - Unsafe Structure Order': false,
+  'Garage Sale Permit': false,
+  'Building - Shelter': false,
+  'Building - Group Home': false,
+  'Residential Building - Home Child Care': false,
+  'Residential Remodel - Home Daycare': false,
+  'Building - Boarding House': false,
+  'Mechanical - Rooming House': false,
+  'Residential Building Permit - Accessory Dwelling Unit use': false,
+  'Home Improvement': false,
+  'Deck/Porch': true,
+  'Electrical - Solar': true,
   'Deck': true,
   'Swimming Pool': true,
 };
@@ -81,7 +98,7 @@ describe('P1: only a building permit keeps an exact address (Fairfax upload)', (
       const type = types[i];
       const exact = `${4512 + i} ELM ST`;
       if (FAIRFAX_ADVERSARIAL_TYPES[type]) {
-        expect(it.summary ?? '', type).toContain(exact);
+        expect(it.contacts?.find((c) => c.role === 'site')?.address, type).toBe(exact);
       } else {
         expect(JSON.stringify(it), type).not.toContain(exact);
         expect(it.contacts?.some((c) => c.role === 'site') ?? false, type).toBe(false);

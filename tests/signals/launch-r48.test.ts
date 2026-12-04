@@ -31,6 +31,8 @@ import { briefFamilyOf } from '@/lib/signals/brief';
 import { en } from '@/lib/i18n/en';
 import { es } from '@/lib/i18n/es';
 import { FakeDb } from '../ops/fakedb';
+import { sanitizeSample } from '@/lib/signals/samples';
+import { sanitizeContacts } from '@/lib/contacts/sanitize';
 import type { AdapterContext } from '@/lib/signals/types';
 import type { Db } from '@/lib/signals/store';
 import { R48_NEW_SWITCHED_OFF } from './r48-ids';
@@ -192,11 +194,25 @@ describe('NY State SLA pending licences', () => {
 
   it('names the DBA when the row has one, through the business name rule; the premises name only when there is no DBA', () => {
     const one = (dba: string, prem: string) => parseSocrataReport([row({ dba, premises_name: prem })], NYS_SLA_PENDING, { businessTagFix: false }).items[0].contacts ?? [];
-    expect(one('BAYOU GRILL LLC', 'ACME HOSPITALITY CORP')).toEqual([expect.objectContaining({ role: 'business', name: 'BAYOU GRILL LLC' })]);
-    // A DBA that fails the name rule gives no name: never the legal entity behind it.
-    expect(one('BAYOU GRILL', 'BAYOU GRILL LLC')).toEqual([]);
-    expect(one('', 'BAYOU GRILL LLC')).toEqual([expect.objectContaining({ role: 'business', name: 'BAYOU GRILL LLC' })]);
-    for (const c of [...one('BAYOU GRILL LLC', 'X'), ...one('', 'BAYOU GRILL LLC')]) expect(c.role).not.toBe('site');
+    const named = (dba: string, prem = 'ACME HOSPITALITY CORP') => one(dba, prem).map((c) => c.name);
+    // Review D1-4: a DBA is a trade name: kept unless it reads as a person.
+    expect(named('BAYOU GRILL', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL']);
+    expect(named('THE BROOKLYN TAVERN')).toEqual(['THE BROOKLYN TAVERN']);
+    expect(named("JOE'S PIZZA")).toEqual(["JOE'S PIZZA"]);
+    // A person-like DBA gives no name, and never falls back to the licensee.
+    expect(named('JOHN SMITH', 'BAYOU GRILL LLC')).toEqual([]);
+    expect(named('MARIA GARCIA', 'BAYOU GRILL LLC')).toEqual([]);
+    expect(named('MARIA GARCIA PIZZA', 'BAYOU GRILL LLC')).toEqual([]);
+    // A DBA that shares a word with a person licensee gives nothing.
+    expect(named("SMITH'S TAVERN", 'JOHN SMITH')).toEqual([]);
+    // No DBA: the licensee through the strict licence rule.
+    expect(named('', 'BAYOU GRILL LLC')).toEqual(['BAYOU GRILL LLC']);
+    expect(named('', 'JOHN SMITH')).toEqual([]);
+    for (const c of [...one('BAYOU GRILL', 'X'), ...one('', 'BAYOU GRILL LLC')]) expect(c.role).toBe('business');
+    // The write-time re-check (samples, store) keeps a trade name by the same rule, and still refuses a person.
+    expect(sanitizeSample({ ...parseSocrataReport([row({ dba: 'BAYOU GRILL' })], NYS_SLA_PENDING, { businessTagFix: false }).items[0] }).contacts?.map((c) => c.name)).toEqual(['BAYOU GRILL']);
+    expect(sanitizeContacts([{ role: 'business', name: 'JOHN SMITH', tradeName: true }])).toEqual([]);
+    expect(sanitizeContacts([{ role: 'business', name: 'BAYOU GRILL' }])).toEqual([]);
   });
 
   it('a premises name that is a person is never kept as the business', () => {
@@ -331,7 +347,7 @@ describe('Arlington County VA stop work notices and sales', () => {
     const doFetch = (async () => new Response('', { status: 404 })) as unknown as typeof fetch;
     const { c, logs } = ctx(doFetch);
     expect(await arlMore[0].fetch(c)).toEqual([]);
-    expect(logs[0]).toMatch(/^error: schema mismatch: no endpoint answered with rows; tried \/api\/Permit\/StopWorkOrder \(HTTP 404\)/);
+    expect(logs[0]).toMatch(/^error: schema mismatch: no endpoint answered with readable rows; tried \/api\/Permit\/StopWorkOrder \(HTTP 404\)/);
   });
 
   it('a stop work notice is a block-level card; owner columns are never read', () => {

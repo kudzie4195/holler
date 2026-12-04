@@ -240,10 +240,17 @@ export function resetArlingtonPathCache(): void {
   pathCache.clear();
 }
 
+/** Forget the remembered path of one source (a schema mismatch on it). */
+export function forgetArlingtonPath(id: string): void {
+  pathCache.delete(id);
+}
+
 /**
- * The first path (in candidate order) that answers with a row list, and one row of it (its column names decide the query). Review P2: all
- * candidates are probed at once, each within `timeoutMs`, so a slow but correct path can still win and a hanging host costs one probe
- * time, not three; every path that did not answer is listed with why ("HTTP 404", "timeout"). A path that answered is remembered.
+ * The path to read, and one row of it (its column names decide the query). All candidates are probed at once, each within `timeoutMs`, so a
+ * slow but correct path can still win and a hanging host costs one probe time, not three. Review D1-3: the winner is the FIRST path in
+ * candidate order whose first row has the expected id and date columns; a path answering with other columns, or with no row, never wins
+ * over it and is listed with why. Only a path with a readable row is remembered. With no readable path, a path that answered an EMPTY list
+ * is returned (quiet window, not remembered); otherwise the paths tried, each with why ("HTTP 404", "timeout", "rows without ...").
  */
 export async function findEndpoint(ctx: AdapterContext, spec: ArlMoreSpec, timeoutMs = PROBE_TIMEOUT_MS): Promise<{ base: string; first: unknown | null } | { tried: string[] }> {
   const now = (ctx.now ?? new Date()).getTime();
@@ -261,13 +268,16 @@ export async function findEndpoint(ctx: AdapterContext, spec: ArlMoreSpec, timeo
       }
     }),
   );
-  const win = results.find((r): r is Extract<Probe, { ok: true }> => r.ok);
+  const readable = (r: Probe): r is Extract<Probe, { ok: true }> => r.ok && r.first !== null && !!columnFor(r.first, spec, 'id') && !!columnFor(r.first, spec, 'date');
+  const win = results.find(readable);
   if (win) {
     pathCache.set(spec.id, { base: win.base, at: now });
     return { base: win.base, first: win.first };
   }
   pathCache.delete(spec.id);
-  return { tried: results.map((r) => `${r.path} (${r.ok ? 'no rows' : r.why})`) };
+  const empty = results.find((r): r is Extract<Probe, { ok: true }> => r.ok && r.first === null);
+  if (empty) return { base: empty.base, first: null };
+  return { tried: results.map((r) => `${r.path} (${r.ok ? 'rows without the expected id and date columns' : r.why})`) };
 }
 
 function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)[keyof typeof R48_FLAGS], parse: (rows: readonly unknown[]) => { items: SignalInput[]; shapeOk: number; dropped?: number }): Adapter {
@@ -288,7 +298,7 @@ function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)
       try {
         const found = await findEndpoint(ctx, spec);
         if ('tried' in found) {
-          ctx.log(`error: schema mismatch: no endpoint answered with rows; tried ${found.tried.join(', ')} (${spec.id}: check the dataset's API path in data.arlingtonva.us/data.json)`);
+          ctx.log(`error: schema mismatch: no endpoint answered with readable rows; tried ${found.tried.join(', ')} (${spec.id}: check the dataset's API path in data.arlingtonva.us/data.json)`);
           return [];
         }
         if (found.first === null) {
@@ -298,12 +308,14 @@ function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)
         const idCol = columnFor(found.first, spec, 'id');
         const dateCol = columnFor(found.first, spec, 'date');
         if (!idCol || !dateCol) {
+          forgetArlingtonPath(spec.id);
           const want = [!idCol ? `an id column (one of ${(spec.cols.id ?? []).join(', ')})` : '', !dateCol ? `a date column (one of ${(spec.cols.date ?? []).join(', ')})` : ''].filter(Boolean);
           ctx.log(schemaMismatchLog(spec.id, `expected ${want.join(' and ')}`, [found.first]));
           return [];
         }
         const got = await getRows(ctx, `${found.base}?${windowFilter(dateCol, now).toString()}`, QUERY_TIMEOUT_MS);
         if (!got.ok) {
+          if (got.status === 400) forgetArlingtonPath(spec.id);
           ctx.log(got.status === 400 ? `error: schema mismatch: the API refused the date filter on ${dateCol} (${spec.id}: HTTP 400)` : `error: ${spec.id}: ${got.why}`);
           return [];
         }
@@ -314,7 +326,10 @@ function buildAdapter(spec: ArlMoreSpec, label: string, flag: (typeof R48_FLAGS)
         }
         const report = parse(got.rows);
         if (report.items.length === 0) {
-          if (report.shapeOk === 0) ctx.log(schemaMismatchLog(spec.id, `no row has a readable ${idCol} and ${dateCol}`, got.rows));
+          if (report.shapeOk === 0) {
+            forgetArlingtonPath(spec.id);
+            ctx.log(schemaMismatchLog(spec.id, `no row has a readable ${idCol} and ${dateCol}`, got.rows));
+          }
           else ctx.log(`${PROBATION_NOTE_PREFIX} ${spec.id}: ${got.rows.length} rows read, none kept (${report.shapeOk} readable${report.dropped ? `, ${report.dropped} without a price, class or block` : ''})`);
         }
         return report.items;

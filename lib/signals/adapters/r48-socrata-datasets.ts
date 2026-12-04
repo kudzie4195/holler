@@ -185,10 +185,10 @@ export const NYS_SLA_PENDING: SocrataDataset = {
   label: 'New York State open data: pending liquor license applications',
   contacts: {
     verifiedUrl: D(NYS, 'f8i8-k2gm'), checkedOn: '2026-12-04', fieldStatus: 'assumed', assumedFields: ['dba', 'premises_name'],
-    // Review P2: the DBA when the row has one (the premises, or licensee, name only when there is no DBA), through the licence name rule,
-    // with the premises name compared as the row's other name (a DBA that shares a word with a person licensee gives nothing). No site,
-    // no principal.
-    orgs: [{ role: 'business', nameFields: ['dba', 'premises_name'], firstPresentOnly: true, ownerNameFields: ['premises_name'] }],
+    // Review D1-4: the DBA when the row has one, as a trade name (lib/contacts/dba-name.ts: a venue word, no person in what is left,
+    // nothing shared with a person licensee); a DBA refused that way gives no name, never the licensee. With no DBA, the premises
+    // (licensee) name through the strict licence rule. No site, no principal.
+    orgs: [{ role: 'business', tradeNameField: 'dba', nameFields: ['premises_name'], ownerNameFields: ['premises_name'] }],
   },
   note: 'ON PROBATION, off unless HOLLER_NYS_SLA_PENDING_ENABLED. NY State Liquor Authority, Current SLA Pending Licenses (f8i8-k2gm) [O title and id]. Columns [A]: serial_number, received_date, county, license_type, dba, premises_name, zip. Kept: the five NYC counties (SoQL and keepRow) and on-premises licence types only (a bar or restaurant about to open). No principal or person column is named; the business name goes only to the private contacts table through the licence name rule. No street address is printed or stored; the row sits at its ZIP centroid, else the borough centre (approximate).',
 };

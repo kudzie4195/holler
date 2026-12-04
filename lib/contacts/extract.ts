@@ -44,10 +44,11 @@ export interface OrgSpec {
   /** Tried in order; the first value that passes the role's name rule is used. */
   nameFields: string[];
   /**
-   * Round 48 review: only the FIRST name column that holds a value is judged (a DBA when the row has one, else the next column): a DBA that
-   * fails the name rule gives no name rather than falling through to the legal entity. Absent: every column is tried, as before.
+   * Round 48 (D1-4), role 'business' only: the licence's DBA column. When the row has a DBA it alone is judged, as a TRADE name
+   * (dba-name.ts: a venue word, no person in what is left, nothing shared with a person licensee in ownerNameFields); a DBA refused that
+   * way gives no name, never the licensee. With no DBA, nameFields are tried as before. Absent: unchanged.
    */
-  firstPresentOnly?: boolean;
+  tradeNameField?: string;
   addressFields?: string[];
   cityField?: string;
   stateField?: string;
@@ -140,7 +141,7 @@ export function contactSpecFields(spec: ContactSpec | undefined): string[] {
   if (!spec) return [];
   const f: (string | undefined)[] = [];
   if (spec.site) f.push(...spec.site.addressFields, spec.site.cityField, spec.site.stateField, spec.site.zipField);
-  for (const o of spec.orgs ?? []) f.push(...o.nameFields, ...(o.addressFields ?? []), o.cityField, o.stateField, o.zipField, o.phoneField, ...(o.phoneFields ?? []), ...(o.licenseFields ?? []), o.typeField, ...(o.homeFields ?? []), ...(o.ownerNameFields ?? []));
+  for (const o of spec.orgs ?? []) f.push(o.tradeNameField, ...o.nameFields, ...(o.addressFields ?? []), o.cityField, o.stateField, o.zipField, o.phoneField, ...(o.phoneFields ?? []), ...(o.licenseFields ?? []), o.typeField, ...(o.homeFields ?? []), ...(o.ownerNameFields ?? []));
   for (const p of spec.typedContractors?.pairs ?? []) f.push(p.typeField, p.nameField, p.cityField, p.stateField, p.zipField);
   return [...new Set(f.filter((x): x is string => Boolean(x)))];
 }
@@ -267,7 +268,14 @@ export function extractContacts(
       let name: string | null = null;
       let runPhone: string | null = null;
       let viaRow = false;
-      for (const f of o.nameFields) {
+      let tradeName = false;
+      const dba = o.role === 'business' && o.tradeNameField ? read(o.tradeNameField) : '';
+      if (dba.trim()) {
+        name = contactNameFor('business', dba, { ownerNames: (o.ownerNameFields ?? []).map((x) => read(x)), tradeName: true });
+        if (!name) continue; // a refused DBA never falls back to the licensee
+        tradeName = true;
+      }
+      for (const f of tradeName ? [] : o.nameFields) {
         const raw = read(f);
         if (o.runTogether) {
           const parts = splitRunTogether(raw);
@@ -282,7 +290,6 @@ export function extractContacts(
           name = contactNameFor(o.role, raw);
         }
         if (name) break;
-        if (o.firstPresentOnly && raw.trim()) break;
       }
       if (!name) continue;
       // Redo 1, rule 6: a licence for a home-based activity names nobody (and stores no address) unless the name has a legal form.
@@ -321,6 +328,7 @@ export function extractContacts(
         zip: o.zipField ? read(o.zipField) || null : null,
         phone: phone ?? runPhone,
         ...(license ? { license } : {}),
+        ...(tradeName ? { tradeName: true as const } : {}),
       });
     }
     const t = ownerOnly ? undefined : spec.typedContractors;
