@@ -58,9 +58,11 @@ export async function POST(req: Request) {
   try {
     // As POST /api/interest: only a member with a Holler profile is a member here (Settings > Delete account removes their rows).
     user = await signedInMember();
-    const db = createAdminClient();
+    // The database client is made only when the answers passed every check (a refused answer never needs it).
+    let db: ReturnType<typeof createAdminClient> | null = null;
+    const admin = () => (db ??= createAdminClient());
     const res = await submitFeedback(
-      { db: db as unknown as Parameters<typeof submitFeedback>[0]['db'], hit: (limits) => hit(limits, db) },
+      { db: { from: (t: string) => (admin() as unknown as Parameters<typeof submitFeedback>[0]['db']).from(t) }, hit: (limits) => hit(limits, admin()) },
       { fields, userId: user?.id ?? null, ip: clientIp(req), now: Date.now() },
     );
     code = res.code;

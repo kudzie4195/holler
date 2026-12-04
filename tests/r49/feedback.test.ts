@@ -371,23 +371,26 @@ describe('pages and the button', () => {
     expect((await (await import('@/app/feedback/route')).GET(new Request('https://localholler.com/feedback'))).status).toBe(404);
     expect((await (await import('@/app/es/feedback/route')).GET(new Request('https://localholler.com/es/feedback'))).status).toBe(404);
   });
-  it('the button: a link to the form page (no JavaScript needed) plus a modal dialog; Spanish on /es; no email field in the app; none on the form page', async () => {
+  it('the button in the server HTML: an in-flow link to the form page (no JavaScript needed, covers nothing); Spanish on /es; none on the form page', async () => {
     const { FeedbackWidget } = await import('@/components/feedback/feedback-widget');
     const words = { en: feedbackWords('en'), es: feedbackWords('es') };
     h.path = '/pricing';
     const en = renderToStaticMarkup(createElement(FeedbackWidget, { words }));
-    expect(en).toMatch(/<a href="\/feedback" class="fixed bottom-\[max\(0\.75rem,env\(safe-area-inset-bottom\)\)\] right-3[^"]*">Feedback<\/a>/);
-    expect(en).toContain('<dialog');
-    expect(en).toContain('aria-labelledby="fb-dialog-h"');
-    expect(en).toContain('name="email"');
+    expect(en).toMatch(/^<div class="flex justify-end px-3 py-3 print:hidden"><a href="\/feedback" class="[^"]*">Feedback<\/a><\/div>$/);
+    expect(en).not.toContain('fixed');
     h.path = '/es/check';
     const es = renderToStaticMarkup(createElement(FeedbackWidget, { words }));
     expect(es).toContain('href="/es/feedback"');
     expect(es).toContain('>Comentarios</a>');
-    h.path = '/app';
-    expect(renderToStaticMarkup(createElement(FeedbackWidget, { words }))).not.toContain('name="email"');
     h.path = '/feedback';
     expect(renderToStaticMarkup(createElement(FeedbackWidget, { words }))).toBe('');
+  });
+  it('the dialog form: every field, no email field in the member app', async () => {
+    const { FeedbackFields } = await import('@/components/feedback/feedback-fields');
+    const out = renderToStaticMarkup(createElement(FeedbackFields, { words: feedbackWords('en'), member: false, idPrefix: 'fbd', page: '/pricing', token: 'tok' }));
+    for (const n of ['missing_trade', 'missing_trade_other', 'app_choice', 'place', 'message', 'email', 'website', 't', 'lang', 'page']) expect(out).toContain(`name="${n}"`);
+    expect(out).toContain('maxLength="1000"');
+    expect(renderToStaticMarkup(createElement(FeedbackFields, { words: feedbackWords('en'), member: true, idPrefix: 'fbd', page: '/app', token: null }))).not.toContain('name="email"');
   });
   it('root layout: the button only while on', async () => {
     const { default: RootLayout } = await import('@/app/layout');

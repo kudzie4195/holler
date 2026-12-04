@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from 'react';
 import { buttonClasses } from '@/components/button';
 import type { FeedbackError } from '@/lib/site-feedback/model';
 import type { FeedbackWords } from '@/lib/site-feedback/words';
@@ -12,14 +12,37 @@ import { FeedbackFields } from './feedback-fields';
  * reads the switch). Without JavaScript it is a plain link to /feedback (or /es/feedback). With JavaScript it opens the same form in a
  * native modal <dialog>: the browser traps focus inside it, Esc closes it, and focus goes back to the button.
  *
- * Placement: fixed at the bottom right, above the safe area, small (one line). A spacer of the same height closes the page, so the last
- * links of the footer can always be scrolled clear of it; the site has no bottom navigation bar to collide with. Not shown on the form
- * pages themselves.
+ * Placement, tested at 375 px (round 49 report): without JavaScript the link sits in the page flow after the footer, so it can never
+ * cover anything. With JavaScript it is fixed at the bottom right, above the safe area, one line high, and it steps aside (fades out,
+ * not clickable, out of the tab order) whenever a link, button or form control is under it, so it never covers a call to action; it
+ * comes back as soon as the page scrolls clear. A spacer of its height closes the page, so at the very bottom nothing is under it. The
+ * site has no bottom navigation bar. Not shown on the form pages themselves.
  */
 type State = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; error: FeedbackError };
 
 const ERRORS: readonly FeedbackError[] = ['empty', 'email', 'message', 'fast', 'limited', 'failed'];
 const noSubscribe = () => () => {};
+const INTERACTIVE = 'a[href], button, input, select, textarea, summary, label, [role="button"], [tabindex]:not([tabindex="-1"])';
+
+/** Is a link, button or form control under the fixed button (sampled at its centre and four inner corners)? */
+function coversControl(btn: HTMLElement): boolean {
+  const r = btn.getBoundingClientRect();
+  const pts: [number, number][] = [
+    [r.left + r.width / 2, r.top + r.height / 2],
+    [r.left + 2, r.top + 2],
+    [r.right - 2, r.top + 2],
+    [r.left + 2, r.bottom - 2],
+    [r.right - 2, r.bottom - 2],
+  ];
+  for (const [x, y] of pts) {
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (el === btn || btn.contains(el)) continue;
+      if (el.closest(INTERACTIVE)) return true;
+      break;
+    }
+  }
+  return false;
+}
 
 export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: FeedbackWords } }) {
   const pathname = usePathname() ?? '/';
@@ -28,6 +51,33 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
   const [token, setToken] = useState<string | null>(null);
   // The member app writes the member's language on <html> before the first paint (components/app-header.tsx AppLangScript).
   const docLang = useSyncExternalStore(noSubscribe, () => document.documentElement.lang, () => '');
+  // False in the server HTML and before hydration: the in-flow link. True in the browser: the fixed button.
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const btn = useRef<HTMLAnchorElement>(null);
+  const [covering, setCovering] = useState(false);
+  useEffect(() => {
+    if (!hydrated) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const b = btn.current;
+      if (b) setCovering(document.activeElement !== b && coversControl(b));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    schedule();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      mo.disconnect();
+    };
+  }, [hydrated, pathname]);
 
   if (pathname === '/feedback' || pathname === '/es/feedback') return null;
   const es = pathname === '/es' || pathname.startsWith('/es/') || (pathname.startsWith('/app') && docLang === 'es');
@@ -69,13 +119,27 @@ export function FeedbackWidget({ words }: { words: { en: FeedbackWords; es: Feed
     }
   }
 
+  if (!hydrated) {
+    return (
+      <div className="flex justify-end px-3 py-3 print:hidden">
+        <a href={href} className="inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:border-ink">
+          {w.button}
+        </a>
+      </div>
+    );
+  }
+
   return (
     <>
       <div aria-hidden="true" className="h-16 print:hidden" />
       <a
+        ref={btn}
         href={href}
         onClick={open}
-        className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-lift hover:border-ink print:hidden"
+        tabIndex={covering ? -1 : undefined}
+        aria-hidden={covering ? true : undefined}
+        data-covering={covering ? 'true' : undefined}
+        className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 z-30 inline-flex min-h-11 items-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-lift transition-opacity duration-150 hover:border-ink print:hidden ${covering ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
       >
         {w.button}
       </a>
