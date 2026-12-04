@@ -134,15 +134,10 @@ export interface SocrataDataset {
   newestProbeDays?: number;
   /**
    * Round 46 (review P2-2): the date column's TYPE was not read (TABC submission_date). If it is text, the `>` window compares strings and
-   * matches nothing, and the newest-record read cannot parse what it gets: a quiet run then says "date column type unconfirmed" instead
-   * of blaming an unreadable newest record.
+   * matches nothing. When a quiet run's newest-record read RETURNS a value that is not a date, the run says "date column type unconfirmed"
+   * instead of blaming an unreadable newest record. A read that fails (HTTP error, timeout) keeps the usual "could not be read" note.
    */
   dateTypeUnconfirmed?: boolean;
-  /**
-   * Round 46 (review P2-1): the $order, replacing the built-in one (`<date> DESC`, plus the id as a tiebreak when paged). Used where the
-   * date column cannot order the rows (Dallas: every row shares one :updated_at after a reload). Must end in a unique column.
-   */
-  orderBy?: string;
   verifiedUrl: string;
   fieldSource: 'sourced' | 'assumed';
   note?: string;
@@ -785,32 +780,6 @@ export const CONTACT_SPECS: Record<string, ContactSpec> = {
 
 // --- Datasets ---------------------------------------------------------------------------------
 
-/** Round 46 (review P2-1): how many issue days socrata-dallas-permits reads (its issued_date is text, matched day by day). */
-export const DALLAS_ISSUED_DAYS = 14;
-
-/**
- * Round 46: the Dallas issue-day filter. issued_date is TEXT ("11/29/26", MM/DD/YY [3P]), so `issued_date > '...'` would compare strings;
- * an exact match on every spelling of each of the last DALLAS_ISSUED_DAYS Dallas days is safe: zero-padded or not, two- or four-digit year.
- * Inside one calendar year the text order "MM/DD/YY" DESC is newest first; across New Year a December day sorts above a January day,
- * which only changes the order inside the window, never what is read. Literal SoQL, no input.
- */
-export function dallasIssuedWhere(now: Date): string {
-  const out = new Set<string>();
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: 'numeric', day: 'numeric' });
-  for (let i = 0; i < DALLAS_ISSUED_DAYS; i++) {
-    const parts = fmt.formatToParts(new Date(now.getTime() - i * 86_400_000));
-    const part = (t: 'year' | 'month' | 'day') => Number(parts.find((p) => p.type === t)?.value ?? NaN);
-    const [y, m, d] = [part('year'), part('month'), part('day')];
-    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) continue;
-    for (const mm of new Set([String(m).padStart(2, '0'), String(m)])) {
-      for (const dd of new Set([String(d).padStart(2, '0'), String(d)])) {
-        for (const yy of [String(y).slice(2), String(y)]) out.add(`${mm}/${dd}/${yy}`);
-      }
-    }
-  }
-  return `issued_date in (${[...out].map((v) => `'${v}'`).join(',')})`;
-}
-
 export const SOCRATA_DATASETS: SocrataDataset[] = [
   // ---- Chicago ----
   {
@@ -963,15 +932,13 @@ export const SOCRATA_DATASETS: SocrataDataset[] = [
     // Round 19 coverage: ON PROBATION. issued_date is TEXT (MM/DD/YY), so the window and order use the system column :updated_at and the
     // issue date is parsed in code; a row issued more than 30 days ago is dropped. No coordinates: the ZIP centroid places the row.
     queryDateField: ':updated_at', dateFormat: 'mdy', maxRecordAgeDays: 30, zipCentroid: { near: { lat: 32.7767, lon: -96.797 }, maxMi: 40 }, strictAddress: true, schemaUnverified: true,
-    // Round 46: round 37's six pages ordered `:updated_at DESC, permit_number`: the city reloads the whole dataset, so every row shares one
-    // :updated_at and the ascending permit number put the OLDEST permits first (3,000 rows, newest issued 2020-11-19, "no rows in the last
-    // 30 days" on every run since the 2026-11-30 deploy). The dataset is NOT frozen: one page ordered by :updated_at alone returned current
-    // permits on all 31 runs from 2026-11-23 to 11-30 (1,034 samples issued 2026-11-19 to 11-29), but only by the portal's own row order.
-    // Review P2-1: newest first BY DESIGN now. issued_date is text, so it cannot be compared with `>`, but it can be matched exactly:
-    // dallasIssuedWhere keeps only the last DALLAS_ISSUED_DAYS days (every spelling of each day), and the order is issued_date DESC (right
-    // inside one year; see dallasIssuedWhere), then permit_number DESC (unique, so paging is stable). Six pages cover the window
-    // (about 190 permits a day [3P]). If the spelling is not one of those tried, the run is quiet and says so; no wrong row is ever read.
-    extraWhereAt: dallasIssuedWhere, orderBy: 'issued_date DESC, permit_number DESC', maxPages: 6,
+    // Round 46: back to ONE page. Round 37 allowed six pages, and a paged query orders `:updated_at DESC, permit_number`: the city reloads
+    // the whole dataset, so every row shares one :updated_at and the tie-break by permit number put the OLDEST permits first (3,000 rows,
+    // newest issued 2020-11-19, "no rows in the last 30 days" on every run since the 2026-11-30 deploy). The single page, ordered by
+    // :updated_at alone, returned current permits on all 31 runs from 2026-11-23 to 11-30 (1,034 samples issued 2026-11-19 to 11-29).
+    // The dataset is NOT frozen. A full page still says "row cap reached" (older rows in the window not read): expected, samples only.
+    // Review note: this one page is newest first only by the portal's own row order. A newest-first filter on issued_date (text) needs a
+    // live probe of a current row's raw issued_date first (its exact spelling: zero padding, two- or four-digit year).
     titleFields: ['work_description', 'permit_type'], textFields: ['work_description', 'permit_type', 'land_use'],
     summaryFields: ['permit_type', 'value'], addressFields: ['street_address'], zipField: 'zip_code', cadenceMinutes: 360,
     verified: true, probation: true, verifiedUrl: D('www.dallasopendata.com', 'e7gq-4sah'), fieldSource: 'sourced',

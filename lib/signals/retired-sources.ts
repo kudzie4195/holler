@@ -36,7 +36,7 @@ export const RETIRED_SOURCES: Readonly<Record<string, SourceReason>> = {
     revive: 'probe .../311/D365_SR311_PROD/MapServer?f=json; if layer 1 (SR311_OPEN) or 2 (SR311_CLOSED) answers, point HOUSTON_311 at it in coverage-datasets.ts and remove this entry',
   },
   'arcgis-phoenix-permits': {
-    reason: 'every run since 2026-11-30 that read the layer found its newest record is 2022-06-29 (2 runs got HTTP 503): the permit points stopped in 2022',
+    reason: 'every run since the 2026-11-30 19:00 UTC deploy that read the layer found its newest record is 2022-06-29 (2 runs got HTTP 503): the permit points stopped in 2022',
     checkedOn: '2026-12-04',
     revive: 'find a current City of Phoenix permit layer on mapportal.phoenix.gov or phoenixopendata.com and replace PHOENIX_PERMITS',
   },

@@ -727,7 +727,7 @@ export function buildSocrataQuery(ds: SocrataDataset, now: Date = new Date()): U
   const p = new URLSearchParams();
   p.set('$where', clauses.join(' AND '));
   // Paged datasets order by the id too: many rows share one date-only timestamp, and an unstable order would repeat or skip rows across pages.
-  p.set('$order', ds.orderBy ?? (pages(ds) > 1 ? `${qField} DESC, ${ds.idField}` : `${qField} DESC`));
+  p.set('$order', pages(ds) > 1 ? `${qField} DESC, ${ds.idField}` : `${qField} DESC`);
   p.set('$limit', String(LIMIT));
   return p;
 }
@@ -1004,9 +1004,9 @@ export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
           if (unfiltered && unfiltered > 0) {
             const day = typeof newest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(newest) ? `; the newest record in the dataset is ${newest.slice(0, 10)}` : '';
             ctx.log(keptNote(ds.id, `no rows in the last ${lookbackDays(ds)} days pass the filter: the window holds ${unfiltered} rows and ${ds.windowCountWhy}${day}`));
-          } else if (ds.dateTypeUnconfirmed && newest !== 'none' && !(typeof newest === 'string' && /^\d{4}-\d{2}-\d{2}/.test(newest))) {
-            // Round 46 (review P2-2): a date column whose type was never read and whose newest value is not a date (or could not be read):
-            // most likely a text column, so the window compared strings. Said as such; no value is printed.
+          } else if (ds.dateTypeUnconfirmed && typeof newest === 'string' && newest !== 'none' && !/^\d{4}-\d{2}-\d{2}/.test(newest)) {
+            // Round 46 (review P2-2): a date column whose type was never read and whose newest value was READ and is not a date: most likely
+            // a text column, so the window compared strings. Said as such; no value is printed. A failed read (null) keeps the usual note.
             ctx.log(keptNote(ds.id, `no rows in the last ${lookbackDays(ds)} days; date column type unconfirmed (${ds.queryDateField ?? ds.dateField} may be text, so the date window matches nothing)`));
           } else ctx.log(quietNote(ds.id, lookbackDays(ds), 'dataset', newest, ds.newestProbeDays));
         }

@@ -1034,7 +1034,7 @@ From the Dec 4 health email. Every source below is on probation (samples only) u
 | `arcgis-miamidade-permits` | schema mismatch | new layer schema | `PermitNumber`, `PermitIssuedDate`, `ContractorName`, `EstimatedValue` | probation |
 | `arcgis-tempe-permits` | text date | `IssuedDate` is text | `IssuedDateDtm` | probation |
 | `arcgis-phoenix-violations`, `arcgis-phoenix-liquor-business` | schema mismatch | the new layers have no date column | retired (switch) | retired |
-| `socrata-dallas-permits` | newest 2020 | NOT frozen: round 37's six pages sorted the oldest permits first | only the last 14 issue days (exact text match), newest first by issue day then permit number | probation |
+| `socrata-dallas-permits` | newest 2020 | NOT frozen: round 37's six pages sorted the oldest permits first | back to one page (a newest-first filter on the text `issued_date` needs a live look at a current row's spelling first) | probation |
 | `arcgis-houston-311` | 404 | failed on all 93 runs since tracking began; the 32 since Nov 30 (when the reason started being recorded) returned ArcGIS 404 | retired (switch) | retired |
 | `arcgis-phoenix-permits` | 503 | the layer's newest record is 2022-06-29 | retired (switch) | retired |
 | `arcgis-arlington-permits` | 8 s field list timeout | 1 of 47 runs | none | transient |

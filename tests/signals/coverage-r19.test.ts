@@ -357,12 +357,11 @@ describe('Dallas permits (e7gq-4sah): issued_date is TEXT (MM/DD/YY)', () => {
 
   it('the query never compares issued_date: it filters and orders on the system column :updated_at', () => {
     const q = buildSocrataQuery(dallas, NOW);
-    // Round 46 (review P2-1): issued_date is matched only EXACTLY (an in(...) list of day spellings, socrata-datasets.ts dallasIssuedWhere),
-    // never compared with < or >; the order is issued day, then permit number, both descending (the :updated_at tiebreak sorted the oldest
-    // permits first, because a reload gives every row the same :updated_at).
-    expect(q.get('$where')).toMatch(/^:updated_at > '2026-11-15T12:00:00' AND \(issued_date in \('11\/22\/26','11\/22\/2026',/);
-    expect(q.get('$order')).toBe('issued_date DESC, permit_number DESC');
-    expect(q.get('$where')).not.toMatch(/issued_date\s*[<>]/);
+    expect(q.get('$where')).toBe(":updated_at > '2026-11-15T12:00:00'");
+    // Round 46: Dallas reads ONE page again, ordered by :updated_at alone (its six pages with the id tiebreak sorted the oldest permits
+    // first, because a reload gives every row the same :updated_at). Still never issued_date.
+    expect(q.get('$order')).toBe(':updated_at DESC');
+    expect(`${q.get('$where')} ${q.get('$order')}`).not.toMatch(/issued_date/);
   });
 
   it('rows in the text format parse; a permit issued long ago (touched again) is dropped; ZIP centroid placement, flagged approx', async () => {
@@ -818,7 +817,8 @@ describe('review P2-D: Dallas rows that are all older than the window', () => {
     const f = new FakeDb({ holler_profiles: PROFILES });
     const r = await runScan({ now: NOW, adapters: [adapterOf('socrata-dallas-permits')], fetchImpl: doFetch }, asDb(f));
     expect(r.sources[0].status).toBe('error');
-    expect(r.sources[0].error).toContain('socrata-dallas-permits: no rows in the last 30 days: newest is 2018-03-15 (3000 rows read)');
+    // Round 46: one page again (500 rows).
+    expect(r.sources[0].error).toContain('socrata-dallas-permits: no rows in the last 30 days: newest is 2018-03-15 (500 rows read)');
     expect(r.sources[0].logs.join(' ')).not.toMatch(/0 matched a trade/);
     expect(f.tables.holler_source_samples ?? []).toEqual([]);
     const h = f.tables.holler_source_health.find((x) => x.source === 'socrata-dallas-permits')!;
@@ -855,18 +855,18 @@ describe('review P2-F: a full page is reported (row cap), never silent', () => {
     }
   });
 
-  it('Dallas: a full run of six pages (3000 rows) is noted too', async () => {
+  it('Dallas: a full page (one page of 500 again since round 46) is noted too', async () => {
     const rows = Array.from({ length: 500 }, (_, i) => ({ ...DALLAS_ROW, permit_number: `N-${i}` }));
     const { fetch: doFetch } = portal({}, rows);
     const f = new FakeDb({ holler_profiles: PROFILES });
     const r = await runScan({ now: NOW, adapters: [adapterOf('socrata-dallas-permits')], fetchImpl: doFetch }, asDb(f));
-    expect(r.sources[0].note).toMatch(/row cap reached: 3000 rows read \(limit 3000\)/);
+    expect(r.sources[0].note).toMatch(/row cap reached: 500 rows read \(limit 500\)/);
   });
 
   it('the probe counts the window against the row cap; the sources report shows the note', async () => {
     const { fetch: doFetch } = portal({ 'arcgis-tempe-permits': { count: 1200 } }, [DALLAS_ROW], 1500);
     expect(await runCoverageProbe('arcgis-tempe-permits', doFetch, NOW)).toMatchObject({ windowCount: 1200, rowCap: 500, rowCapNote: 'row cap reached: 1200 rows in the window, 700 would not be read per run' });
-    expect(await runCoverageProbe('socrata-dallas-permits', doFetch, NOW)).toMatchObject({ windowCount: 1500, rowCap: 3000 });
+    expect(await runCoverageProbe('socrata-dallas-permits', doFetch, NOW)).toMatchObject({ windowCount: 1500, rowCap: 500 }); // round 46: one page
     const rows = probationOverview(
       [{ id: 'arcgis-tempe-permits', probation: true }],
       [{ source: 'arcgis-tempe-permits', last_run_at: NOW.toISOString(), last_success_at: NOW.toISOString(), last_error: null, last_record_at: NOW.toISOString() }],
