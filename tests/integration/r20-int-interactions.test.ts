@@ -15,7 +15,7 @@ import { FakeDb } from '../ops/fakedb';
 import { ALL_ADAPTERS } from '@/lib/signals/registry';
 import { runScan } from '@/lib/signals/run';
 import { sanitizeSample } from '@/lib/signals/samples';
-import { PROBATION_SOURCE_IDS, SALE_SOURCE_IDS, VIOL_R20_SOURCES, COVERAGE_R19_SOURCES, LABEL_PENDING_INTEGRATION, NEXT_R20_SOURCES } from '@/lib/signals/probation';
+import { PROBATION_SOURCE_IDS, SALE_SOURCE_IDS, VIOL_R20_SOURCES, COVERAGE_R19_SOURCES, LABEL_PENDING_INTEGRATION, NEXT_R20_SOURCES, LAUNCH_R48_SOURCES } from '@/lib/signals/probation';
 import { NEXT_PROPOSED_LABELS, PROPOSED_LABELS, WATCH_PROPOSED_LABELS } from '@/lib/signals/proposed-labels';
 import { SALES_PROPOSED_LABELS } from '@/lib/signals/proposed-labels-sales';
 import { SOURCE_DEFAULTS } from '@/lib/signals/lead-rules';
@@ -73,8 +73,8 @@ describe('1. probation holds for every new id of every round 20 branch', () => {
     // The union, exactly: round 19's eleven, VIOL's five, SALES' four; round 21 adds NEXT's ten and WATCH's twelve registered pages
     // (tests/integration/r21-int-interactions.test.ts).
     const pw = Object.keys(WATCH_PROPOSED_LABELS);
-    expect(PROBATION_SOURCE_IDS.size).toBe(9 /* round 19's 11 less the two Philadelphia feeds live since 2026-12-01 */ + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length + pw.length + 1 /* round 41 carto-phl-311 */ + 2 /* round 45, switches off: socrata-nyc-hpd-heat, odata-arlingtonva-permits */);
-    expect(new Set(LABEL_PENDING_INTEGRATION)).toEqual(new Set([...[...COVERAGE_R19_SOURCES, ...VIOL_R20_SOURCES, ...NEXT_R20_SOURCES].map((s) => s.id), ...pw, 'carto-phl-311', 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat']));
+    expect(PROBATION_SOURCE_IDS.size).toBe(9 /* round 19's 11 less the two Philadelphia feeds live since 2026-12-01 */ + VIOL_R20_SOURCES.length + SALE_SOURCE_IDS.length + NEXT_R20_SOURCES.length + pw.length + 1 /* round 41 carto-phl-311 */ + 2 /* round 45, switches off: socrata-nyc-hpd-heat, odata-arlingtonva-permits */ + LAUNCH_R48_SOURCES.length /* round 48, switches off */);
+    expect(new Set(LABEL_PENDING_INTEGRATION)).toEqual(new Set([...[...COVERAGE_R19_SOURCES, ...VIOL_R20_SOURCES, ...NEXT_R20_SOURCES].map((s) => s.id), ...pw, 'carto-phl-311', 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat', ...LAUNCH_R48_SOURCES]));
   });
 
   it('samples table present: one scan of all nine writes samples only (real ids and probation flags, records with an address and a business)', async () => {

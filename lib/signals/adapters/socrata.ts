@@ -17,6 +17,7 @@ import { cleanAddress } from '@/lib/contacts/sanitize';
 import { nycBlockAddress, nycBuildingAddress, nameBeforeStreet } from './nyc-address';
 import { hpdCodeOf, isSeasonCode } from '@/lib/signals/hpd-orders';
 import { NYC_HEAT_LIVE_FLAG, nycHeatLive } from '@/lib/signals/launch-switches';
+import { R48_FLAG_NAMES, r48SwitchOn } from '@/lib/signals/r48-switches';
 import { createHash, randomUUID } from 'node:crypto';
 import { buildingRefOf, isWholeBuildingHeat } from '@/lib/signals/building-ref';
 import { nycWholeBuildingContact, site311Contact } from '@/lib/signals/site-311';
@@ -116,6 +117,13 @@ export function extractLatLon(row: Row, ds: SocrataDataset, guarded = false): { 
       const p = validLatLon(z.lat, z.lon);
       if (p) return { ...p, approx: true };
     }
+  }
+  // Round 48: a feed with no coordinates but a place column (a NYC borough) sits at that place's centre, flagged approximate.
+  if (ds.placeByField) {
+    const v = s(row, ds.placeByField.field).toUpperCase();
+    const c = ds.placeByField.places[ds.placeByField.chars ? v.slice(0, ds.placeByField.chars) : v];
+    const p = c ? validLatLon(c.lat, c.lon) : null;
+    if (p) return { ...p, approx: true };
   }
   if (ds.fallbackCenter) return { ...ds.fallbackCenter, approx: true };
   return null;
@@ -550,6 +558,12 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
         continue;
       }
       if (ds.subtype === 'inspection' && ds.isFailure && !ds.isFailure(row)) continue;
+      // Round 48: a dataset that names its title from a fixed vocabulary drops a row the vocabulary does not cover.
+      const fixedTitle = ds.fixedTitleText ? ds.fixedTitleText((f) => s(row, f)) : undefined;
+      if (fixedTitle === null) {
+        report.keptOut = (report.keptOut ?? 0) + 1;
+        continue;
+      }
 
       // review4 P2-4: an inspection id is kept only when it is a plain id, and the date half comes from the parsed date, never raw text.
       if (ds.subtype === 'inspection' && !INSPECTION_ID_RE.test(rawId)) continue;
@@ -600,7 +614,7 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
       }
 
       const titlePrint = printableValues(ds, ds.titleFields, (f) => s(row, f));
-      const titleBits = titlePrint.values;
+      const titleBits = fixedTitle ? [fixedTitle] : titlePrint.values;
       // Business rows never carry a street address: sole proprietors, home-based nurses and short-term-rental hosts list home addresses.
       const rawAddress = (ds.addressFields ?? []).map((f) => s(row, f)).filter(Boolean).join(' ');
       // Review P1-B: an unverified address column is used only as the shared site-address rule keeps it (lib/contacts cleanAddress).
@@ -625,7 +639,9 @@ export function parseSocrataReport(raw: unknown, ds: SocrataDataset, opts: { now
         const sector = NAICS_SECTORS[s(row, ds.naicsField).slice(0, 2)];
         if (sector) summaryBits.push(sector);
       }
-      const title = ds.occupancy && ds.subtype === 'permit'
+      const title = ds.titleOf && fixedTitle
+        ? ds.titleOf(fixedTitle, ds.city)
+        : ds.occupancy && ds.subtype === 'permit'
         ? occupancyTitle(ds.city, occupancyTypeText(printableValues(ds, ds.occupancy.typeFields, (f) => s(row, f)).values))
         : permitClass ? permitTitleFor(ds.city, permitClass.label) : buildTitle(ds, titleBits, summaryBits, address, categories, titlePrint.withheld);
 
@@ -884,7 +900,11 @@ const LABEL_SUFFIX: Record<SocrataDataset['subtype'], string> = {
 };
 
 /** Round 45: the reader of each default-off switch a Socrata dataset can name (SocrataDataset.flag). An unknown name is off. */
-const SOCRATA_FLAG_READERS: Record<string, () => boolean> = { [NYC_HEAT_LIVE_FLAG]: () => nycHeatLive() };
+const SOCRATA_FLAG_READERS: Record<string, () => boolean> = {
+  [NYC_HEAT_LIVE_FLAG]: () => nycHeatLive(),
+  // Round 48: one call-time switch per new source (lib/signals/r48-switches.ts).
+  ...Object.fromEntries(R48_FLAG_NAMES.map((n) => [n, () => r48SwitchOn(n)])),
+};
 
 export function buildSocrataAdapter(ds: SocrataDataset): Adapter {
   const label = ds.label ?? `${ds.city} open data: ${LABEL_SUFFIX[ds.subtype]}`;
@@ -1119,7 +1139,7 @@ export function socrataSelectColumns(ds: SocrataDataset): string[] {
         ...contactSpecFields(ds.contacts), ...(ds.valueFields ?? []),
         // Round 20 (NEXT): the premises, 311 site and occupancy type columns, and the NAICS column.
         ...contactSpecFields(ds.premises), ...(ds.site311 ? [...ds.site311.addressFields, ...ds.site311.typeFields] : []),
-        ...(ds.occupancy?.typeFields ?? []), ds.naicsField, ...(ds.keepFields ?? []),
+        ...(ds.occupancy?.typeFields ?? []), ds.naicsField, ...(ds.keepFields ?? []), ds.placeByField?.field,
       ].filter((x): x is string => Boolean(x)),
     ),
   ];

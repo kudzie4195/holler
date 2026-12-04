@@ -8,7 +8,8 @@ import { actualNamesPhrase, readJsonBody, schemaMismatchLog, schemaProblem, UNVE
 import { blockAddress, datasetColumnNames, socrataRefusedLine, toFloatingLocal, toIso } from './socrata';
 import { arcgisDateToIso, toTimestampLiteral } from './arcgis';
 import { normalizeCartoDate } from './carto';
-import { MIN_SALE_PRICE, PHL_CARTO, RESIDENTIAL_CLASSES, SALES_DATASETS, saleRequestColumns, type SaleClass, type SaleDataset } from './sales-datasets';
+import { DC_SALES, MIN_SALE_PRICE, PHL_CARTO, RESIDENTIAL_CLASSES, SALES_DATASETS, saleRequestColumns, type SaleClass, type SaleDataset } from './sales-datasets';
+import { r48SwitchOn } from '@/lib/signals/r48-switches';
 
 /**
  * Round 20 SALES: the adapter for recorded property sales and deed transfers (configs in sales-datasets.ts, every one on probation).
@@ -751,6 +752,8 @@ export function buildSaleAdapter(ds: SaleDataset): Adapter {
     kind: 'civic',
     cadenceMinutes: ds.cadenceMinutes,
     ...(ds.probation ? { probation: true } : {}),
+    // Round 48: a sale source behind a default-off switch (lib/signals/r48-switches.ts) is fetched only while it is on.
+    ...(ds.flag ? { enabled: () => r48SwitchOn(ds.flag as string), flag: ds.flag } : {}),
     access: 'open-data-api',
     apiEndpoint: ds.platform === 'socrata' ? `https://${ds.domain}/resource/${ds.datasetId}.json` : ds.platform === 'arcgis' ? (ds.layerUrl ?? '') : PHL_CARTO,
     sourceUrl: ds.sourceUrl,
@@ -776,6 +779,8 @@ export function buildSaleAdapter(ds: SaleDataset): Adapter {
 }
 
 export const adapters: Adapter[] = SALES_DATASETS.map(buildSaleAdapter);
+/** Round 48: DC sales, on probation behind HOLLER_DC_SALES_ENABLED (sales-datasets.ts DC_SALES). */
+export const r48SaleAdapters: Adapter[] = [buildSaleAdapter(DC_SALES)];
 
 /** Expose the request columns for tests and the probe. */
 export { saleRequestColumns };

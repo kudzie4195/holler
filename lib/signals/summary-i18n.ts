@@ -136,6 +136,10 @@ function partLang(part: string, lang: Lang, source: string): string {
   if ((m = /^responses due (\d{4}-\d{2}-\d{2})$/.exec(part))) return t(lang, 'sum.resp_due', { date: dayEs(m[1]) });
   if ((m = /^due (\d{4}-\d{2}-\d{2})$/.exec(part))) return t(lang, 'sum.due', { date: dayEs(m[1]) });
   if (part === 'no due date published') return t(lang, 'sum.no_due');
+  // Round 48 "Work coming" (lib/signals/adapters/contracts-ending.ts contractSummary): the date and the vendor's name are the record's own.
+  if ((m = /^contract ends (\d{4}-\d{2}-\d{2})$/.exec(part))) return t(lang, 'sum.contract_ends', { date: dayEs(m[1]) });
+  if (part === 'the work usually goes back out to bid') return t(lang, 'sum.contract_rebid');
+  if ((m = /^vendor: (.+)$/.exec(part))) return t(lang, 'sum.contract_vendor', { vendor: m[1] });
   // Round 33 E-Rate (lib/signals/adapters/erate-config.ts): Holler's own two parts; the institution's name, the other part, is kept as written.
   if ((m = /^contract may be signed from (\d{4}-\d{2}-\d{2})$/.exec(part))) return t(lang, 'sum.erate_from', { date: dayEs(m[1]) });
   if (part === ERATE_SUMMARY_KIND) return t(lang, 'sum.erate_kind');

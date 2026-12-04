@@ -508,6 +508,7 @@ export function digestWhat(it: DigestItem, lang: Lang = 'en'): string {
     'federal-bid': 'email.what.bid',
     'city-bid': 'email.what.bid',
     'school-bid': 'email.what.bid',
+    'contract-ending': 'email.what.contract_ending',
     'federal-award': 'email.what.award',
     'public-post': 'email.what.post',
     'resident-request': 'email.what.request',

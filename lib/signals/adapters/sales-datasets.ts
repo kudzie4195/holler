@@ -27,7 +27,7 @@
 
 export type SaleClass = 'residential_single' | 'condo' | 'multi_family' | 'commercial';
 export type SalePlatform = 'socrata' | 'arcgis' | 'carto';
-export type SaleMetro = 'new-york' | 'chicago' | 'philadelphia' | 'miami';
+export type SaleMetro = 'new-york' | 'chicago' | 'philadelphia' | 'miami' | 'washington-dc';
 
 /** Socrata only: a second dataset holding the address (and/or the class), read by key for the rows of the main query. */
 export interface SaleJoin {
@@ -114,6 +114,8 @@ export interface SaleDataset {
   /** Research tags of this entry's facts. */
   evidence: { columns: 'O' | '3P' | 'A'; endpoint: 'O' | '3P' | 'A'; freshness: 'O' | '3P' | 'A' };
   note: string;
+  /** Round 48: a default-off switch (lib/signals/r48-switches.ts) the source is fetched under. Absent: always fetched (round 20 sources). */
+  flag?: string;
 }
 
 const CHECKED = '2026-11-22';
@@ -208,6 +210,22 @@ export function miamiClassOf(raw: string): SaleClass | null {
   return null;
 }
 
+/**
+ * Round 48: DC use codes of the Integrated Tax System extract [A: the OTR use code list as remembered, 3 digits]: 011 to 014 single-family
+ * (row, detached, semi-detached, misc), 016 and 017 condominium, 021 to 029 multi-family (flats, garden and mid or high rise apartments).
+ * Commercial codes are NOT mapped (the owner brief keeps an exact address for building permits only; the sales parser prints a commercial
+ * street address), and anything else (vacant 19x, exempt, unknown) drops the row.
+ */
+export function dcClassOf(raw: string): SaleClass | null {
+  const d = raw.trim();
+  if (!/^\d{1,3}$/.test(d)) return null;
+  const n = Number(d);
+  if (n >= 11 && n <= 14) return 'residential_single';
+  if (n === 16 || n === 17) return 'condo';
+  if (n >= 21 && n <= 29) return 'multi_family';
+  return null;
+}
+
 /** Residential classes: stored and shown at block level only, never with a house number or unit (review P1-2, owner decision r20). */
 export const RESIDENTIAL_CLASSES: ReadonlySet<SaleClass> = new Set(['residential_single', 'condo', 'multi_family']);
 
@@ -221,6 +239,8 @@ export const COOK_SALES = 'wvhk-k5uv';
 export const COOK_ADDRESSES = '3723-97qp';
 export const MIAMIDADE_PA_POINTS = 'https://services.arcgis.com/8Pc9XBTAsYuxx9Ny/ArcGIS/rest/services/PaGISView_gdb/FeatureServer/0';
 export const PHL_CARTO = 'https://phl.carto.com/api/v2/sql';
+/** Round 48: DC Integrated Tax System Public Extract, layer 53 "ITSPE" [O: the layer's own name, seen in a search result 2026-12-04]. */
+export const DC_ITSPE = 'https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_DATA/Property_and_Land/MapServer/53';
 
 export const SALES_DATASETS: SaleDataset[] = [
   // ---- New York ---------------------------------------------------------------------------------------------------------------------
@@ -313,6 +333,26 @@ export const SALES_DATASETS: SaleDataset[] = [
     note: 'ON PROBATION. Miami-Dade Property Appraiser "Property Point View", hub item bf92e51f90a8426cae904ebc15018067, weekly [3P]. The service URL is ASSUMED: PaGISView_gdb is in the county org\'s service list [O], that it is this layer is [A]; resolve the hub item if the probe cannot read the field list. Columns [3P unofficial data dictionary]: FOLIO, DATEOFSALE_UTC (date), PRICE_1, DOR_CODE_CUR, CONDO_FLAG, TRUE_SITE_ADDR_NO_UNIT, TRUE_SITE_UNIT, TRUE_SITE_CITY, TRUE_SITE_ZIP_CODE. It holds the LATEST sale per folio (a weekly snapshot), so the id is FOLIO:DATEOFSALE_UTC. TRUE_OWNER1-3 and TRUE_MAILING_* are NEVER in outFields.',
   },
 ];
+
+/**
+ * Round 48: DC property sales (HOLLER_DC_SALES_ENABLED). Built by the same sale adapter, but kept OUT of SALES_DATASETS (the round 20 set,
+ * whose tests pin its four metros and proposed labels): registered from lib/signals/adapters/sales.ts r48SaleAdapters, listed in
+ * lib/signals/probation.ts and lib/admin/metros.ts by hand.
+ */
+export const DC_SALES: SaleDataset = {
+  id: 'arcgis-dc-sales', platform: 'arcgis', metro: 'washington-dc', city: 'Washington', state: 'DC', tz: 'America/New_York',
+  layerUrl: DC_ITSPE,
+  idField: 'OBJECTID', idFields: ['OBJECTID', 'SALEDATE'], dateField: 'SALEDATE', priceField: 'SALEPRICE', classField: 'USECODE',
+  addressFields: ['PREMISEADD'], zipField: 'PREMISEZIP',
+  columns: ['OBJECTID', 'SALEDATE', 'SALEPRICE', 'USECODE', 'PREMISEADD', 'PREMISEZIP'],
+  extraWhere: `SALEPRICE >= ${MIN_SALE_PRICE}`,
+  lookbackDays: 30, classOf: dcClassOf, cadenceMinutes: 720,
+  verified: true, probation: true, schemaUnverified: true, flag: 'HOLLER_DC_SALES_ENABLED',
+  verifiedUrl: `${DC_ITSPE}?f=json`,
+  sourceUrl: 'https://opendata.dc.gov/datasets/integrated-tax-system-public-extract', checkedOn: '2026-12-04', fieldSource: 'assumed',
+  evidence: { columns: 'A', endpoint: 'O', freshness: 'A' },
+  note: 'ON PROBATION, off unless HOLLER_DC_SALES_ENABLED. DC Office of Tax and Revenue, Integrated Tax System Public Extract (ITSPE), MapServer layer 53 [O: layer name]. The round 20 research found the CAMA sales layer 57 has no address; ITSPE carries the premise address with the last sale. Columns [A]: OBJECTID, SALEDATE (date), SALEPRICE, USECODE, PREMISEADD, PREMISEZIP; the adapter reads the layer field list first and asks only for columns that exist. It holds the LATEST sale per parcel, so the id is OBJECTID:SALEDATE. OWNERNAME, OWNNAME2, ADDRESS1 and the other owner mailing columns are NEVER in outFields. Residential classes only (dcClassOf), block level.',
+};
 
 /** Every column a sale source's requests may name, main and join. */
 export function saleRequestColumns(ds: SaleDataset): string[] {

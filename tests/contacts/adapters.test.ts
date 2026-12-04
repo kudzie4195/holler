@@ -222,6 +222,8 @@ describe('contact specs: only verified datasets, only explicit company columns',
       // Round 20 NEXT, on probation (lib/signals/adapters/next-datasets.ts).
       'socrata-la-occupancy-permits', 'socrata-nyc-occupancy-permits', 'socrata-tabc-dallas-business', 'socrata-tabc-houston-business',
       'socrata-txsales-dallas-business', 'socrata-txsales-houston-business',
+      // Round 48, on probation: the SLA pending licence (business name only, no site; tests/signals/launch-r48.test.ts).
+      'socrata-nys-sla-pending',
     ].sort());
     for (const id of withSpec) {
       const d = ds(id);

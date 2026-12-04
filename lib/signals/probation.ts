@@ -3,11 +3,15 @@ import { isProbationNote } from './probation-note';
 import { SOCRATA_DATASETS } from './adapters/socrata-datasets';
 import { ARCGIS_DATASETS } from './adapters/arcgis-datasets';
 import { CARTO_DATASETS } from './adapters/carto-datasets';
-import { SALES_DATASETS } from './adapters/sales-datasets';
+import { DC_SALES, SALES_DATASETS } from './adapters/sales-datasets';
 import { HOUSTON_PERMITS_DS } from './adapters/houston-permits-config';
 import { PAGE_WATCH_DATASETS } from './adapters/page-watch-datasets';
 import { ARLINGTONVA_PERMITS_DS } from './adapters/odata-arlingtonva-config';
 import { nycHeatLive } from './launch-switches';
+import { ARLINGTONVA_SALES_DS, ARLINGTONVA_STOPWORK_DS } from './adapters/odata-arlingtonva-more-config';
+import { PG_MOMENTUM_DS } from './adapters/pgcounty-momentum-config';
+import { CHICAGO_CONTRACTS_DS, NYC_CONTRACTS_DS } from './adapters/contracts-ending-config';
+import { R48_SOCRATA_DATASETS, VOLUME_ONLY_SOURCES } from './adapters/r48-socrata-datasets';
 
 const PAGE_WATCH_IDS: ReadonlySet<string> = new Set(PAGE_WATCH_DATASETS.map((d) => d.id));
 
@@ -150,6 +154,25 @@ export const LAUNCH_R41_SOURCES: readonly string[] = ['carto-phl-311'];
  * HOLLER_ARLINGTONVA_PERMITS_ENABLED is on. It gets a SOURCE_DEFAULTS label (coming_soon, like every permit feed) only at promotion.
  */
 export const LAUNCH_R45_SOURCES: readonly string[] = [ARLINGTONVA_PERMITS_DS.id];
+/**
+ * Round 48: launch-market feeds, second batch (lib/signals/r48-switches.ts), all on probation, each fetched only while its own switch is on.
+ * None gets a SOURCE_DEFAULTS label until promotion. Not a Socrata, ArcGIS or sale config entry (those are listed from their configs):
+ * DC sales (a sale entry kept apart from the round 20 set), the PG Momentum layer, the two Arlington VA feeds, the two contract feeds and the Fairfax upload.
+ */
+export const LAUNCH_R48_OTHER = [DC_SALES, PG_MOMENTUM_DS, ARLINGTONVA_STOPWORK_DS, ARLINGTONVA_SALES_DS, CHICAGO_CONTRACTS_DS, NYC_CONTRACTS_DS, { id: 'upload-fairfax-permits', city: 'Fairfax County', state: 'VA', countyAnchor: { lat: 38.8462, lon: -77.3064 }, probation: true as const }];
+export const LAUNCH_R48_SOURCES: readonly string[] = [...R48_SOCRATA_DATASETS.map((d) => d.id), ...LAUNCH_R48_OTHER.map((d) => d.id)];
+/** Where each round 48 source is promoted (the probation overview's "promote" line). */
+const R48_PROMOTE_FILE: Record<string, string> = {
+  ...Object.fromEntries(R48_SOCRATA_DATASETS.map((d) => [d.id, 'lib/signals/adapters/r48-socrata-datasets.ts'])),
+  'arcgis-dc-sales': 'lib/signals/adapters/sales-datasets.ts (DC_SALES)',
+  'arcgis-pgcounty-momentum-permits': 'lib/signals/adapters/pgcounty-momentum.ts (PG_MOMENTUM_BASE and buildPgMomentumAdapter)',
+  'odata-arlingtonva-stop-work': 'lib/signals/adapters/odata-arlingtonva-more.ts (buildAdapter)',
+  'odata-arlingtonva-sales': 'lib/signals/adapters/odata-arlingtonva-more.ts (buildAdapter)',
+  'contracts-chicago-ending': 'lib/signals/adapters/contracts-ending.ts (buildChicagoAdapter)',
+  'contracts-nyc-ending': 'lib/signals/adapters/contracts-ending.ts (buildNycAdapter)',
+  'upload-fairfax-permits': 'lib/signals/adapters/upload-fairfax.ts (buildFairfaxUploadAdapter)',
+};
+
 /** Round 45: NYC HPD heat (socrata-nyc-hpd-heat) is pending only while HOLLER_NYC_HEAT_LIVE is off (on: live, with a SOURCE_DEFAULTS entry). */
 export const NYC_HEAT_PENDING: readonly string[] = nycHeatLive() ? [] : ['socrata-nyc-hpd-heat'];
 
@@ -164,6 +187,7 @@ export const LABEL_PENDING_INTEGRATION: readonly string[] = [
   ...NEXT_R20_SOURCES.map((s) => s.id),
   ...LAUNCH_R41_SOURCES,
   ...LAUNCH_R45_SOURCES,
+  ...LAUNCH_R48_SOURCES,
   ...NYC_HEAT_PENDING,
   // Round 20 page watch: proposed labels in lib/signals/proposed-labels.ts (urgent when due 3+ days out, else heads-up), not yet in lead-rules.ts.
   ...PAGE_WATCH_DATASETS.filter((d) => d.verified && d.probation).map((d) => d.id),
@@ -316,7 +340,9 @@ export function probationOverview(
       const run = runBy.get(a.id);
       const check = probationCheck(h, run);
       const platform = platformOf(a.id);
-      const file = viol.has(a.id)
+      const file = R48_PROMOTE_FILE[a.id]
+        ? R48_PROMOTE_FILE[a.id]
+        : viol.has(a.id)
         ? 'lib/signals/adapters/viol-datasets.ts'
         : SALE_SOURCE_IDS.includes(a.id)
         ? 'lib/signals/adapters/sales-datasets.ts'
@@ -333,7 +359,9 @@ export function probationOverview(
         check,
         ...(run && isProbationNote(run.error) ? { note: run.error as string } : {}),
         ...(coverage.has(a.id) ? { probe: coverageProbePath(a.id) } : {}),
-        promote: PAGE_WATCH_IDS.has(a.id)
+        promote: VOLUME_ONLY_SOURCES[a.id]
+          ? `do not promote: ${VOLUME_ONLY_SOURCES[a.id]}`
+          : PAGE_WATCH_IDS.has(a.id)
           ? `remove probation: true and schemaUnverified: true from its entry in ${file}, move its label from lib/signals/proposed-labels.ts to lib/signals/lead-rules.ts SOURCE_DEFAULTS (or a due-date rule), then deploy; members see it only while HOLLER_BIDS_ENABLED is on`
           : `remove probation: true${coverage.has(a.id) ? ' and schemaUnverified: true' : ''} from its entry in ${file}${coverage.has(a.id) ? ` and add its SOURCE_DEFAULTS label in lib/signals/lead-rules.ts${viol.has(a.id) ? ' (proposed in lib/signals/proposed-labels.ts)' : ''}` : ''}, then deploy`,
       };
@@ -367,6 +395,8 @@ export const PROBATION_SOURCE_IDS: ReadonlySet<string> = new Set(
     ...SOCRATA_DATASETS, ...ARCGIS_DATASETS, ...CARTO_DATASETS, ...SALES_DATASETS, HOUSTON_PERMITS_DS, ...PAGE_WATCH_DATASETS.filter((d) => d.verified),
     // Round 45: Arlington County VA permits, always on probation.
     ARLINGTONVA_PERMITS_DS,
+    // Round 48: the sources that are not Socrata, ArcGIS or sale config entries, always on probation.
+    ...LAUNCH_R48_OTHER,
   ].filter((d) => d.probation === true).map((d) => d.id),
 );
 

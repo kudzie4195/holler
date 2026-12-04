@@ -129,7 +129,8 @@ describe('business licences: the business on the licence is the contact on every
   ];
   it('covers every enabled business-licence dataset', () => {
     // Round 20 NEXT's probation business feeds have their own name and premises proofs (tests/signals/next-r20.test.ts).
-    const enabled = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.subtype === 'business' && d.verified && !NEXT_SOURCE_IDS.includes(d.id)).map((d) => d.id).sort();
+    // Round 48: the SLA pending licence (on probation) has its own proofs in tests/signals/launch-r48.test.ts (business name only, no site).
+    const enabled = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.subtype === 'business' && d.verified && !NEXT_SOURCE_IDS.includes(d.id) && d.id !== 'socrata-nys-sla-pending').map((d) => d.id).sort();
     expect([...new Set([...cases.map((c) => c[0]), ...inline.map((c) => c[0])])].sort()).toEqual(enabled);
   });
   it.each(inline)('%s (inline row) names the business with its site; the owner column never appears', (id, row, name) => {
@@ -252,7 +253,8 @@ describe('redo 2: the owner column of a licence row is compared, never stored, l
   });
   it('ownerNameFields appears only on licence specs (role business), as documented', () => {
     const withOwner = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.contacts?.orgs?.some((o) => o.ownerNameFields?.length));
-    expect(withOwner.map((d) => d.id).sort()).toEqual(['socrata-chicago-business', 'socrata-la-business', 'socrata-nyc-business', 'socrata-orlando-business', 'socrata-sf-business']);
+    // Round 48: the SLA pending licence compares its DBA with the premises (licensee) name the same way (business role, on probation).
+    expect(withOwner.map((d) => d.id).sort()).toEqual(['socrata-chicago-business', 'socrata-la-business', 'socrata-nyc-business', 'socrata-nys-sla-pending', 'socrata-orlando-business', 'socrata-sf-business']);
     for (const d of withOwner) for (const o of d.contacts!.orgs!) if (o.ownerNameFields?.length) expect(o.role).toBe('business');
   });
   it('NYC: an Individual licence type gives nothing', () => {

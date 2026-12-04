@@ -3,6 +3,7 @@ import type { ContactSpec } from '@/lib/contacts/extract';
 import { VIOL_SOCRATA_DATASETS } from './viol-datasets';
 import { PROPERTY_CONDITION_311_RE, type Site311Rule } from '@/lib/signals/site-311';
 import { NEXT_SOCRATA_DATASETS } from './next-datasets';
+import { R48_SOCRATA_DATASETS } from './r48-socrata-datasets';
 
 /**
  * Config for the Socrata (SODA) adapters. Every dataset id and field name below was read from the
@@ -271,6 +272,21 @@ export interface SocrataDataset {
   naicsText?: boolean;
   /** Round 20 (NEXT): the source label, when "<city> open data: <subtype words>" would misname it (lib/signals/source-meta.ts; Spanish in source-label-i18n.ts). */
   label?: string;
+  /**
+   * Round 48: a row with no coordinates is placed at the centre of the area its `field` names (a NYC borough), flagged approximate, before
+   * any fallbackCenter. Only a value listed in `places` (compared upper-cased and trimmed) places a row; anything else falls through.
+   */
+  placeByField?: { field: string; places: Readonly<Record<string, { lat: number; lon: number }>>; /** Compare only the first N characters (a NYC BIN's borough digit). */ chars?: number };
+  /**
+   * Round 48: the words after the colon of a violation or business title, chosen by the row from Holler's own fixed vocabulary
+   * (lib/signals/title-i18n.ts FIXED_KEYS says each in Spanish). Never a raw value. Null drops the row (it is not one the source keeps).
+   */
+  fixedTitleText?: (get: (field: string) => string) => string | null;
+  /**
+   * Round 48 review: the whole title from the fixed words (fixedTitleText) and the city, for a record that is not a code violation (a NYC
+   * facade, boiler or elevator inspection filing: "Façade inspection in New York City: repairs needed"). title-i18n.ts says it in Spanish.
+   */
+  titleOf?: (fixed: string, city: string) => string;
   /**
    * Round 19 coverage: the column names were NOT read from the portal (research tags [3P] or [A]). The adapter then reports a source
    * whose rows match none of the expected id or date columns as "schema mismatch: expected <col>" (an error the sources report shows).
@@ -1037,7 +1053,7 @@ export const SOCRATA_DATASETS: SocrataDataset[] = [
     titleFields: ['case_name', 'permit_type'], textFields: ['case_name', 'permit_type', 'permit_category'], summaryFields: ['permit_type', 'permit_category', 'expected_construction_cost'],
     addressFields: ['street_address'], zipField: 'zip_code', windowForwardDays: 0, cadenceMinutes: 720, verified: false,
     verifiedUrl: D('data.princegeorgescountymd.gov', 'weik-ttee'), fieldSource: 'sourced',
-    note: 'DISABLED: columns verified, but the latest permit_issuance_date is 2026-09-25 (rowsUpdatedAt 2026-10-01), so a 7 day window returns nothing. location is a text column.',
+    note: 'DISABLED: columns verified, but the latest permit_issuance_date is 2026-09-25 (rowsUpdatedAt 2026-10-01), so a 7 day window returns nothing. location is a text column. Round 48: replaced by arcgis-pgcounty-momentum-permits (the DPIE Momentum layer). Do not enable both: that adapter stops running while this entry is verified (pgcounty-momentum.ts pgSocrataDisabled), so one permit never makes two cards.',
   },
   // ---- More 311 cities ----
   {
@@ -1156,10 +1172,13 @@ export const SOCRATA_DATASETS: SocrataDataset[] = [
   ...VIOL_SOCRATA_DATASETS,
   // Round 20 NEXT (Texas new outlets and liquor applications, LA and NYC certificates of occupancy): ALL ON PROBATION. See next-datasets.ts.
   ...NEXT_SOCRATA_DATASETS,
+  // Round 48 (NYC DOB NOW facades, boilers, elevators; NY State SLA pending licences): ALL ON PROBATION, each behind its own default-off
+  // switch. See r48-socrata-datasets.ts.
+  ...R48_SOCRATA_DATASETS,
 ];
 
 // Round 20 NEXT: the probation feeds carry their spec in next-datasets.ts; it is listed here too (one object, as for every other feed).
-for (const d of NEXT_SOCRATA_DATASETS) if (d.contacts) CONTACT_SPECS[d.id] = d.contacts;
+for (const d of [...NEXT_SOCRATA_DATASETS, ...R48_SOCRATA_DATASETS]) if (d.contacts) CONTACT_SPECS[d.id] = d.contacts;
 for (const d of SOCRATA_DATASETS) if (CONTACT_SPECS[d.id]) d.contacts = CONTACT_SPECS[d.id];
 
 /**

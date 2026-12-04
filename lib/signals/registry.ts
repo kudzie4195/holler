@@ -7,7 +7,7 @@ import { adapters as usgs } from './adapters/usgs';
 import { adapters as faa } from './adapters/faa';
 import { adapters as socrata } from './adapters/socrata';
 import { adapters as carto } from './adapters/carto';
-import { adapters as sales } from './adapters/sales';
+import { adapters as sales, r48SaleAdapters } from './adapters/sales';
 import { adapters as nycHeat } from './adapters/nyc-hpd';
 import { adapters as arcgis } from './adapters/arcgis';
 import { adapters as arcgisJohnsCreek } from './adapters/arcgis-johnscreek';
@@ -23,6 +23,10 @@ import { adapters as bluesky } from './adapters/bluesky';
 import { adapters as websearch } from './adapters/websearch';
 import { adapters as houstonPermits } from './adapters/houston-permits';
 import { adapters as arlingtonVaPermits } from './adapters/odata-arlingtonva';
+import { adapters as arlingtonVaMore } from './adapters/odata-arlingtonva-more';
+import { adapters as pgMomentum } from './adapters/pgcounty-momentum';
+import { adapters as contractsEnding } from './adapters/contracts-ending';
+import { adapters as fairfaxUpload } from './adapters/upload-fairfax';
 
 export const ALL_ADAPTERS: Adapter[] = [
   ...nws,
@@ -46,6 +50,13 @@ export const ALL_ADAPTERS: Adapter[] = [
   ...houstonPermits,
   // Round 45: Arlington County, Virginia permits (OData), on probation and off unless HOLLER_ARLINGTONVA_PERMITS_ENABLED is on.
   ...arlingtonVaPermits,
+  // Round 48: more launch-market feeds, every one on probation and off unless its own switch is on (lib/signals/r48-switches.ts). The NYC
+  // DOB NOW and SLA feeds are Socrata entries (r48-socrata-datasets.ts) and DC sales is built by the sale adapter (sales-datasets.ts DC_SALES).
+  ...arlingtonVaMore,
+  ...r48SaleAdapters,
+  ...pgMomentum,
+  ...contractsEnding,
+  ...fairfaxUpload,
   ...usaspending,
   ...sam,
   // City open bids: registered, but off unless HOLLER_BIDS_ENABLED is on (lib/signals/bid-sources.ts).

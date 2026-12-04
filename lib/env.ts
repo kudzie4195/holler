@@ -89,6 +89,18 @@ export const ENV_KEYS = [
   'HOLLER_REQUEST_INVITES',
   'HOLLER_OPTOUT_SECRET',
   'HOLLER_RETIRED_FEEDS_ENABLED',
+  // Round 48 (lib/signals/r48-switches.ts): one default-off switch per new launch-market source, all on probation.
+  'HOLLER_NYC_FACADES_ENABLED',
+  'HOLLER_NYC_BOILERS_ENABLED',
+  'HOLLER_NYC_ELEVATORS_ENABLED',
+  'HOLLER_NYS_SLA_PENDING_ENABLED',
+  'HOLLER_PG_MOMENTUM_ENABLED',
+  'HOLLER_ARLINGTONVA_STOPWORK_ENABLED',
+  'HOLLER_ARLINGTONVA_SALES_ENABLED',
+  'HOLLER_DC_SALES_ENABLED',
+  'HOLLER_CHICAGO_CONTRACTS_ENABLED',
+  'HOLLER_NYC_CONTRACTS_ENABLED',
+  'HOLLER_FAIRFAX_UPLOAD_ENABLED',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -242,6 +254,19 @@ export const env: Record<EnvKey, string | undefined> = {
   // Round 46 (lib/signals/retired-sources.ts): skip the probation feeds whose upstream is gone and give quiet feeds their recorded reason
   // in the health email. Server only; read at call time.
   HOLLER_RETIRED_FEEDS_ENABLED: process.env.HOLLER_RETIRED_FEEDS_ENABLED,
+  // Round 48 (lib/signals/r48-switches.ts): fetch one new launch-market source each, ON PROBATION (samples only). Off unless 1, true, on or
+  // yes. Server only; read at call time. HOLLER_FAIRFAX_UPLOAD_ENABLED also opens the owner page /app/owner/fairfax.
+  HOLLER_NYC_FACADES_ENABLED: process.env.HOLLER_NYC_FACADES_ENABLED,
+  HOLLER_NYC_BOILERS_ENABLED: process.env.HOLLER_NYC_BOILERS_ENABLED,
+  HOLLER_NYC_ELEVATORS_ENABLED: process.env.HOLLER_NYC_ELEVATORS_ENABLED,
+  HOLLER_NYS_SLA_PENDING_ENABLED: process.env.HOLLER_NYS_SLA_PENDING_ENABLED,
+  HOLLER_PG_MOMENTUM_ENABLED: process.env.HOLLER_PG_MOMENTUM_ENABLED,
+  HOLLER_ARLINGTONVA_STOPWORK_ENABLED: process.env.HOLLER_ARLINGTONVA_STOPWORK_ENABLED,
+  HOLLER_ARLINGTONVA_SALES_ENABLED: process.env.HOLLER_ARLINGTONVA_SALES_ENABLED,
+  HOLLER_DC_SALES_ENABLED: process.env.HOLLER_DC_SALES_ENABLED,
+  HOLLER_CHICAGO_CONTRACTS_ENABLED: process.env.HOLLER_CHICAGO_CONTRACTS_ENABLED,
+  HOLLER_NYC_CONTRACTS_ENABLED: process.env.HOLLER_NYC_CONTRACTS_ENABLED,
+  HOLLER_FAIRFAX_UPLOAD_ENABLED: process.env.HOLLER_FAIRFAX_UPLOAD_ENABLED,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

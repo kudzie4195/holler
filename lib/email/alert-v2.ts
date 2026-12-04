@@ -116,6 +116,7 @@ const GROUP_OF: Partial<Record<BriefFamily, AlertGroup>> = {
   'federal-bid': 'bid',
   'city-bid': 'bid',
   'school-bid': 'bid',
+  'contract-ending': 'bid',
   'federal-award': 'bid',
   permit: 'permit',
   'weather-alert': 'storm',

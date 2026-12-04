@@ -1,6 +1,7 @@
 // Round 19 COVERAGE: Dallas-Fort Worth, Houston, Miami and Phoenix feeds, all ON PROBATION. Every row below is HAND-WRITTEN from the column
 // names in /home/claude/gates/r19/COVERAGE-research.md (tags [O], [3P], [A]); no row was ever pulled from a portal, so these prove the
 // fail-safe behaviour of the code, not the live schemas. The in-memory database is tests/ops/fakedb.ts.
+import { R48_SOCRATA_DATASETS } from '@/lib/signals/adapters/r48-socrata-datasets';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { FakeDb } from '../ops/fakedb';
@@ -12,7 +13,7 @@ import { SOCRATA_DATASETS } from '@/lib/signals/adapters/socrata-datasets';
 import { ARCGIS_DATASETS, type ArcgisDataset } from '@/lib/signals/adapters/arcgis-datasets';
 import { buildSocrataAdapter, buildSocrataQuery, mdyToFloating, parseSocrataReport, recordDateIso } from '@/lib/signals/adapters/socrata';
 import { buildArcgisAdapter, buildArcgisQuery, isConfidential, layerSchemaCheck, parseArcgisReport, requestTimeoutMs, resetArcgisFieldCache } from '@/lib/signals/adapters/arcgis';
-import { COVERAGE_R19_SOURCES, VIOL_R20_SOURCES, NEXT_R20_SOURCES, LABEL_PENDING_INTEGRATION, monitoredSourceIds, probationCheck, probationOverview } from '@/lib/signals/probation';
+import { COVERAGE_R19_SOURCES, VIOL_R20_SOURCES, NEXT_R20_SOURCES, LABEL_PENDING_INTEGRATION, monitoredSourceIds, probationCheck, probationOverview, LAUNCH_R48_SOURCES } from '@/lib/signals/probation';
 import { isProbationNote, isRunNote } from '@/lib/signals/probation-note';
 import { computeSourceStates } from '@/lib/signals/source-state';
 import { PROBATION_TIMEOUT_MS } from '@/lib/signals/run';
@@ -170,7 +171,7 @@ describe('the new sources are declared on probation, like Philadelphia', () => {
     }
     // Round 20 VIOL and NEXT add their own probation sources to the same exemption (lib/signals/probation.ts VIOL_R20_SOURCES, NEXT_R20_SOURCES);
     // round 20 page watch adds its own probation ids (tests/signals/page-watch).
-    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_IDS, 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */].sort());
+    expect([...LABEL_PENDING_INTEGRATION].filter((id) => !PW_REGISTERED.has(id)).sort()).toEqual([...IDS, ...VIOL_R20_SOURCES.map((s) => s.id), ...NEXT_IDS, 'carto-phl-311' /* round 41 */, 'odata-arlingtonva-permits', 'socrata-nyc-hpd-heat' /* round 45, switches off */, ...LAUNCH_R48_SOURCES /* round 48, switches off */].sort());
   });
 
   it('no Fort Worth source was added; Houston: 311 of round 19, then round 20 NEXT added the permit report page reader and two Texas feeds', () => {
@@ -947,7 +948,8 @@ describe('review P3 items', () => {
   it('L: every schema-unverified dataset is on probation (removing the flag alone cannot make an unchecked source live)', () => {
     const unverified = [...SOCRATA_DATASETS, ...ARCGIS_DATASETS].filter((d) => d.schemaUnverified);
     // Round 20 VIOL (tests/signals/viol-r20.test.ts) and NEXT add their own schema-unverified datasets (all on probation too).
-    expect(unverified.length).toBe(IDS.length + VIOL_R20_SOURCES.length + NEXT_SOURCE_IDS.length);
+    // Round 48 adds the NYC DOB NOW and SLA datasets (lib/signals/adapters/r48-socrata-datasets.ts), on probation.
+    expect(unverified.length).toBe(IDS.length + VIOL_R20_SOURCES.length + NEXT_SOURCE_IDS.length + R48_SOCRATA_DATASETS.length);
     for (const d of unverified) expect(d.probation, d.id).toBe(true);
   });
 
