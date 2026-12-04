@@ -177,7 +177,7 @@ export function renderReplyV2(
   return { subject, html, text };
 }
 
-/** The owner closed the request as "no match": the honest answer, and the request is already closed (email and description wiped). */
+/** The owner closed the request as "no match" (only then: the owner looked). The request is closed right after (email and description wiped). */
 export function renderNoMatch(o: { lang: Lang; tradeLabel: string; place: string; requestUrl: string }): Rendered {
   const L = o.lang;
   const trade = oneLine(o.tradeLabel);
@@ -194,6 +194,31 @@ export function renderNoMatch(o: { lang: Lang; tradeLabel: string; place: string
   );
   const text =
     `${t(L, 'req.mail.nomatch_h')}\n\n${t(L, 'req.mail.nomatch_p1', { trade, place })}\n\n${t(L, 'req.mail.nomatch_p2')}\n\n` +
+    `${t(L, 'req.mail.nomatch_p3')} ${o.requestUrl}\n${contactText(L)}\n${postalFooterText(L)}\n`;
+  return { subject, html, text };
+}
+
+/**
+ * Round 47 review D1-P2-2: a routed request that ran out with no reply. It says only what happened (no claim that anyone looked), and
+ * the request is closed and wiped right after this is sent.
+ */
+export function renderRanOut(o: { lang: Lang; tradeLabel: string; place: string; openDays: number; requestUrl: string }): Rendered {
+  const L = o.lang;
+  const trade = oneLine(o.tradeLabel);
+  const place = oneLine(o.place);
+  const subject = t(L, 'req.mail.ranout_subject');
+  const p1 = t(L, 'req.mail.ranout_p1', { trade, place, days: o.openDays });
+  const html = wrap(
+    L,
+    h1(t(L, 'req.mail.ranout_h')) +
+      `<p>${escapeHtml(p1)}</p>` +
+      `<p>${escapeHtml(t(L, 'req.mail.ranout_p2'))}</p>` +
+      `<p>${escapeHtml(t(L, 'req.mail.nomatch_p3'))}</p>` +
+      button(o.requestUrl, t(L, 'req.mail.nomatch_button')) +
+      `<p style="${MUTED}">${contactHtml(L).trim()}</p>`,
+  );
+  const text =
+    `${t(L, 'req.mail.ranout_h')}\n\n${p1}\n\n${t(L, 'req.mail.ranout_p2')}\n\n` +
     `${t(L, 'req.mail.nomatch_p3')} ${o.requestUrl}\n${contactText(L)}\n${postalFooterText(L)}\n`;
   return { subject, html, text };
 }

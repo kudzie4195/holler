@@ -14,7 +14,7 @@ import { cleanBusinessName } from '@/lib/email/request-emails';
  * closes like any close: email address and description wiped at once), or, with invites on, invite ONE business by email.
  *
  * Every function here is called only after the owner gate (lib/requests/owner-gate.ts) said yes. None returns the resident's email.
- * Invites: no business address is stored, only a keyed hash of it (inviteEmailHash, HMAC with the server secret), so the same address is never emailed twice for one
+ * Invites: no business address is stored, only a keyed hash of it (inviteEmailHash, HMAC with HOLLER_OPTOUT_SECRET), so the same address is never emailed twice for one
  * request, and an opted-out address (holler_request_optouts) is never emailed again. At most 3 invites per request and 20 a day.
  */
 
@@ -129,15 +129,17 @@ export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<Owne
   const now = (deps.now ?? (() => new Date()))();
   const { data: won, error: cErr } = await deps.db
     .from('holler_requests')
-    .update({ route_state: 'closing' })
+    .update({ route_state: 'closing', route_done_at: now.toISOString() })
     .eq('id', id)
     .eq('route_state', 'queued')
+    // Not if the expiry step already settled it (review D1-P2-4): the resident was told then.
+    .is('route_notified_at', null)
     .select(QUEUE_COLUMNS);
   if (cErr) return FAILED;
   const r = ((won ?? []) as QueueRow[])[0];
   if (!r) return NOT_FOUND;
   const finish = (state: 'no_match' | 'queued') =>
-    deps.db.from('holler_requests').update(state === 'no_match' ? { route_state: 'no_match', route_done_at: now.toISOString() } : { route_state: 'queued' }).eq('id', r.id).eq('route_state', 'closing');
+    deps.db.from('holler_requests').update(state === 'no_match' ? { route_state: 'no_match', route_done_at: now.toISOString() } : { route_state: 'queued', route_done_at: null }).eq('id', r.id).eq('route_state', 'closing');
 
   let emailed = false;
   if (r.email && (r.status === 'open' || r.status === 'pending')) {
@@ -157,7 +159,7 @@ export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<Owne
     return {
       ok: false,
       error: emailed
-        ? 'Email sent to the resident, but closing the request failed. It will not be emailed again; it runs out on its own and its address is deleted on schedule.'
+        ? 'Email sent to the resident, but closing the request failed. It will not be emailed again; the scan cron closes it and deletes the address within about 15 minutes.'
         : 'No email was sent (no address on file), and closing the request failed. Try again later.',
     };
   }
@@ -170,8 +172,9 @@ export async function closeNoMatch(deps: RequestDeps, id: unknown): Promise<Owne
 }
 
 /**
- * Keyed hash of the address as typed (trimmed, lower case): HMAC-SHA256 with the server secret, so the table cannot confirm a guessed
- * address. Only this is stored, never the address. The opt-out table stores the same value. Changing CRON_SECRET resets both.
+ * Keyed hash of the address as typed (trimmed, lower case): HMAC-SHA256 with HOLLER_OPTOUT_SECRET, a key used for nothing else, so the
+ * table cannot confirm a guessed address. Only this is stored, never the address. The opt-out table stores the same value, so the key
+ * must never be rotated (review D1-P2-3).
  */
 export function inviteEmailHash(email: string, secret: string): string {
   if (!secret) throw new Error('missing secret');
@@ -196,6 +199,8 @@ export async function inviteBusiness(
   input: { id: unknown; email: unknown; name: unknown; place: unknown; lang: unknown; confirmed: unknown },
 ): Promise<OwnerResult> {
   if (!deps.invites) return { ok: false, error: 'Invites are off (HOLLER_REQUEST_INVITES).' };
+  // Fail closed: without its own key the opt-out list cannot be checked, so nothing is sent (review D1-P2-3).
+  if (!deps.optoutSecret) return { ok: false, error: 'Invites need HOLLER_OPTOUT_SECRET. Set it once and never change it.' };
   if (!deps.secret) return FAILED;
   if (input.confirmed !== true) return { ok: false, error: 'Tick the box to confirm before sending.' };
   const parsed = inviteSchema.safeParse({ email: input.email, name: input.name, place: typeof input.place === 'string' ? input.place : '', lang: parseLang(input.lang) });
@@ -211,7 +216,7 @@ export async function inviteBusiness(
   if (!r) return NOT_FOUND;
   if (!isOpen(r, now)) return { ok: false, error: 'This request is closed. Close it as no match or mark it handled instead.' };
 
-  const hash = inviteEmailHash(parsed.data.email, deps.secret);
+  const hash = inviteEmailHash(parsed.data.email, deps.optoutSecret);
   const { data: opted, error: oErr } = await deps.db.from('holler_request_optouts').select('email_hash').eq('email_hash', hash).maybeSingle();
   if (oErr) return FAILED;
   if (opted) return { ok: false, error: 'That address opted out of Holler emails. It is never emailed again.' };

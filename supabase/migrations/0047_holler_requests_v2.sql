@@ -9,11 +9,14 @@
 --    route_state        null, or the owner queue state: 'queued' (matched nobody), 'handled', 'closing' (the owner's "close as no
 --                       match" claimed it; the email goes out once), 'no_match' (closed as no match, or ran out with no reply).
 --    routed_at, route_done_at, route_note (the owner's own note, at most 500 characters).
---    route_notified_at  when the "no business found" email was claimed for a routed request that ran out with no reply (sent once).
+--    route_notified_at  when a routed request that ran out was settled: its "ran out without a reply" email was sent (then it is
+--                       closed and wiped), or it had a reply and needs none.
+--    route_notify_attempts  sends tried for that email (at most 2: one retry on the next cron run, then the address is wiped on schedule).
 -- 2. holler_request_invites: one row per business the owner invited to one request. No email address is stored, only a sha256 of it
 --    (so the same address is never emailed twice for one request), the business name and place the owner typed, the language, and the
 --    sha256 hashes of the single-use reply token and the opt-out token. replied_at is set when the business used its one reply.
---    The address hash is keyed (HMAC-SHA256 with the server secret), so reading the table does not confirm a guessed address. The rows
+--    The address hash is keyed (HMAC-SHA256 with HOLLER_OPTOUT_SECRET, a secret used for nothing else and never rotated), so reading
+--    the table does not confirm a guessed address. The rows
 --    are deleted by the request housekeeping once their request has ended and been wiped.
 -- 3. holler_request_optouts: the same keyed hash of every invited address that asked never to be emailed again. Checked before every
 --    invite. Kept for good.
@@ -33,6 +36,7 @@ alter table public.holler_requests add column if not exists routed_at timestampt
 alter table public.holler_requests add column if not exists route_done_at timestamptz;
 alter table public.holler_requests add column if not exists route_note text;
 alter table public.holler_requests add column if not exists route_notified_at timestamptz;
+alter table public.holler_requests add column if not exists route_notify_attempts smallint not null default 0;
 
 create unique index if not exists holler_requests_status_token_key on public.holler_requests (status_token_hash) where status_token_hash is not null;
 create index if not exists holler_requests_route_idx on public.holler_requests (route_state, routed_at);
@@ -52,6 +56,9 @@ begin
   end if;
   if not exists (select 1 from pg_constraint where conname = 'holler_requests_matched_members_check' and conrelid = 'public.holler_requests'::regclass) then
     alter table public.holler_requests add constraint holler_requests_matched_members_check check (matched_members is null or matched_members >= 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'holler_requests_notify_attempts_check' and conrelid = 'public.holler_requests'::regclass) then
+    alter table public.holler_requests add constraint holler_requests_notify_attempts_check check (route_notify_attempts between 0 and 2);
   end if;
 end $$;
 

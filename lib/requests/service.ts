@@ -64,6 +64,11 @@ export interface RequestDeps {
   v2?: boolean;
   routing?: boolean;
   invites?: boolean;
+  /**
+   * Round 47 review D1-P2-3: HOLLER_OPTOUT_SECRET, the key of the invite and opt-out address hashes. Used for nothing else and never
+   * rotated (a new key would make every stored opt-out stop matching). Invites refuse to send without it.
+   */
+  optoutSecret?: string;
 }
 
 export interface RequestRow {

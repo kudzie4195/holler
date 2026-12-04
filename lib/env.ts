@@ -87,6 +87,7 @@ export const ENV_KEYS = [
   'HOLLER_REQUESTS_V2',
   'HOLLER_REQUEST_ROUTING',
   'HOLLER_REQUEST_INVITES',
+  'HOLLER_OPTOUT_SECRET',
 ] as const;
 
 export type EnvKey = (typeof ENV_KEYS)[number];
@@ -234,6 +235,9 @@ export const env: Record<EnvKey, string | undefined> = {
   HOLLER_REQUESTS_V2: process.env.HOLLER_REQUESTS_V2,
   HOLLER_REQUEST_ROUTING: process.env.HOLLER_REQUEST_ROUTING,
   HOLLER_REQUEST_INVITES: process.env.HOLLER_REQUEST_INVITES,
+  // Round 47 review D1-P2-3: the key of the invite and opt-out address hashes (lib/requests/owner.ts inviteEmailHash). A secret: never
+  // logged. Used for nothing else. NEVER rotate it: a new key makes every stored opt-out stop matching. Invites refuse to send without it.
+  HOLLER_OPTOUT_SECRET: process.env.HOLLER_OPTOUT_SECRET,
 };
 
 export function hasEnv(...k: EnvKey[]): boolean {

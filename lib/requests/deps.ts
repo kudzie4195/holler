@@ -24,5 +24,6 @@ export function requestDeps(): RequestDeps {
     v2: requestsV2Enabled(),
     routing: requestRoutingEnabled(),
     invites: requestInvitesEnabled(),
+    optoutSecret: env.HOLLER_OPTOUT_SECRET?.trim() || undefined,
   };
 }

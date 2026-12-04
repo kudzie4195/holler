@@ -10,6 +10,8 @@ import { linkToken } from '@/lib/requests/tokens';
 import { RESIDENT, SECRET, SITE, T0, VALID, harness, tokenIn, type Harness } from '../requests/helpers';
 
 vi.mock('server-only', () => ({}));
+
+const OPT = 'optout-secret-for-tests';
 vi.mock('next/cache', () => ({ revalidateTag: () => {} }));
 
 const DAY = 86_400_000;
@@ -21,7 +23,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 function on(h: Harness, over: Partial<RequestDeps> = {}): RequestDeps {
-  Object.assign(h.deps, { v2: true, routing: true, invites: true, ...over });
+  Object.assign(h.deps, { v2: true, routing: true, invites: true, optoutSecret: OPT, ...over });
   return h.deps;
 }
 
@@ -31,6 +33,7 @@ async function queued(profiles: unknown[] = []) {
   await createRequest(h.deps, VALID, '203.0.113.9');
   await confirmRequest(h.deps, tokenIn(h.sent[0].text, '/request/confirm'));
   const row = h.db.rows('holler_requests')[0];
+  row.route_notify_attempts = 0; // the column's database default (migration 0047)
   return { h, row };
 }
 
@@ -44,7 +47,9 @@ describe('P1-1: every routed request with no reply ends with the honest email, t
     expect(await runRoutedExpiry(routed(h, new Date(T0.getTime() + 13 * DAY)))).toMatchObject({ notified: 0 });
     const before = h.sent.length;
     expect(await runRoutedExpiry(routed(h, AFTER))).toMatchObject({ notified: 1, failed: 0 });
-    expect(h.sent[before]).toMatchObject({ to: RESIDENT, subject: 'No business found for your request on Holler' });
+    expect(h.sent[before]).toMatchObject({ to: RESIDENT, subject: 'Your request on Holler ran out without a reply' });
+    expect(h.sent[before].text).toContain('Your request for Roofing in Atlanta, GA ran out after 14 days without a reply from a business.');
+    expect(h.sent[before].text).not.toContain('We looked');
     expect(row).toMatchObject({ status: 'closed', email: null, description: null, public_summary: null, route_state: 'no_match' });
     expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + DAY)))).toMatchObject({ notified: 0 });
     expect(h.sent.length).toBe(before + 1);
@@ -79,17 +84,31 @@ describe('P1-1: every routed request with no reply ends with the honest email, t
     expect(h.sent.length).toBe(before);
   });
 
-  it('a failed send is logged, not retried, and the address is still wiped on schedule by the 30-day purge', async () => {
+  it('a failed send is tried once more on the next run, then never again; the address is still wiped on schedule', async () => {
     const { h, row } = await queued();
     h.setSend(() => false);
     expect(await runRoutedExpiry(routed(h, AFTER))).toMatchObject({ notified: 0, failed: 1 });
-    expect(logs.join('\n')).toContain('no-match email not sent');
+    expect(logs.join('\n')).toContain('tried again on the next run');
+    expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + DAY)))).toMatchObject({ failed: 1 });
+    expect(logs.join('\n')).toContain('not sent twice');
     expect(logs.join('\n')).not.toContain(RESIDENT);
-    expect(row.email).toBe(RESIDENT);
-    expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + DAY)))).toMatchObject({ failed: 0, notified: 0 });
+    expect(row).toMatchObject({ email: RESIDENT, route_notify_attempts: 2 });
+    h.setSend(() => true);
+    const before = h.sent.length;
+    expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + 2 * DAY)))).toMatchObject({ failed: 0, notified: 0 });
+    expect(h.sent.length).toBe(before);
     const { purgeEndedRequests } = await import('@/lib/requests/service');
     await purgeEndedRequests(h.deps.db, new Date(T0.getTime() + 46 * DAY));
     expect(row.email).toBeNull();
+  });
+
+  it('a retry that works on the next run sends the email and wipes', async () => {
+    const { h, row } = await queued();
+    h.setSend(() => false);
+    await runRoutedExpiry(routed(h, AFTER));
+    h.setSend(() => true);
+    expect(await runRoutedExpiry(routed(h, new Date(AFTER.getTime() + DAY)))).toMatchObject({ notified: 1 });
+    expect(row).toMatchObject({ status: 'closed', email: null });
   });
 
   it('runs from the scan cron purge only while a request switch is on', async () => {
@@ -226,9 +245,9 @@ describe('P2-1, P2-4, P2-5, P2-7: invites', () => {
   });
 
   it('the address hash is keyed with the server secret', () => {
-    expect(inviteEmailHash('Office@Peach.test', SECRET)).toBe(inviteEmailHash('office@peach.test ', SECRET));
-    expect(inviteEmailHash('office@peach.test', SECRET)).not.toBe(inviteEmailHash('office@peach.test', 'another-secret'));
-    expect(inviteEmailHash('office@peach.test', SECRET)).toMatch(/^[0-9a-f]{64}$/);
+    expect(inviteEmailHash('Office@Peach.test', OPT)).toBe(inviteEmailHash('office@peach.test ', OPT));
+    expect(inviteEmailHash('office@peach.test', OPT)).not.toBe(inviteEmailHash('office@peach.test', SECRET));
+    expect(inviteEmailHash('office@peach.test', OPT)).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
@@ -242,9 +261,123 @@ describe('P2-9: one-click opt-out takes the token from the link', () => {
       const { POST } = await import('@/app/request/optout/route');
       const res = await POST(new Request(link, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' }));
       expect(res.status).toBe(200);
-      expect(h.db.rows('holler_request_optouts')).toEqual([expect.objectContaining({ email_hash: inviteEmailHash('office@peach.test', SECRET) })]);
+      expect(h.db.rows('holler_request_optouts')).toEqual([expect.objectContaining({ email_hash: inviteEmailHash('office@peach.test', OPT) })]);
     } finally {
       vi.doUnmock('@/lib/supabase/admin');
     }
+  });
+});
+
+describe('Delta 1: the expiry step is bounded, claims late and races safely', () => {
+  async function many(n: number) {
+    const { h, row } = await queued();
+    // n more routed requests that ran out, copies of the first with their own ids.
+    for (let i = 1; i < n; i++) h.db.rows('holler_requests').push({ ...row, id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, public_id: `req_${String(i).padStart(20, '0')}`, confirm_token_hash: `c${i}`, close_token_hash: `x${i}`, remove_token_hash: `r${i}` });
+    return { h, row };
+  }
+
+  it('at most `batch` per run; the rest go to the next run', async () => {
+    const { h } = await many(13);
+    const first = await runRoutedExpiry(routed(h, AFTER), { batch: 10 });
+    expect(first).toMatchObject({ notified: 10, more: true });
+    const second = await runRoutedExpiry(routed(h, AFTER), { batch: 10 });
+    expect(second).toMatchObject({ notified: 3, more: false });
+    expect(h.db.rows('holler_requests').every((r) => r.email === null)).toBe(true);
+  });
+
+  it('stops starting new requests at its deadline, and claims nothing it did not start', async () => {
+    const { h } = await many(5);
+    let t = 0;
+    const res = await runRoutedExpiry(routed(h, AFTER), { deadlineMs: 2, tick: () => t++ });
+    expect(res.notified).toBeLessThan(5);
+    expect(res.more).toBe(true);
+    const claimedUnsent = h.db.rows('holler_requests').filter((r) => r.route_notify_attempts > 0 && r.email !== null);
+    expect(claimedUnsent).toHaveLength(0);
+  });
+
+  it('a send that hangs is cut off by the per-send timeout and counted as failed', async () => {
+    const { h, row } = await queued();
+    const slow = { ...routed(h, AFTER), send: () => new Promise<boolean>(() => {}) };
+    expect(await runRoutedExpiry(slow, { sendTimeoutMs: 5 })).toMatchObject({ notified: 0, failed: 1 });
+    expect(row.email).toBe(RESIDENT);
+  });
+
+  it('a run killed between the claim and the send leaves a request the next run sends to', async () => {
+    const { h, row } = await queued();
+    row.route_notify_attempts = 1; // claimed by a run that died before sending
+    expect(await runRoutedExpiry(routed(h, AFTER))).toMatchObject({ notified: 1 });
+    expect(row.email).toBeNull();
+  });
+
+  it('E1: two runs at once send one email', async () => {
+    const { h } = await queued();
+    const before = h.sent.length;
+    const [a, b] = await Promise.all([runRoutedExpiry(routed(h, AFTER)), runRoutedExpiry(routed(h, AFTER))]);
+    expect(a.notified + b.notified).toBe(1);
+    expect(h.sent.length).toBe(before + 1);
+  });
+
+  it('E5: a "closing" request is never emailed by the expiry step; a stale one is closed and wiped without a second email', async () => {
+    const { h, row } = await queued();
+    row.route_state = 'closing';
+    row.route_done_at = new Date(AFTER.getTime() - 60_000).toISOString();
+    const before = h.sent.length;
+    expect(await runRoutedExpiry(routed(h, AFTER))).toMatchObject({ notified: 0, closesRetried: 0 });
+    row.route_done_at = new Date(AFTER.getTime() - 11 * 60_000).toISOString();
+    expect(await runRoutedExpiry(routed(h, AFTER))).toMatchObject({ notified: 0, closesRetried: 1 });
+    expect(h.sent.length).toBe(before);
+    expect(row).toMatchObject({ status: 'closed', email: null, route_state: 'no_match' });
+  });
+
+  it('claim race: a close that lands between the read and the claim wins (no email to a deleted or closing request)', async () => {
+    for (const lands of ['resident', 'owner'] as const) {
+      const { h, row } = await queued();
+      const orig = h.db.from.bind(h.db);
+      let fired = false;
+      h.db.from = ((t: string) => {
+        // The first read of the replies table comes right after the candidate read: the close lands there.
+        if (t === 'holler_request_replies' && !fired) {
+          fired = true;
+          if (lands === 'resident') Object.assign(row, { status: 'closed', email: null });
+          else Object.assign(row, { route_state: 'closing' });
+        }
+        return orig(t);
+      }) as never;
+      const before = h.sent.length;
+      expect(await runRoutedExpiry(routed(h, AFTER)), lands).toMatchObject({ notified: 0 });
+      expect(h.sent.length, lands).toBe(before);
+    }
+  });
+
+  it('close as no match refuses a request the expiry step already settled', async () => {
+    const { h, row } = await queued();
+    row.route_notified_at = AFTER.toISOString();
+    const before = h.sent.length;
+    expect(await closeNoMatch(h.deps, row.id)).toMatchObject({ ok: false });
+    expect(h.sent.length).toBe(before);
+  });
+
+  it('E9: the invite purge never touches the invites of a live request', async () => {
+    const { h, row } = await queued();
+    await inviteBusiness(h.deps, { id: row.id, email: 'office@peach.test', name: 'Peach Roofing LLC', place: '', lang: 'en', confirmed: true });
+    expect(await runRoutedExpiry(routed(h, new Date(T0.getTime() + 2 * DAY)))).toMatchObject({ invitesPurged: 0 });
+    expect(h.db.rows('holler_request_invites')).toHaveLength(1);
+    row.purged_at = T0.toISOString();
+    expect(await runRoutedExpiry(routed(h, new Date(T0.getTime() + 2 * DAY)))).toMatchObject({ invitesPurged: 1 });
+  });
+
+  it('invites refuse to send without HOLLER_OPTOUT_SECRET', async () => {
+    const { h, row } = await queued();
+    h.deps.optoutSecret = undefined;
+    const before = h.sent.length;
+    expect(await inviteBusiness(h.deps, { id: row.id, email: 'office@peach.test', name: 'Peach Roofing LLC', place: '', lang: 'en', confirmed: true })).toMatchObject({ ok: false, error: expect.stringContaining('HOLLER_OPTOUT_SECRET') });
+    expect(h.sent.length).toBe(before);
+  });
+
+  it('the ran-out email has an honest Spanish twin', async () => {
+    const { renderRanOut } = await import('@/lib/email/request-emails-v2');
+    const m = renderRanOut({ lang: 'es', tradeLabel: 'Techos', place: 'Atlanta, GA', openDays: 14, requestUrl: 'https://x/es/request' });
+    expect(m.text).toContain('Su solicitud de Techos en Atlanta, GA venció después de 14 días sin respuesta de ningún negocio.');
+    expect(m.text).not.toMatch(/Buscamos/);
   });
 });

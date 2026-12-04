@@ -11,6 +11,8 @@ import { RESIDENT, SECRET, T0, VALID, harness, profile, tokenIn, type Harness } 
 
 vi.mock('server-only', () => ({}));
 
+const OPT = 'optout-secret-for-tests';
+
 const DAY = 86_400_000;
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -18,7 +20,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 function on(h: Harness, over: Partial<RequestDeps> = {}): RequestDeps {
-  Object.assign(h.deps, { v2: true, routing: true, invites: true, ...over });
+  Object.assign(h.deps, { v2: true, routing: true, invites: true, optoutSecret: OPT, ...over });
   return h.deps;
 }
 
@@ -205,12 +207,12 @@ describe('the owner queue (unit 2)', () => {
     expect(mail.text).not.toContain(RESIDENT);
     expect(mail.text).not.toContain('404-555-1212');
     expect(JSON.stringify(h.db.rows('holler_request_invites'))).not.toMatch(/peach\.test/i);
-    expect(h.db.rows('holler_request_invites')[0].email_hash).toBe(inviteEmailHash('office@peach.test', SECRET));
+    expect(h.db.rows('holler_request_invites')[0].email_hash).toBe(inviteEmailHash('office@peach.test', OPT));
     // Same address again (any case): refused, no second email.
     expect(await inv('office@peach.test')).toMatchObject({ ok: false });
     expect(h.sent.length).toBe(before + 1);
     // Opted out: refused.
-    h.db.rows('holler_request_optouts').push({ email_hash: inviteEmailHash('no@thanks.test', SECRET) });
+    h.db.rows('holler_request_optouts').push({ email_hash: inviteEmailHash('no@thanks.test', OPT) });
     expect(await inv('no@thanks.test')).toMatchObject({ ok: false, error: expect.stringContaining('opted out') });
     expect(await inv('b@two.test')).toMatchObject({ ok: true });
     expect(await inv('c@three.test')).toMatchObject({ ok: true });
